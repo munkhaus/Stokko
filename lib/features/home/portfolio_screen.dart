@@ -186,6 +186,16 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
                     color: scheme.onSurfaceVariant,
                   ),
                 ),
+                Text(
+                  '${l10n.alphaVsMarketLabel}: ${controller.alphaVsSpyPct >= 0 ? '+' : ''}${controller.alphaVsSpyPct.toStringAsFixed(2)}%',
+                  key: const Key('portfolio_alpha_vs_spy'),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: controller.alphaVsSpyPct >= 0
+                        ? StokkoColors.positive(b)
+                        : StokkoColors.negative(b),
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 12),

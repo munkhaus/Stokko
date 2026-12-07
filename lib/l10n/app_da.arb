@@ -154,5 +154,12 @@
   "adviceCountBuy": "Køb",
   "adviceCountHold": "Hold",
   "adviceCountSell": "Sælg",
-  "adviceEmptyFilter": "Ingen aktier i denne kategori lige nu."
+  "adviceEmptyFilter": "Ingen aktier i denne kategori lige nu.",
+  "filterWatchlist": "Favoritter",
+  "alphaVsMarketLabel": "vs. S&P 500",
+  "guardrailsTitle": "Auto Stop-Loss & Take-Profit",
+  "guardrailsOff": "Fra",
+  "guardrailsBalanced": "-8% / +18%",
+  "guardrailsWide": "-12% / +25%",
+  "guardrailsActiveLabel": "Beskyttelse aktiv"
 }

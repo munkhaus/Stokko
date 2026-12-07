@@ -154,5 +154,12 @@
   "adviceCountBuy": "Buy",
   "adviceCountHold": "Hold",
   "adviceCountSell": "Sell",
-  "adviceEmptyFilter": "No stocks in this category right now."
+  "adviceEmptyFilter": "No stocks in this category right now.",
+  "filterWatchlist": "Watchlist",
+  "alphaVsMarketLabel": "vs. S&P 500",
+  "guardrailsTitle": "Auto Stop-Loss & Take-Profit",
+  "guardrailsOff": "Off",
+  "guardrailsBalanced": "-8% / +18%",
+  "guardrailsWide": "-12% / +25%",
+  "guardrailsActiveLabel": "Guardrails active"
 }

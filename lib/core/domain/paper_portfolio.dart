@@ -108,12 +108,15 @@ class TradeRecord {
   }
 }
 
-/// Simulated open holding tracked with exact minor-unit GAK cost basis.
+/// Simulated open holding tracked with exact minor-unit GAK cost basis
+/// and optional automatic Stop-Loss / Take-Profit guardrails.
 class HoldingPosition {
   const HoldingPosition({
     required this.symbol,
     required this.shares,
     required this.totalCostBaseMinor,
+    this.stopLossBaseMinor,
+    this.takeProfitBaseMinor,
   });
 
   final String symbol;
@@ -121,6 +124,15 @@ class HoldingPosition {
 
   /// Exact cumulative cost basis (including buy fees) in base currency minor units.
   final int totalCostBaseMinor;
+
+  /// Optional auto-sell Stop-Loss trigger price per share (base currency minor units).
+  final int? stopLossBaseMinor;
+
+  /// Optional auto-sell Take-Profit trigger price per share (base currency minor units).
+  final int? takeProfitBaseMinor;
+
+  bool get hasGuardrails =>
+      stopLossBaseMinor != null || takeProfitBaseMinor != null;
 
   int get averageCostBaseMinor =>
       shares > 0 ? (totalCostBaseMinor / shares).round() : 0;
@@ -138,10 +150,32 @@ class HoldingPosition {
         100.0;
   }
 
+  HoldingPosition copyWith({
+    double? shares,
+    int? totalCostBaseMinor,
+    int? stopLossBaseMinor,
+    int? takeProfitBaseMinor,
+    bool clearGuardrails = false,
+  }) {
+    return HoldingPosition(
+      symbol: symbol,
+      shares: shares ?? this.shares,
+      totalCostBaseMinor: totalCostBaseMinor ?? this.totalCostBaseMinor,
+      stopLossBaseMinor:
+          clearGuardrails ? null : (stopLossBaseMinor ?? this.stopLossBaseMinor),
+      takeProfitBaseMinor: clearGuardrails
+          ? null
+          : (takeProfitBaseMinor ?? this.takeProfitBaseMinor),
+    );
+  }
+
   Map<String, dynamic> toJson() => <String, dynamic>{
         'symbol': symbol,
         'shares': shares,
         'totalCostBaseMinor': totalCostBaseMinor,
+        if (stopLossBaseMinor != null) 'stopLossBaseMinor': stopLossBaseMinor,
+        if (takeProfitBaseMinor != null)
+          'takeProfitBaseMinor': takeProfitBaseMinor,
       };
 
   factory HoldingPosition.fromJson(Map<String, dynamic> json) {
@@ -149,6 +183,8 @@ class HoldingPosition {
       symbol: json['symbol'] as String? ?? '',
       shares: (json['shares'] as num?)?.toDouble() ?? 0.0,
       totalCostBaseMinor: (json['totalCostBaseMinor'] as num?)?.toInt() ?? 0,
+      stopLossBaseMinor: (json['stopLossBaseMinor'] as num?)?.toInt(),
+      takeProfitBaseMinor: (json['takeProfitBaseMinor'] as num?)?.toInt(),
     );
   }
 }
@@ -220,6 +256,8 @@ class PaperPortfolioState {
     required this.positions,
     required this.trades,
     this.profileType = InvestmentProfileType.localAiDynamic,
+    this.watchlist = const <String>{'NOVO-B.CO', 'NVDA', 'ASML.AS'},
+    this.benchmarkStartPriceMinor,
     this.onboardingCompleted = false,
   });
 
@@ -228,6 +266,8 @@ class PaperPortfolioState {
     int startingCapitalMinor = 10000000, // 100,000.00 kr.
     InvestmentHorizon horizon = InvestmentHorizon.mediumTerm,
     InvestmentProfileType profileType = InvestmentProfileType.localAiDynamic,
+    Set<String> watchlist = const <String>{'NOVO-B.CO', 'NVDA', 'ASML.AS'},
+    int? benchmarkStartPriceMinor,
     bool onboardingCompleted = false,
   }) {
     return PaperPortfolioState(
@@ -239,6 +279,8 @@ class PaperPortfolioState {
       positions: const <String, HoldingPosition>{},
       trades: const <TradeRecord>[],
       profileType: profileType,
+      watchlist: watchlist,
+      benchmarkStartPriceMinor: benchmarkStartPriceMinor,
       onboardingCompleted: onboardingCompleted,
     );
   }
@@ -251,6 +293,10 @@ class PaperPortfolioState {
   final Map<String, HoldingPosition> positions;
   final List<TradeRecord> trades;
   final InvestmentProfileType profileType;
+  final Set<String> watchlist;
+
+  /// SPY price in minor USD when portfolio was initialized, for alpha vs S&P 500.
+  final int? benchmarkStartPriceMinor;
   final bool onboardingCompleted;
 
   MinorUnitMoney get cashMoney =>
@@ -295,6 +341,17 @@ class PaperPortfolioState {
     return (totalReturnMinor(quotes, fx) / startingCapitalMinor) * 100.0;
   }
 
+  /// Excess return (Alpha %) of the user's simulated portfolio vs. S&P 500 (SPY).
+  double alphaVsSpyPct(Map<String, StockQuote> quotes, FxRates fx) {
+    final spy = quotes['SPY'];
+    if (spy == null) return totalReturnPct(quotes, fx);
+    final baseSpy = benchmarkStartPriceMinor ?? spy.previousCloseMinor;
+    final spyReturnPct = baseSpy > 0
+        ? ((spy.priceMinor - baseSpy) / baseSpy) * 100.0
+        : 0.0;
+    return totalReturnPct(quotes, fx) - spyReturnPct;
+  }
+
   double cashAllocationPct(Map<String, StockQuote> quotes, FxRates fx) {
     final total = totalWealthMinor(quotes, fx);
     if (total <= 0) return 100.0;
@@ -310,6 +367,8 @@ class PaperPortfolioState {
     Map<String, HoldingPosition>? positions,
     List<TradeRecord>? trades,
     InvestmentProfileType? profileType,
+    Set<String>? watchlist,
+    int? benchmarkStartPriceMinor,
     bool? onboardingCompleted,
   }) {
     return PaperPortfolioState(
@@ -321,6 +380,9 @@ class PaperPortfolioState {
       positions: positions ?? this.positions,
       trades: trades ?? this.trades,
       profileType: profileType ?? this.profileType,
+      watchlist: watchlist ?? this.watchlist,
+      benchmarkStartPriceMinor:
+          benchmarkStartPriceMinor ?? this.benchmarkStartPriceMinor,
       onboardingCompleted: onboardingCompleted ?? this.onboardingCompleted,
     );
   }
@@ -332,6 +394,9 @@ class PaperPortfolioState {
         'horizon': horizon.name,
         'feeEnabled': feeEnabled,
         'profileType': profileType.name,
+        'watchlist': watchlist.toList(growable: false),
+        if (benchmarkStartPriceMinor != null)
+          'benchmarkStartPriceMinor': benchmarkStartPriceMinor,
         'onboardingCompleted': onboardingCompleted,
         'positions': positions.map((k, v) => MapEntry(k, v.toJson())),
         'trades': trades.map((t) => t.toJson()).toList(growable: false),
@@ -352,6 +417,9 @@ class PaperPortfolioState {
         .whereType<Map<String, dynamic>>()
         .map(TradeRecord.fromJson)
         .toList(growable: false);
+    final rawWatchlist =
+        (json['watchlist'] as List<dynamic>?)?.whereType<String>().toSet() ??
+            const <String>{'NOVO-B.CO', 'NVDA', 'ASML.AS'};
     return PaperPortfolioState(
       baseCurrency:
           PortfolioCurrency.fromIso(json['baseCurrency'] as String? ?? 'DKK'),
@@ -367,6 +435,9 @@ class PaperPortfolioState {
         (p) => p.name == json['profileType'],
         orElse: () => InvestmentProfileType.localAiDynamic,
       ),
+      watchlist: rawWatchlist,
+      benchmarkStartPriceMinor:
+          (json['benchmarkStartPriceMinor'] as num?)?.toInt(),
       onboardingCompleted: json['onboardingCompleted'] as bool? ?? false,
       positions: posMap,
       trades: trades,
@@ -671,6 +742,53 @@ abstract final class PaperTradingEngine {
     }
 
     return suggestions.take(maxActions).toList(growable: false);
+  }
+
+  /// Evaluates open holdings with active Stop-Loss or Take-Profit guardrails
+  /// against live quotes, automatically executing full simulated sells when
+  /// live base-currency price breaches either threshold.
+  static ({PaperPortfolioState state, List<String> triggeredSymbols})
+      evaluateGuardrails({
+    required PaperPortfolioState state,
+    required Map<String, StockQuote> quotes,
+    required Map<String, StockSignalAssessment> assessments,
+    required FxRates fx,
+    required DateTime nowUtc,
+  }) {
+    var nextState = state;
+    final triggered = <String>[];
+
+    for (final pos in state.positions.values) {
+      if (!pos.hasGuardrails || pos.shares <= 0) continue;
+      final quote = quotes[pos.symbol];
+      if (quote == null) continue;
+      final liveBase = fx.convertMinor(
+        quote.priceMinor,
+        quote.currency,
+        nextState.baseCurrency,
+      );
+      final hitStop =
+          pos.stopLossBaseMinor != null && liveBase <= pos.stopLossBaseMinor!;
+      final hitTake = pos.takeProfitBaseMinor != null &&
+          liveBase >= pos.takeProfitBaseMinor!;
+      if (!hitStop && !hitTake) continue;
+
+      final assessment = assessments[pos.symbol] ??
+          QuantitativeSignalEngine.evaluate(quote, nextState.horizon);
+      nextState = executeOrder(
+        state: nextState,
+        quote: quote,
+        side: TradeSide.sell,
+        shares: pos.shares,
+        fx: fx,
+        allQuotes: quotes,
+        assessment: assessment,
+        nowUtc: nowUtc.add(Duration(milliseconds: triggered.length)),
+      );
+      triggered.add(pos.symbol);
+    }
+
+    return (state: nextState, triggeredSymbols: triggered);
   }
 
   /// Exports full paper-trading ledger as RFC-4180 CSV for tax/audit reconciliation.

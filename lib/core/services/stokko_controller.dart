@@ -87,8 +87,11 @@ class StokkoController extends ChangeNotifier {
       _portfolio.holdingsMarketValueMinor(_quotes, _fxRates);
   int get totalReturnMinor => _portfolio.totalReturnMinor(_quotes, _fxRates);
   double get totalReturnPct => _portfolio.totalReturnPct(_quotes, _fxRates);
+  double get alphaVsSpyPct => _portfolio.alphaVsSpyPct(_quotes, _fxRates);
   double get cashAllocationPct =>
       _portfolio.cashAllocationPct(_quotes, _fxRates);
+
+  bool isWatchlisted(String symbol) => _portfolio.watchlist.contains(symbol);
 
   /// Dominant data freshness across loaded quotes for transparent header badge.
   DataFreshness get dominantFreshness {
@@ -150,10 +153,44 @@ class StokkoController extends ChangeNotifier {
       startingCapitalMinor: clamped,
       horizon: horizon,
       profileType: profileType,
+      benchmarkStartPriceMinor: _quotes['SPY']?.priceMinor,
       onboardingCompleted: true,
     );
     _undoSnapshot = null;
     _recomputeSignals();
+    notifyListeners();
+    await _persist();
+  }
+
+  /// Toggles a ticker in the user's personal watchlist.
+  Future<void> toggleWatchlist(String symbol) async {
+    final next = Set<String>.from(_portfolio.watchlist);
+    if (!next.add(symbol)) {
+      next.remove(symbol);
+    }
+    _portfolio = _portfolio.copyWith(watchlist: next);
+    notifyListeners();
+    await _persist();
+  }
+
+  /// Sets or clears automatic simulated Stop-Loss / Take-Profit guardrails on an open holding.
+  Future<void> setPositionGuardrails({
+    required String symbol,
+    int? stopLossBaseMinor,
+    int? takeProfitBaseMinor,
+    bool clear = false,
+  }) async {
+    final existing = _portfolio.positions[symbol];
+    if (existing == null) return;
+    final updatedPositions = Map<String, HoldingPosition>.from(
+      _portfolio.positions,
+    );
+    updatedPositions[symbol] = existing.copyWith(
+      stopLossBaseMinor: stopLossBaseMinor,
+      takeProfitBaseMinor: takeProfitBaseMinor,
+      clearGuardrails: clear,
+    );
+    _portfolio = _portfolio.copyWith(positions: updatedPositions);
     notifyListeners();
     await _persist();
   }
@@ -194,6 +231,9 @@ class StokkoController extends ChangeNotifier {
       currency: currency ?? _portfolio.baseCurrency,
       startingCapitalMinor: clamped,
       horizon: _portfolio.horizon,
+      profileType: _portfolio.profileType,
+      watchlist: _portfolio.watchlist,
+      benchmarkStartPriceMinor: _quotes['SPY']?.priceMinor,
       onboardingCompleted: true,
     ).copyWith(feeEnabled: _portfolio.feeEnabled);
     _undoSnapshot = null;
@@ -412,6 +452,17 @@ class StokkoController extends ChangeNotifier {
         _liveRefreshCount++;
       }
       _recomputeSignals();
+      final guardResult = PaperTradingEngine.evaluateGuardrails(
+        state: _portfolio,
+        quotes: _quotes,
+        assessments: _assessments,
+        fx: _fxRates,
+        nowUtc: DateTime.now().toUtc(),
+      );
+      if (guardResult.triggeredSymbols.isNotEmpty) {
+        _portfolio = guardResult.state;
+        _recomputeSignals();
+      }
     } finally {
       _isRefreshing = false;
       notifyListeners();

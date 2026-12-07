@@ -491,4 +491,25 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get adviceEmptyFilter => 'No stocks in this category right now.';
+
+  @override
+  String get filterWatchlist => 'Watchlist';
+
+  @override
+  String get alphaVsMarketLabel => 'vs. S&P 500';
+
+  @override
+  String get guardrailsTitle => 'Auto Stop-Loss & Take-Profit';
+
+  @override
+  String get guardrailsOff => 'Off';
+
+  @override
+  String get guardrailsBalanced => '-8% / +18%';
+
+  @override
+  String get guardrailsWide => '-12% / +25%';
+
+  @override
+  String get guardrailsActiveLabel => 'Guardrails active';
 }
