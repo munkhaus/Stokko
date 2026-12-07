@@ -125,7 +125,31 @@ class SignalsScreen extends StatelessWidget {
                 ),
               ),
             )
-          else
+          else ...[
+            Padding(
+              padding: const EdgeInsetsDirectional.only(bottom: 12),
+              child: AppPrimaryButton(
+                key: const Key('execute_full_plan_button'),
+                label: '${l10n.executeFullPlanCta} (${plan.length})',
+                onPressed: () async {
+                  final messenger = ScaffoldMessenger.of(context);
+                  final count = await controller.executeWealthPlan();
+                  if (!context.mounted || count == 0) return;
+                  messenger.clearSnackBars();
+                  messenger.showSnackBar(
+                    SnackBar(
+                      content: Text('${l10n.planExecutedNotice} ($count)'),
+                      action: SnackBarAction(
+                        label: l10n.undoAction,
+                        onPressed: () {
+                          controller.undoLastTrade();
+                        },
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
             ...plan.map((action) {
               final isBuy = action.side == TradeSide.buy;
               final accent = StokkoLabels.stanceColor(context, action.stance);
@@ -182,6 +206,7 @@ class SignalsScreen extends StatelessWidget {
                 ),
               );
             }),
+          ],
           AppSectionHeader(title: l10n.signalEngineTitle),
           ...ranked.map((quote) {
             final a = controller.assessments[quote.symbol]!;

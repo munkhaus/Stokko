@@ -42,6 +42,39 @@ class MarketIntelligenceClient {
     'TSLA': '0001318605',
   };
 
+  Map<String, String>? _dynamicCikCache;
+
+  /// Resolves any US ticker to its 10-digit SEC CIK using SEC's free public
+  /// company_tickers.json directory (zero API key, cached in memory).
+  Future<String?> resolveSecCik(String symbol) async {
+    final upper = symbol.trim().toUpperCase();
+    if (upper.contains('.')) return null;
+    if (knownSecCiks.containsKey(upper)) return knownSecCiks[upper];
+    if (_dynamicCikCache == null) {
+      final uri = Uri.parse('https://www.sec.gov/files/company_tickers.json');
+      try {
+        final resp =
+            await _http.get(uri, headers: _secHeaders).timeout(_timeout);
+        if (resp.statusCode == 200) {
+          final decoded = jsonDecode(resp.body) as Map<String, dynamic>;
+          final map = <String, String>{};
+          for (final entry in decoded.values) {
+            if (entry is! Map<String, dynamic>) continue;
+            final ticker = (entry['ticker'] as String?)?.toUpperCase();
+            final cikNum = (entry['cik_str'] as num?)?.toInt();
+            if (ticker != null && cikNum != null) {
+              map[ticker] = cikNum.toString().padLeft(10, '0');
+            }
+          }
+          _dynamicCikCache = map;
+        }
+      } on Exception {
+        // Non-fatal: continue without dynamic CIK cache.
+      }
+    }
+    return _dynamicCikCache?[upper];
+  }
+
   /// Fetches live macro indicators (VIX, 10Y yield, 10Y-2Y spread) from FRED CSV.
   Future<MacroContext?> fetchFredMacroContext() async {
     try {
@@ -102,7 +135,7 @@ class MarketIntelligenceClient {
     double? analystBuyPct;
     final sources = <String>[];
 
-    final cik = knownSecCiks[upper];
+    final cik = await resolveSecCik(upper);
     if (cik != null) {
       final sec = await _fetchSecEdgarFacts(upper, cik);
       if (sec != null) {
@@ -282,12 +315,17 @@ class MarketIntelligenceClient {
     var source = 'Yahoo Finance RSS';
 
     if (headlines.isEmpty) {
-      final query = Uri.encodeComponent('$upper $companyName stock');
+      final isDanish = upper.endsWith('.CO');
+      final query = Uri.encodeComponent(
+        isDanish ? '$companyName aktie' : '$upper $companyName stock',
+      );
       final googleUri = Uri.parse(
-        'https://news.google.com/rss/search?q=$query&hl=en-US&gl=US&ceid=US:en',
+        isDanish
+            ? 'https://news.google.com/rss/search?q=$query&hl=da&gl=DK&ceid=DK:da'
+            : 'https://news.google.com/rss/search?q=$query&hl=en-US&gl=US&ceid=US:en',
       );
       headlines = await _fetchRssHeadlines(googleUri, defaultPublisher: 'Google News');
-      source = 'Google News RSS';
+      source = isDanish ? 'Google News DK RSS' : 'Google News RSS';
     }
 
     if (headlines.isEmpty) return null;

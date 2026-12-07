@@ -152,6 +152,15 @@ class PortfolioScreen extends StatelessWidget {
                         ),
                       ],
                     ),
+                    const SizedBox(height: 10),
+                    _MiniMetric(
+                      label:
+                          '${l10n.projectedHorizonWealth} (${StokkoLabels.horizonTitle(l10n, portfolio.horizon)})',
+                      value: MoneyFormatter.format(
+                        controller.projectedHorizonWealthMinor,
+                        currency,
+                      ),
+                    ),
                     const SizedBox(height: 12),
                     FreshnessChip(
                       providerName: controller.dominantProviderName,

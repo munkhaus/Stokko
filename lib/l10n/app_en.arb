@@ -123,5 +123,8 @@
   "macroRegimeNeutral": "Neutral macro",
   "macroRegimeElevatedFear": "Elevated fear (Defensive sizing)",
   "newsSectionTitle": "Latest news & sentiment",
-  "sourcesUsedLabel": "Data sources in score"
+  "sourcesUsedLabel": "Data sources in score",
+  "executeFullPlanCta": "Execute full wealth plan",
+  "planExecutedNotice": "Wealth optimization plan executed",
+  "projectedHorizonWealth": "Est. wealth over horizon"
 }

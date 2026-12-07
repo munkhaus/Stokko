@@ -157,7 +157,13 @@ abstract final class NewsSentimentAnalyzer {
     'profit rises',
     'opjusterer',
     'rekord',
+    'rekordresultat',
     'vækst',
+    'købsanbefaling',
+    'løfter kursmål',
+    'overskud',
+    'udbytte',
+    'stiger',
   ];
 
   static const List<String> _bearishTerms = <String>[
@@ -185,7 +191,12 @@ abstract final class NewsSentimentAnalyzer {
     'antitrust',
     'nedjusterer',
     'fald',
+    'falder',
     'tab',
+    'underskud',
+    'salgsanbefaling',
+    'sænker kursmål',
+    'advarsel',
   ];
 
   static int scoreHeadlineText(String title) {

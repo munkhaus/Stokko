@@ -253,7 +253,70 @@ class StokkoController extends ChangeNotifier {
     return _portfolio.trades.first;
   }
 
-  /// Instantly reverts the most recent simulated trade.
+  /// Deterministic horizon-projected portfolio wealth based on current positions & cash.
+  int get projectedHorizonWealthMinor {
+    var projectedHoldings = 0;
+    for (final pos in _portfolio.positions.values) {
+      final q = _quotes[pos.symbol];
+      final a = _assessments[pos.symbol];
+      if (q == null) {
+        projectedHoldings += pos.totalCostBaseMinor;
+      } else {
+        final liveBase = livePriceInBaseMinor(q);
+        final currentVal = pos.marketValueBaseMinor(liveBase);
+        final expectedPct = a?.expectedHorizonReturnPct ?? 0.0;
+        projectedHoldings += (currentVal * (1.0 + (expectedPct / 100.0))).round();
+      }
+    }
+    return _portfolio.cashMinor + projectedHoldings;
+  }
+
+  /// Executes all valid actions in the current Wealth Optimizer plan in one tap.
+  /// Saves a full Undo snapshot so the entire batch can be reverted cleanly.
+  Future<int> executeWealthPlan() async {
+    if (_wealthPlan.isEmpty) return 0;
+    final snapshotBefore = _portfolio;
+    var state = _portfolio;
+    var executed = 0;
+    final now = DateTime.now().toUtc();
+
+    for (final action in _wealthPlan) {
+      final quote = _quotes[action.symbol];
+      final assessment = _assessments[action.symbol];
+      if (quote == null || assessment == null) continue;
+      final preview = PaperTradingEngine.previewOrder(
+        state: state,
+        quote: quote,
+        side: action.side,
+        shares: action.suggestedShares,
+        fx: _fxRates,
+        allQuotes: _quotes,
+      );
+      if (!preview.canExecute) continue;
+      state = PaperTradingEngine.executeOrder(
+        state: state,
+        quote: quote,
+        side: action.side,
+        shares: action.suggestedShares,
+        fx: _fxRates,
+        allQuotes: _quotes,
+        assessment: assessment,
+        nowUtc: now.add(Duration(milliseconds: executed)),
+      );
+      executed++;
+    }
+
+    if (executed > 0) {
+      _undoSnapshot = snapshotBefore;
+      _portfolio = state;
+      _recomputeSignals();
+      notifyListeners();
+      await _persist();
+    }
+    return executed;
+  }
+
+  /// Instantly reverts the most recent simulated trade or batch wealth plan.
   Future<void> undoLastTrade() async {
     if (_undoSnapshot == null) return;
     _portfolio = _undoSnapshot!;

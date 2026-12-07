@@ -161,6 +161,16 @@ void main() {
       expect(restored.portfolio.onboardingCompleted, isTrue);
       expect(restored.portfolio.positions['AAPL']!.shares, 5.0);
       expect(restored.portfolio.trades.length, 1);
+
+      // 1-tap batch Wealth Optimizer execution + full Undo.
+      final beforePlanCash = restored.portfolio.cashMinor;
+      final executedCount = await restored.executeWealthPlan();
+      expect(executedCount, greaterThan(0));
+      expect(restored.portfolio.cashMinor, lessThan(beforePlanCash));
+      expect(restored.projectedHorizonWealthMinor, greaterThan(0));
+
+      await restored.undoLastTrade();
+      expect(restored.portfolio.cashMinor, beforePlanCash);
     });
   });
 }

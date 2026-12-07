@@ -841,6 +841,24 @@ abstract class AppLocalizations {
   /// In da, this message translates to:
   /// **'Datakilder i vurderingen'**
   String get sourcesUsedLabel;
+
+  /// No description provided for @executeFullPlanCta.
+  ///
+  /// In da, this message translates to:
+  /// **'Udfør hele optimeringsplanen'**
+  String get executeFullPlanCta;
+
+  /// No description provided for @planExecutedNotice.
+  ///
+  /// In da, this message translates to:
+  /// **'Optimeringsplan gennemført'**
+  String get planExecutedNotice;
+
+  /// No description provided for @projectedHorizonWealth.
+  ///
+  /// In da, this message translates to:
+  /// **'Est. formue på valgt sigt'**
+  String get projectedHorizonWealth;
 }
 
 class _AppLocalizationsDelegate
