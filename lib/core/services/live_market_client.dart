@@ -101,6 +101,37 @@ class LiveMarketClient {
     return MarketCategory.usTech;
   }
 
+  /// Resolves a company name or partial ticker (e.g. 'Spotify', 'BMW', 'Nintendo')
+  /// to a live Yahoo Finance ticker symbol using Yahoo's free zero-key Search API.
+  Future<String?> searchGlobalSymbol(String query) async {
+    final trimmed = query.trim();
+    if (trimmed.isEmpty) return null;
+    final uri = Uri.parse(
+      'https://query1.finance.yahoo.com/v1/finance/search?q=${Uri.encodeComponent(trimmed)}&quotesCount=5&newsCount=0',
+    );
+    try {
+      final resp = await _http.get(uri, headers: _headers).timeout(_timeout);
+      if (resp.statusCode != 200) return null;
+      final body = jsonDecode(resp.body) as Map<String, dynamic>;
+      final quotes = body['quotes'] as List<dynamic>?;
+      if (quotes == null || quotes.isEmpty) return null;
+      for (final item in quotes) {
+        if (item is! Map<String, dynamic>) continue;
+        final sym = item['symbol'] as String?;
+        final quoteType = (item['quoteType'] as String? ?? '').toUpperCase();
+        if (sym != null &&
+            sym.isNotEmpty &&
+            (quoteType == 'EQUITY' || quoteType == 'ETF' || quoteType.isEmpty)) {
+          return sym.toUpperCase();
+        }
+      }
+      final firstSym = (quotes.first as Map<String, dynamic>)['symbol'] as String?;
+      return firstSym?.toUpperCase();
+    } on Exception {
+      return null;
+    }
+  }
+
   /// Fetches live quote + daily OHLCV candles for [symbol] using the free
   /// multi-provider chain, falling back cleanly if a provider is unavailable.
   Future<StockQuote?> fetchQuote(
@@ -216,6 +247,8 @@ class LiveMarketClient {
           : (candles.length >= 2
               ? candles[candles.length - 2].closeMajor
               : marketPrice);
+      final raw52wHigh = (meta['fiftyTwoWeekHigh'] as num?)?.toDouble();
+      final raw52wLow = (meta['fiftyTwoWeekLow'] as num?)?.toDouble();
       final currency = PortfolioCurrency.fromIso(rawCurrency);
       final exchange =
           meta['exchangeName'] as String? ?? existing?.exchange ?? 'MARKET';
@@ -238,6 +271,12 @@ class LiveMarketClient {
         providerName: 'Yahoo Finance',
         freshness: DataFreshness.delayed15m,
         fetchedAtUtc: now,
+        high52wMinor: raw52wHigh != null && raw52wHigh > 0
+            ? (raw52wHigh * scale * 100).round()
+            : existing?.high52wMinor,
+        low52wMinor: raw52wLow != null && raw52wLow > 0
+            ? (raw52wLow * scale * 100).round()
+            : existing?.low52wMinor,
       );
     } on Exception {
       return null;

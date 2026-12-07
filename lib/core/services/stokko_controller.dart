@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../data/local_portfolio_store.dart';
@@ -51,6 +53,7 @@ class StokkoController extends ChangeNotifier {
       const <String, StockSignalAssessment>{};
   List<WealthActionSuggestion> _wealthPlan = const <WealthActionSuggestion>[];
   late LocalAiDecision _localAiDecision;
+  Timer? _autoRefreshTimer;
 
   Locale _locale;
   ThemeMode _themeMode;
@@ -344,7 +347,24 @@ class StokkoController extends ChangeNotifier {
     await _persist();
   }
 
-  /// Refreshes live FX rates, FRED macro context (VIX/10Y/curve), and stock quotes.
+  /// Starts polite background live auto-refresh every [interval] (default 60s).
+  void startLiveAutoRefresh({
+    Duration interval = const Duration(seconds: 60),
+  }) {
+    _autoRefreshTimer?.cancel();
+    _autoRefreshTimer = Timer.periodic(interval, (_) {
+      unawaited(refreshLiveQuotes());
+    });
+  }
+
+  @override
+  void dispose() {
+    _autoRefreshTimer?.cancel();
+    super.dispose();
+  }
+
+  /// Refreshes live FX rates, FRED/CBOE macro context, and stock quotes in
+  /// polite batches of 6 concurrent requests to avoid free-tier burst limits.
   Future<int> refreshLiveQuotes({List<String>? symbols}) async {
     if (_isRefreshing) return 0;
     _isRefreshing = true;
@@ -364,19 +384,27 @@ class StokkoController extends ChangeNotifier {
       }
 
       final targetSymbols = symbols ?? _quotes.keys.toList(growable: false);
-      final futures = targetSymbols.map(
-        (sym) => _marketClient.fetchQuote(
-          sym,
-          existing: _quotes[sym],
-          config: _apiConfig,
-        ),
-      );
-      final results = await Future.wait(futures);
       final nextQuotes = Map<String, StockQuote>.from(_quotes);
-      for (final q in results) {
-        if (q != null) {
-          nextQuotes[q.symbol] = q;
-          updated++;
+      const batchSize = 6;
+      for (var i = 0; i < targetSymbols.length; i += batchSize) {
+        final end = (i + batchSize < targetSymbols.length)
+            ? i + batchSize
+            : targetSymbols.length;
+        final chunk = targetSymbols.sublist(i, end);
+        final results = await Future.wait(
+          chunk.map(
+            (sym) => _marketClient.fetchQuote(
+              sym,
+              existing: _quotes[sym],
+              config: _apiConfig,
+            ),
+          ),
+        );
+        for (final q in results) {
+          if (q != null) {
+            nextQuotes[q.symbol] = q;
+            updated++;
+          }
         }
       }
       _quotes = nextQuotes;
@@ -418,16 +446,22 @@ class StokkoController extends ChangeNotifier {
     }
   }
 
-  /// Looks up any custom global ticker (e.g. 'PLTR', 'AMD', 'CARL-B.CO') live.
-  Future<StockQuote?> lookupCustomTicker(String rawSymbol) async {
-    final sym = rawSymbol.trim().toUpperCase();
+  /// Looks up any custom global ticker OR company name (e.g. 'PLTR', 'Spotify', 'BMW') live.
+  Future<StockQuote?> lookupCustomTicker(String rawQuery) async {
+    final sym = rawQuery.trim().toUpperCase();
     if (sym.isEmpty) return null;
     if (_quotes.containsKey(sym)) return _quotes[sym];
 
     _isLookingUpTicker = true;
     notifyListeners();
     try {
-      final fetched = await _marketClient.fetchQuote(sym, config: _apiConfig);
+      var fetched = await _marketClient.fetchQuote(sym, config: _apiConfig);
+      if (fetched == null) {
+        final resolved = await _marketClient.searchGlobalSymbol(rawQuery);
+        if (resolved != null && resolved.isNotEmpty) {
+          fetched = await _marketClient.fetchQuote(resolved, config: _apiConfig);
+        }
+      }
       if (fetched != null) {
         _quotes = Map<String, StockQuote>.from(_quotes)..[fetched.symbol] = fetched;
         _recomputeSignals();
