@@ -56,6 +56,8 @@ class StockQuote {
     required this.providerName,
     required this.freshness,
     required this.fetchedAtUtc,
+    this.high52wMinor,
+    this.low52wMinor,
   });
 
   final String symbol;
@@ -72,6 +74,8 @@ class StockQuote {
   final String providerName;
   final DataFreshness freshness;
   final DateTime fetchedAtUtc;
+  final int? high52wMinor;
+  final int? low52wMinor;
 
   int get changeMinor => priceMinor - previousCloseMinor;
 
@@ -84,6 +88,7 @@ class StockQuote {
       history.map((c) => c.closeMajor).toList(growable: false);
 
   int get periodHighMinor {
+    if (high52wMinor != null && high52wMinor! > 0) return high52wMinor!;
     if (history.isEmpty) return priceMinor;
     var maxVal = priceMinor;
     for (final c in history) {
@@ -93,6 +98,7 @@ class StockQuote {
   }
 
   int get periodLowMinor {
+    if (low52wMinor != null && low52wMinor! > 0) return low52wMinor!;
     if (history.isEmpty) return priceMinor;
     var minVal = priceMinor;
     for (final c in history) {
