@@ -1,0 +1,522 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+import 'package:kit_ui/kit_ui.dart';
+
+import '../../core/domain/currency.dart';
+import '../../core/domain/paper_portfolio.dart';
+import '../../core/domain/stock_quote.dart';
+import '../../core/theme/stokko_theme.dart';
+import '../../core/services/stokko_controller.dart';
+import '../../l10n/app_localizations.dart';
+import '../../shared/widgets/signal_widgets.dart';
+import '../../shared/widgets/sparkline_chart.dart';
+import '../../shared/widgets/stokko_formatters.dart';
+
+/// Opens the Stock Detail & 1-2 Tap Paper Trade modal sheet.
+Future<void> showStockDetailSheet(
+  BuildContext context, {
+  required StokkoController controller,
+  required String symbol,
+  TradeSide initialSide = TradeSide.buy,
+  double? initialShares,
+}) {
+  return showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    showDragHandle: true,
+    builder: (ctx) => StockDetailSheet(
+      controller: controller,
+      symbol: symbol,
+      initialSide: initialSide,
+      initialShares: initialShares,
+    ),
+  );
+}
+
+class StockDetailSheet extends StatefulWidget {
+  const StockDetailSheet({
+    super.key,
+    required this.controller,
+    required this.symbol,
+    this.initialSide = TradeSide.buy,
+    this.initialShares,
+  });
+
+  final StokkoController controller;
+  final String symbol;
+  final TradeSide initialSide;
+  final double? initialShares;
+
+  @override
+  State<StockDetailSheet> createState() => _StockDetailSheetState();
+}
+
+class _StockDetailSheetState extends State<StockDetailSheet> {
+  late TradeSide _side;
+  bool _byAmount = false;
+  late TextEditingController _inputController;
+
+  @override
+  void initState() {
+    super.initState();
+    _side = widget.initialSide;
+    final defaultShares = widget.initialShares ?? 5.0;
+    _inputController = TextEditingController(
+      text: defaultShares == defaultShares.roundToDouble()
+          ? defaultShares.toInt().toString()
+          : defaultShares.toStringAsFixed(2),
+    );
+  }
+
+  @override
+  void dispose() {
+    _inputController.dispose();
+    super.dispose();
+  }
+
+  double _resolvedShares(StockQuote quote) {
+    final parsed =
+        double.tryParse(_inputController.text.replaceAll(',', '.').trim()) ??
+            0.0;
+    if (parsed <= 0) return 0.0;
+    if (!_byAmount) return parsed;
+    final priceBaseMinor = widget.controller.livePriceInBaseMinor(quote);
+    if (priceBaseMinor <= 0) return 0.0;
+    final amountMinor = (parsed * 100).round();
+    return double.parse((amountMinor / priceBaseMinor).toStringAsFixed(4));
+  }
+
+  void _applyQuickPct(double fraction, StockQuote quote) {
+    final portfolio = widget.controller.portfolio;
+    if (_side == TradeSide.buy) {
+      final feeBuffer = portfolio.feeEnabled
+          ? PaperTradingEngine.minFeeMinorFor(portfolio.baseCurrency)
+          : 0;
+      final usableCash = math.max(0, portfolio.cashMinor - feeBuffer);
+      final targetMinor = (usableCash * fraction).round();
+      if (_byAmount) {
+        _inputController.text = (targetMinor / 100.0).toStringAsFixed(0);
+      } else {
+        final fillBase = (widget.controller.livePriceInBaseMinor(quote) * 1.001)
+            .round();
+        final shares = fillBase > 0 ? targetMinor / fillBase : 0.0;
+        _inputController.text = shares.toStringAsFixed(2);
+      }
+    } else {
+      final held = portfolio.positions[quote.symbol]?.shares ?? 0.0;
+      final shares = held * fraction;
+      if (_byAmount) {
+        final valMinor =
+            (shares * widget.controller.livePriceInBaseMinor(quote)).round();
+        _inputController.text = (valMinor / 100.0).toStringAsFixed(0);
+      } else {
+        _inputController.text = shares.toStringAsFixed(2);
+      }
+    }
+    setState(() {});
+  }
+
+  Future<void> _execute(OrderPreview preview) async {
+    final l10n = AppLocalizations.of(context)!;
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+
+    await widget.controller.executeTrade(
+      symbol: widget.symbol,
+      side: _side,
+      shares: preview.shares,
+    );
+    if (!mounted) return;
+    navigator.pop();
+    messenger.clearSnackBars();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          '${l10n.tradeExecuted}: ${widget.symbol} (${preview.shares} ${l10n.sharesUnit})',
+        ),
+        action: SnackBarAction(
+          label: l10n.undoAction,
+          onPressed: () {
+            widget.controller.undoLastTrade();
+          },
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: widget.controller,
+      builder: (context, _) {
+        final l10n = AppLocalizations.of(context)!;
+        final theme = Theme.of(context);
+        final scheme = theme.colorScheme;
+        final b = theme.brightness;
+        final quote = widget.controller.quotes[widget.symbol];
+        final assessment = widget.controller.assessments[widget.symbol];
+        if (quote == null || assessment == null) {
+          return const SizedBox.shrink();
+        }
+
+        final portfolio = widget.controller.portfolio;
+        final holding = portfolio.positions[quote.symbol];
+        final isUp = quote.changeMinor >= 0;
+        final changeColor =
+            isUp ? StokkoColors.positive(b) : StokkoColors.negative(b);
+        final shares = _resolvedShares(quote);
+        final preview = widget.controller.previewTrade(
+          symbol: quote.symbol,
+          side: _side,
+          shares: shares,
+        );
+
+        String? localizedError;
+        if (preview.errorCode == 'insufficient_cash') {
+          localizedError = l10n.errorInsufficientCash;
+        } else if (preview.errorCode == 'insufficient_shares') {
+          localizedError = l10n.errorInsufficientShares;
+        } else if (preview.errorCode == 'invalid_quantity') {
+          localizedError = l10n.errorInvalidQuantity;
+        }
+
+        return DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: 0.9,
+          minChildSize: 0.55,
+          maxChildSize: 0.96,
+          builder: (context, scrollController) {
+            return ListView(
+              controller: scrollController,
+              padding: const EdgeInsetsDirectional.fromSTEB(20, 4, 20, 28),
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            quote.symbol,
+                            style: theme.textTheme.headlineSmall,
+                          ),
+                          Text(
+                            '${quote.name} · ${quote.exchange}',
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    SignalBadge(assessment: assessment),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 12,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      MoneyFormatter.format(quote.priceMinor, quote.currency),
+                      style: theme.textTheme.displaySmall,
+                    ),
+                    Text(
+                      MoneyFormatter.formatPct(quote.changePct),
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        color: changeColor,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                FreshnessChip(
+                  providerName: quote.providerName,
+                  freshness: quote.freshness,
+                ),
+                const SizedBox(height: 12),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          l10n.priceChartTitle,
+                          style: theme.textTheme.labelLarge,
+                        ),
+                        const SizedBox(height: 10),
+                        PriceHistoryChart(
+                          closes: quote.closeSeries,
+                          lineColor: changeColor,
+                          smaColor: scheme.secondary,
+                        ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 12,
+                          runSpacing: 4,
+                          alignment: WrapAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'Low ${MoneyFormatter.format(quote.periodLowMinor, quote.currency)}',
+                              style: theme.textTheme.bodySmall,
+                            ),
+                            Text(
+                              'High ${MoneyFormatter.format(quote.periodHighMinor, quote.currency)}',
+                              style: theme.textTheme.bodySmall,
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  l10n.tradeSheetTitle,
+                  style: theme.textTheme.titleLarge,
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: ChoiceChip(
+                        key: const Key('trade_side_buy'),
+                        label: Center(child: Text(l10n.buyTab)),
+                        selected: _side == TradeSide.buy,
+                        onSelected: (_) =>
+                            setState(() => _side = TradeSide.buy),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: ChoiceChip(
+                        key: const Key('trade_side_sell'),
+                        label: Center(child: Text(l10n.sellTab)),
+                        selected: _side == TradeSide.sell,
+                        onSelected: (_) =>
+                            setState(() => _side = TradeSide.sell),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                if (holding != null)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(bottom: 8),
+                    child: Text(
+                      '${l10n.myHoldings}: ${holding.shares.toStringAsFixed(2)} ${l10n.sharesUnit} · ${l10n.avgCostLabel} ${MoneyFormatter.format(holding.averageCostBaseMinor, portfolio.baseCurrency)}',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        key: const Key('trade_quantity_field'),
+                        controller: _inputController,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        onChanged: (_) => setState(() {}),
+                        decoration: InputDecoration(
+                          labelText: _byAmount
+                              ? l10n.amountInputLabel
+                              : l10n.sharesInputLabel,
+                          suffixText: _byAmount
+                              ? portfolio.baseCurrency.isoCode
+                              : l10n.sharesUnit,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    OutlinedButton(
+                      key: const Key('trade_mode_toggle'),
+                      onPressed: () => setState(() => _byAmount = !_byAmount),
+                      child: Text(
+                        _byAmount ? l10n.useSharesMode : l10n.useAmountMode,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    ActionChip(
+                      label: const Text('10%'),
+                      onPressed: () => _applyQuickPct(0.10, quote),
+                    ),
+                    ActionChip(
+                      label: const Text('25%'),
+                      onPressed: () => _applyQuickPct(0.25, quote),
+                    ),
+                    ActionChip(
+                      label: const Text('50%'),
+                      onPressed: () => _applyQuickPct(0.50, quote),
+                    ),
+                    ActionChip(
+                      label: const Text('Max'),
+                      onPressed: () => _applyQuickPct(1.0, quote),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.all(14),
+                    child: Column(
+                      children: [
+                        _SummaryRow(
+                          label: l10n.estimatedFillPrice,
+                          value: MoneyFormatter.format(
+                            preview.fillPriceBaseMinor,
+                            portfolio.baseCurrency,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        _SummaryRow(
+                          label: l10n.simulatedFee,
+                          value: MoneyFormatter.format(
+                            preview.feeBaseMinor,
+                            portfolio.baseCurrency,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        _SummaryRow(
+                          label: l10n.projectedWeight,
+                          value: '${preview.projectedWeightPct}%',
+                        ),
+                        const Divider(height: 18),
+                        _SummaryRow(
+                          label: l10n.orderTotal,
+                          value: MoneyFormatter.format(
+                            preview.netBaseMinor,
+                            portfolio.baseCurrency,
+                          ),
+                          bold: true,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                if (preview.concentrationWarning) ...[
+                  const SizedBox(height: 10),
+                  AppDisclaimerBanner(
+                    message: l10n.concentrationWarning,
+                    icon: Icons.warning_amber_rounded,
+                  ),
+                ],
+                if (localizedError != null) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    localizedError,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: StokkoColors.negative(b),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 14),
+                AppPrimaryButton(
+                  key: const Key('trade_confirm_button'),
+                  label: _side == TradeSide.buy
+                      ? l10n.confirmBuy
+                      : l10n.confirmSell,
+                  onPressed: preview.canExecute
+                      ? () => _execute(preview)
+                      : null,
+                ),
+                const SizedBox(height: 20),
+                Text(
+                  '${l10n.factorBreakdown} (${StokkoLabels.horizonTitle(l10n, portfolio.horizon)})',
+                  style: theme.textTheme.titleMedium,
+                ),
+                const SizedBox(height: 8),
+                HorizonSelectorBar(
+                  selected: portfolio.horizon,
+                  onSelected: widget.controller.setHorizon,
+                ),
+                const SizedBox(height: 10),
+                ...assessment.factors.map((f) {
+                  final fColor = f.isBullish
+                      ? StokkoColors.positive(b)
+                      : StokkoColors.warning(b);
+                  return Padding(
+                    padding: const EdgeInsetsDirectional.only(bottom: 8),
+                    child: Card(
+                      child: Padding(
+                        padding: const EdgeInsetsDirectional.all(12),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '${StokkoLabels.factorName(l10n, f.id)} (${f.weightPct}%)',
+                                    style: theme.textTheme.labelLarge,
+                                  ),
+                                  Text(
+                                    f.metricValue,
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: scheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Text(
+                              '${f.score}/100',
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                color: fColor,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+                const SizedBox(height: 8),
+                AppDisclaimerBanner(message: l10n.disclaimerShort),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+class _SummaryRow extends StatelessWidget {
+  const _SummaryRow({
+    required this.label,
+    required this.value,
+    this.bold = false,
+  });
+
+  final String label;
+  final String value;
+  final bool bold;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = bold
+        ? Theme.of(context).textTheme.titleMedium
+        : Theme.of(context).textTheme.bodyMedium;
+    return Row(
+      children: [
+        Expanded(child: Text(label, style: style)),
+        Text(value, style: style),
+      ],
+    );
+  }
+}

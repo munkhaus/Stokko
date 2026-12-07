@@ -1,0 +1,325 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:kit_ui/kit_ui.dart';
+
+import '../../core/domain/currency.dart';
+import '../../core/domain/paper_portfolio.dart';
+import '../../core/services/live_market_client.dart';
+import '../../core/services/stokko_controller.dart';
+import '../../core/theme/stokko_theme.dart';
+import '../../l10n/app_localizations.dart';
+
+/// Tab 4: Simulated Trade Ledger, CSV Export, Fictional Wealth Controls & Free API Config.
+class TradesAndSettingsScreen extends StatefulWidget {
+  const TradesAndSettingsScreen({super.key, required this.controller});
+
+  final StokkoController controller;
+
+  @override
+  State<TradesAndSettingsScreen> createState() =>
+      _TradesAndSettingsScreenState();
+}
+
+class _TradesAndSettingsScreenState extends State<TradesAndSettingsScreen> {
+  late TextEditingController _finnhubController;
+  late TextEditingController _twelveDataController;
+
+  @override
+  void initState() {
+    super.initState();
+    _finnhubController = TextEditingController(
+      text: widget.controller.apiConfig.finnhubApiKey,
+    );
+    _twelveDataController = TextEditingController(
+      text: widget.controller.apiConfig.twelveDataApiKey,
+    );
+  }
+
+  @override
+  void dispose() {
+    _finnhubController.dispose();
+    _twelveDataController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _exportCsv() async {
+    final l10n = AppLocalizations.of(context)!;
+    final messenger = ScaffoldMessenger.of(context);
+    final csv = widget.controller.exportLedgerCsv();
+    await Clipboard.setData(ClipboardData(text: csv));
+    if (!mounted) return;
+    messenger.showSnackBar(SnackBar(content: Text(l10n.csvCopied)));
+  }
+
+  Future<void> _showResetDialog() async {
+    final l10n = AppLocalizations.of(context)!;
+    final currency = widget.controller.portfolio.baseCurrency;
+    final fieldController = TextEditingController(
+      text: (widget.controller.portfolio.startingCapitalMinor ~/ 100).toString(),
+    );
+    final confirmed = await showDialog<int>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(l10n.resetWealthCta),
+        content: TextField(
+          key: const Key('reset_wealth_input'),
+          controller: fieldController,
+          keyboardType: TextInputType.number,
+          decoration: InputDecoration(
+            labelText: l10n.newCapitalPrompt,
+            suffixText: currency.isoCode,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(l10n.cancelAction),
+          ),
+          FilledButton(
+            key: const Key('reset_wealth_confirm'),
+            onPressed: () {
+              final cleaned = fieldController.text
+                  .replaceAll(' ', '')
+                  .replaceAll('.', '')
+                  .replaceAll(',', '');
+              final major = int.tryParse(cleaned) ?? 100000;
+              Navigator.of(ctx).pop(major.clamp(1000, 100000000) * 100);
+            },
+            child: Text(l10n.saveAction),
+          ),
+        ],
+      ),
+    );
+    fieldController.dispose();
+    if (confirmed != null) {
+      await widget.controller.resetPortfolio(newStartingCapitalMinor: confirmed);
+    }
+  }
+
+  Future<void> _saveApiKeys() async {
+    final l10n = AppLocalizations.of(context)!;
+    final messenger = ScaffoldMessenger.of(context);
+    await widget.controller.updateApiConfig(
+      MarketApiConfig(
+        finnhubApiKey: _finnhubController.text.trim(),
+        twelveDataApiKey: _twelveDataController.text.trim(),
+      ),
+    );
+    if (!mounted) return;
+    messenger.showSnackBar(SnackBar(content: Text(l10n.apiKeysSaved)));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final b = theme.brightness;
+    final portfolio = widget.controller.portfolio;
+    final currency = portfolio.baseCurrency;
+    final trades = portfolio.trades;
+
+    return Scaffold(
+      appBar: AppBar(title: Text(l10n.navTrades)),
+      body: ListView(
+        padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 32),
+        children: [
+          AppSectionHeader(
+            title: l10n.tradeHistoryTitle,
+            trailing: TextButton.icon(
+              key: const Key('export_csv_button'),
+              onPressed: _exportCsv,
+              icon: const Icon(Icons.download_rounded, size: 18),
+              label: Text(l10n.exportCsv),
+            ),
+          ),
+          if (trades.isEmpty)
+            Card(
+              child: Padding(
+                padding: const EdgeInsetsDirectional.all(16),
+                child: Text(
+                  l10n.noTradesYet,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            )
+          else
+            ...trades.take(15).map((t) {
+              final isBuy = t.side == TradeSide.buy;
+              final sideColor =
+                  isBuy ? StokkoColors.positive(b) : StokkoColors.negative(b);
+              return Padding(
+                padding: const EdgeInsetsDirectional.only(bottom: 8),
+                child: Card(
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.all(12),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '${isBuy ? l10n.buyTab : l10n.sellTab} · ${t.symbol}',
+                                style: theme.textTheme.titleMedium
+                                    ?.copyWith(color: sideColor),
+                              ),
+                              Text(
+                                '${t.shares.toStringAsFixed(2)} ${l10n.sharesUnit} @ ${MoneyFormatter.format(t.executionPriceNativeMinor, t.nativeCurrency)}',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            Text(
+                              MoneyFormatter.format(t.netBaseMinor, currency),
+                              style: theme.textTheme.titleMedium,
+                            ),
+                            if (!isBuy)
+                              Text(
+                                '${l10n.realizedPnl}: ${MoneyFormatter.format(t.realizedPnlBaseMinor, currency, showSign: true)}',
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: t.realizedPnlBaseMinor >= 0
+                                      ? StokkoColors.positive(b)
+                                      : StokkoColors.negative(b),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            }),
+          AppSectionHeader(title: l10n.adjustWealthTitle),
+          Card(
+            child: Padding(
+              padding: const EdgeInsetsDirectional.all(14),
+              child: Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  FilledButton.tonalIcon(
+                    key: const Key('topup_cash_button'),
+                    onPressed: () =>
+                        widget.controller.depositVirtualCash(2500000),
+                    icon: const Icon(Icons.add_circle_outline),
+                    label: Text(l10n.topUpCashCta),
+                  ),
+                  OutlinedButton.icon(
+                    key: const Key('reset_wealth_button'),
+                    onPressed: _showResetDialog,
+                    icon: const Icon(Icons.restart_alt_rounded),
+                    label: Text(l10n.resetWealthCta),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          AppSectionHeader(title: l10n.settingsTitle),
+          Card(
+            child: Column(
+              children: [
+                SwitchListTile(
+                  key: const Key('fee_toggle_switch'),
+                  title: Text(l10n.feeToggleTitle),
+                  subtitle: Text(l10n.feeToggleSubtitle),
+                  value: portfolio.feeEnabled,
+                  onChanged: widget.controller.setFeeEnabled,
+                ),
+                const Divider(height: 1),
+                SwitchListTile(
+                  key: const Key('theme_toggle_switch'),
+                  title: Text(l10n.themeLabel),
+                  value: widget.controller.themeMode == ThemeMode.dark,
+                  onChanged: (dark) => widget.controller
+                      .setThemeMode(dark ? ThemeMode.dark : ThemeMode.light),
+                ),
+                const Divider(height: 1),
+                Padding(
+                  padding: const EdgeInsetsDirectional.all(14),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          l10n.languageLabel,
+                          style: theme.textTheme.titleMedium,
+                        ),
+                      ),
+                      ChoiceChip(
+                        key: const Key('lang_chip_da'),
+                        label: const Text('DA'),
+                        selected:
+                            widget.controller.locale.languageCode == 'da',
+                        onSelected: (_) =>
+                            widget.controller.setLocale(const Locale('da')),
+                      ),
+                      const SizedBox(width: 8),
+                      ChoiceChip(
+                        key: const Key('lang_chip_en'),
+                        label: const Text('EN'),
+                        selected:
+                            widget.controller.locale.languageCode == 'en',
+                        onSelected: (_) =>
+                            widget.controller.setLocale(const Locale('en')),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          AppSectionHeader(title: l10n.freeApisTitle),
+          Card(
+            child: Padding(
+              padding: const EdgeInsetsDirectional.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l10n.freeApisSubtitle,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    key: const Key('finnhub_key_field'),
+                    controller: _finnhubController,
+                    decoration: InputDecoration(
+                      labelText: l10n.finnhubKeyLabel,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    key: const Key('twelvedata_key_field'),
+                    controller: _twelveDataController,
+                    decoration: InputDecoration(
+                      labelText: l10n.twelveDataKeyLabel,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  AppPrimaryButton(
+                    key: const Key('save_api_keys_button'),
+                    label: l10n.saveApiKeys,
+                    onPressed: _saveApiKeys,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          AppDisclaimerBanner(message: l10n.disclaimerFull),
+        ],
+      ),
+    );
+  }
+}

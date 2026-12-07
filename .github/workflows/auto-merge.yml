@@ -1,0 +1,60 @@
+name: Auto-Merge
+
+on:
+  workflow_run:
+    workflows: ["App CI", "UI & Flow Audit"]
+    types: [completed]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  evaluate-and-merge:
+    if: github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify all check-runs green, check rename-safe high-risk paths & merge
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          REPO: ${{ github.repository }}
+        run: |
+          PR_NUM=$(gh pr list --state open --json number,headRefOid,isCrossRepository,isDraft,reviewDecision,labels \
+            --jq ".[] | select(.headRefOid == \"$HEAD_SHA\") | .number" | head -n1)
+          if [[ -z "$PR_NUM" ]]; then
+            echo "No open PR for SHA $HEAD_SHA"
+            exit 0
+          fi
+
+          # Eliminate race between App CI and UI & Flow Audit: verify ALL check-runs on HEAD_SHA are green
+          PENDING_OR_BAD=$(gh api "repos/$REPO/commits/$HEAD_SHA/check-runs" \
+            --jq '[.check_runs[] | select(.name != "evaluate-and-merge") | select(.status != "completed" or (.conclusion != "success" and .conclusion != "skipped"))] | length')
+          if [[ "$PENDING_OR_BAD" != "0" ]]; then
+            echo "Waiting for $PENDING_OR_BAD non-green check-run(s) on $HEAD_SHA."
+            exit 0
+          fi
+
+          META=$(gh pr view "$PR_NUM" --json isDraft,isCrossRepository,reviewDecision,labels)
+          if [[ "$(echo "$META" | jq -r '.isDraft')" == "true" ]] \
+             || [[ "$(echo "$META" | jq -r '.isCrossRepository')" == "true" ]] \
+             || [[ "$(echo "$META" | jq -r '.reviewDecision')" == "CHANGES_REQUESTED" ]] \
+             || [[ "$(echo "$META" | jq -r '[.labels[].name] | join(",")')" == *"do-not-merge"* ]]; then
+            echo "PR #$PR_NUM is ineligible for auto-merge."
+            exit 0
+          fi
+
+          # Check BOTH filename and previous_filename against app_factory.yaml ci.high_risk_paths
+          CHANGED=$(gh api --paginate "repos/$REPO/pulls/$PR_NUM/files" --jq '.[] | .filename, (.previous_filename // empty)')
+          set +e
+          echo "$CHANGED" | python3 tool/check_high_risk.py --config app_factory.yaml --stdin
+          HR_EXIT=$?
+          set -e
+          if [[ "$HR_EXIT" -eq 10 ]]; then
+            gh pr edit "$PR_NUM" --add-label "risk:high" || true
+            echo "PR #$PR_NUM touches protected high_risk_paths; held for human merge."
+            exit 0
+          fi
+
+          gh pr merge "$PR_NUM" --squash --delete-branch --match-head-commit "$HEAD_SHA"

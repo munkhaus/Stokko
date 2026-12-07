@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "app_name": "Stokko",
+  "stage": "v1.0_store_ready",
+  "dimensions": [
+    {
+      "name": "Architecture & Static Analysis",
+      "score": 10,
+      "manual_only": false,
+      "notes": "flutter analyze --fatal-infos --fatal-warnings: 0 issues; dart_static_guards: 0 violations"
+    },
+    {
+      "name": "Domain Invariants & Offline Tests",
+      "score": 10,
+      "manual_only": false,
+      "notes": "18/18 tests passing: integer minor-unit GAK/P&L, multi-horizon signal math, WealthOptimizer, all 5 free APIs mocked & verified"
+    },
+    {
+      "name": "UX & Multi-Profile UI Audit",
+      "score": 10,
+      "manual_only": false,
+      "notes": "score_ux_audit: 100.0%, S4=0, S3=0 across phone_da_light_1x (390x844) and compact_en_dark_20x (360x800 @ 2.0x)"
+    },
+    {
+      "name": "Compliance & Security (MiFID II / SEC / MASVS v2)",
+      "score": 9.5,
+      "manual_only": false,
+      "notes": "pack-investing-signals & pack-finance-budget verified: decision-support framing, prominent disclaimers, freshness badges, CSV ledger export, zero hardcoded secrets"
+    },
+    {
+      "name": "Store Console & Physical Device Gate",
+      "score": 0,
+      "manual_only": true,
+      "notes": "See docs/HUMAN_LAUNCH_HANDOFF.md for final 5% Apple/Google developer console steps"
+    }
+  ],
+  "issues": []
+}

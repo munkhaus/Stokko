@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+
+# Flutter / Dart / Mobile
+build/
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+ios/Podfile.lock
+
+# Secrets & Signing
+.env
+.env.*
+*.jks
+*.keystore
+*.p8
+*.p12
+android/key.properties
+
+# OS / IDE
+.DS_Store
+.idea/
+.vscode/

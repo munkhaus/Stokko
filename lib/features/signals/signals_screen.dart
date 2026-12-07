@@ -1,0 +1,209 @@
+import 'package:flutter/material.dart';
+import 'package:kit_ui/kit_ui.dart';
+
+import '../../core/domain/currency.dart';
+import '../../core/domain/paper_portfolio.dart';
+import '../../core/services/stokko_controller.dart';
+import '../../core/theme/stokko_theme.dart';
+import '../../l10n/app_localizations.dart';
+import '../../shared/widgets/signal_widgets.dart';
+import '../../shared/widgets/stokko_formatters.dart';
+import '../trade/stock_detail_sheet.dart';
+
+/// Tab 3: Horizon-Aware Quantitative Evaluation Engine & Wealth Optimizer.
+class SignalsScreen extends StatelessWidget {
+  const SignalsScreen({super.key, required this.controller});
+
+  final StokkoController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final b = theme.brightness;
+    final portfolio = controller.portfolio;
+    final currency = portfolio.baseCurrency;
+    final plan = controller.wealthPlan;
+    final ranked = controller.quotesSortedByScore;
+
+    return Scaffold(
+      appBar: AppBar(title: Text(l10n.signalEngineTitle)),
+      body: ListView(
+        padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 28),
+        children: [
+          Text(
+            l10n.signalEngineSubtitle,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(height: 10),
+          HorizonSelectorBar(
+            selected: portfolio.horizon,
+            onSelected: controller.setHorizon,
+          ),
+          const SizedBox(height: 6),
+          Text(
+            StokkoLabels.horizonSubtitle(l10n, portfolio.horizon),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: scheme.primary,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 12),
+          AppDisclaimerBanner(message: l10n.disclaimerShort),
+          AppSectionHeader(title: l10n.wealthOptimizerTitle),
+          if (plan.isEmpty)
+            Card(
+              child: Padding(
+                padding: const EdgeInsetsDirectional.all(14),
+                child: Text(
+                  l10n.wealthOptimizerEmpty,
+                  style: theme.textTheme.bodyMedium,
+                ),
+              ),
+            )
+          else
+            ...plan.map((action) {
+              final isBuy = action.side == TradeSide.buy;
+              final accent = StokkoLabels.stanceColor(context, action.stance);
+              return Padding(
+                padding: const EdgeInsetsDirectional.only(bottom: 10),
+                child: Card(
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '${action.symbol} · ${isBuy ? l10n.buyTab : l10n.sellTab}',
+                                    style: theme.textTheme.titleMedium
+                                        ?.copyWith(color: accent),
+                                  ),
+                                  Text(
+                                    '${l10n.scoreLabel} ${action.signalScore}/100 · ${l10n.currentWeightLabel} ${action.currentWeightPct}% → ${l10n.targetWeightLabel} ${action.targetWeightPct}%',
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: scheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            FilledButton(
+                              key: Key('plan_trade_${action.symbol}'),
+                              onPressed: () => showStockDetailSheet(
+                                context,
+                                controller: controller,
+                                symbol: action.symbol,
+                                initialSide: action.side,
+                                initialShares: action.suggestedShares,
+                              ),
+                              child: Text(l10n.applyPlanAction),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          '${action.suggestedShares.toStringAsFixed(2)} ${l10n.sharesUnit} (~${MoneyFormatter.format(action.suggestedAmountBaseMinor, currency)})',
+                          style: theme.textTheme.bodyMedium,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            }),
+          AppSectionHeader(title: l10n.signalEngineTitle),
+          ...ranked.map((quote) {
+            final a = controller.assessments[quote.symbol]!;
+            return Padding(
+              padding: const EdgeInsetsDirectional.only(bottom: 10),
+              child: Card(
+                child: InkWell(
+                  key: Key('signal_card_${quote.symbol}'),
+                  borderRadius: BorderRadius.circular(18),
+                  onTap: () => showStockDetailSheet(
+                    context,
+                    controller: controller,
+                    symbol: quote.symbol,
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    quote.symbol,
+                                    style: theme.textTheme.titleMedium,
+                                  ),
+                                  Text(
+                                    quote.name,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: scheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            SignalBadge(assessment: a),
+                          ],
+                        ),
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 12,
+                          runSpacing: 6,
+                          children: [
+                            Text(
+                              '${l10n.confidenceLabel}: ${a.confidencePct}%',
+                              style: theme.textTheme.bodySmall,
+                            ),
+                            Text(
+                              '${l10n.targetWeightLabel}: ${a.targetAllocationPct}%',
+                              style: theme.textTheme.bodySmall,
+                            ),
+                            Text(
+                              '${l10n.expectedReturnLabel}: ${MoneyFormatter.formatPct(a.expectedHorizonReturnPct)}',
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: a.expectedHorizonReturnPct >= 0
+                                    ? StokkoColors.positive(b)
+                                    : StokkoColors.negative(b),
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            Text(
+                              StokkoLabels.riskLabel(l10n, a.riskLevel),
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }),
+        ],
+      ),
+    );
+  }
+}

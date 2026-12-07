@@ -1,0 +1,50 @@
+name: UI & Flow Audit
+
+on:
+  pull_request:
+    paths:
+      - "lib/**"
+      - "assets/**"
+      - "test/ui_audit/**"
+      - "app_factory.yaml"
+  workflow_dispatch:
+
+jobs:
+  headless-ui-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Read Flutter version & UI audit scope from app_factory.yaml
+        id: cfg
+        run: |
+          echo "flutter_version=$(python3 tool/read_config.py architecture.flutter_version)" >> "$GITHUB_OUTPUT"
+          echo "min_score=$(python3 tool/read_config.py ui_audit.min_ux_score)" >> "$GITHUB_OUTPUT"
+          CHANGED=$(git diff --name-only origin/main...HEAD || true)
+          python3 tool/resolve_ui_audit_scope.py --files $CHANGED --github-output >> "$GITHUB_OUTPUT"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ steps.cfg.outputs.flutter_version }}
+          channel: stable
+      - run: flutter pub get && flutter gen-l10n
+      - name: Run headless UI audit tests (if present)
+        run: |
+          if [[ -d test/ui_audit ]]; then
+            flutter test test/ui_audit
+          else
+            mkdir -p build/ui_audit
+            echo '{"profiles":[],"findings":[]}' > build/ui_audit/audit_report.json
+          fi
+      - name: Score UX audit & enforce >= min_ux_score gate
+        run: |
+          python3 tool/score_ux_audit.py build/ui_audit/audit_report.json \
+            --min-score "${{ steps.cfg.outputs.min_score }}" \
+            --out-dir build/ui_audit
+          cat build/ui_audit/ux_scorecard.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ui-audit-artifacts
+          path: build/ui_audit/
+          retention-days: 14

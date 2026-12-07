@@ -1,0 +1,7 @@
+name: kit_core_domain
+description: Pure-Dart reusable domain primitives (MinorUnitMoney, CivilDate, UnitConverter).
+version: 1.0.0
+publish_to: none
+
+environment:
+  sdk: ">=3.5.0 <4.0.0"

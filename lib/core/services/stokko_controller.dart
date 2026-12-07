@@ -1,0 +1,347 @@
+import 'package:flutter/material.dart';
+
+import '../data/local_portfolio_store.dart';
+import '../data/seed_market_catalog.dart';
+import '../domain/currency.dart';
+import '../domain/paper_portfolio.dart';
+import '../domain/signal_engine.dart';
+import '../domain/stock_quote.dart';
+import 'live_market_client.dart';
+
+/// Central reactive controller for Stokko's live market feed, horizon-aware
+/// quantitative signal engine, wealth optimizer, and paper trading simulator.
+class StokkoController extends ChangeNotifier {
+  StokkoController({
+    LocalPortfolioStore? store,
+    LiveMarketClient? marketClient,
+    PaperPortfolioState? initialPortfolio,
+    Locale initialLocale = const Locale('da'),
+    ThemeMode initialThemeMode = ThemeMode.light,
+  })  : _store = store ?? FileLocalPortfolioStore(),
+        _marketClient = marketClient ?? LiveMarketClient(),
+        _portfolio = initialPortfolio ?? PaperPortfolioState.initial(),
+        _locale = initialLocale,
+        _themeMode = initialThemeMode {
+    _quotes = SeedMarketCatalog.buildDefaultQuotes();
+    _recomputeSignals();
+  }
+
+  final LocalPortfolioStore _store;
+  final LiveMarketClient _marketClient;
+
+  PaperPortfolioState _portfolio;
+  PaperPortfolioState? _undoSnapshot;
+  FxRates _fxRates = FxRates.fallback;
+  MarketApiConfig _apiConfig = const MarketApiConfig();
+  late Map<String, StockQuote> _quotes;
+  Map<String, StockSignalAssessment> _assessments =
+      const <String, StockSignalAssessment>{};
+  List<WealthActionSuggestion> _wealthPlan = const <WealthActionSuggestion>[];
+
+  Locale _locale;
+  ThemeMode _themeMode;
+  bool _isRefreshing = false;
+  bool _isLookingUpTicker = false;
+  int _liveRefreshCount = 0;
+
+  PaperPortfolioState get portfolio => _portfolio;
+  FxRates get fxRates => _fxRates;
+  MarketApiConfig get apiConfig => _apiConfig;
+  Map<String, StockQuote> get quotes => _quotes;
+  Map<String, StockSignalAssessment> get assessments => _assessments;
+  List<WealthActionSuggestion> get wealthPlan => _wealthPlan;
+  Locale get locale => _locale;
+  ThemeMode get themeMode => _themeMode;
+  bool get isRefreshing => _isRefreshing;
+  bool get isLookingUpTicker => _isLookingUpTicker;
+  bool get canUndoLastTrade => _undoSnapshot != null;
+  int get liveRefreshCount => _liveRefreshCount;
+
+  int get totalWealthMinor => _portfolio.totalWealthMinor(_quotes, _fxRates);
+  int get holdingsValueMinor =>
+      _portfolio.holdingsMarketValueMinor(_quotes, _fxRates);
+  int get totalReturnMinor => _portfolio.totalReturnMinor(_quotes, _fxRates);
+  double get totalReturnPct => _portfolio.totalReturnPct(_quotes, _fxRates);
+  double get cashAllocationPct =>
+      _portfolio.cashAllocationPct(_quotes, _fxRates);
+
+  /// Dominant data freshness across loaded quotes for transparent header badge.
+  DataFreshness get dominantFreshness {
+    if (_quotes.values.any((q) => q.freshness == DataFreshness.live)) {
+      return DataFreshness.live;
+    }
+    if (_quotes.values.any((q) => q.freshness == DataFreshness.delayed15m)) {
+      return DataFreshness.delayed15m;
+    }
+    if (_quotes.values.any((q) => q.freshness == DataFreshness.endOfDay)) {
+      return DataFreshness.endOfDay;
+    }
+    return DataFreshness.offlineSnapshot;
+  }
+
+  String get dominantProviderName {
+    for (final q in _quotes.values) {
+      if (q.freshness != DataFreshness.offlineSnapshot) {
+        return q.providerName;
+      }
+    }
+    return 'Stokko Offline Snapshot';
+  }
+
+  List<StockQuote> get quotesSortedByScore {
+    final list = _quotes.values.toList();
+    list.sort((a, b) {
+      final sa = _assessments[a.symbol]?.score ?? 0;
+      final sb = _assessments[b.symbol]?.score ?? 0;
+      return sb.compareTo(sa);
+    });
+    return list;
+  }
+
+  /// Loads persisted local state on app boot.
+  Future<void> hydrate() async {
+    final saved = await _store.load();
+    if (saved != null) {
+      _portfolio = saved.portfolio;
+      _fxRates = saved.fxRates;
+      _apiConfig = saved.apiConfig;
+      _locale = Locale(saved.localeCode);
+      _themeMode = saved.darkMode ? ThemeMode.dark : ThemeMode.light;
+      _recomputeSignals();
+      notifyListeners();
+    }
+  }
+
+  /// Completes onboarding with user's custom fictional wealth, currency, and horizon.
+  Future<void> completeOnboarding({
+    required int startingCapitalMinor,
+    required PortfolioCurrency currency,
+    required InvestmentHorizon horizon,
+  }) async {
+    final clamped = startingCapitalMinor.clamp(100000, 10000000000);
+    _portfolio = PaperPortfolioState.initial(
+      currency: currency,
+      startingCapitalMinor: clamped,
+      horizon: horizon,
+      onboardingCompleted: true,
+    );
+    _undoSnapshot = null;
+    _recomputeSignals();
+    notifyListeners();
+    await _persist();
+  }
+
+  /// Switches investment time horizon and immediately recalculates all signals & wealth plan.
+  Future<void> setHorizon(InvestmentHorizon horizon) async {
+    if (_portfolio.horizon == horizon) return;
+    _portfolio = _portfolio.copyWith(horizon: horizon);
+    _recomputeSignals();
+    notifyListeners();
+    await _persist();
+  }
+
+  /// Updates simulated brokerage fee toggle.
+  Future<void> setFeeEnabled(bool enabled) async {
+    _portfolio = _portfolio.copyWith(feeEnabled: enabled);
+    _recomputeSignals();
+    notifyListeners();
+    await _persist();
+  }
+
+  /// Resets the paper portfolio with a new custom fictional starting amount.
+  Future<void> resetPortfolio({
+    required int newStartingCapitalMinor,
+    PortfolioCurrency? currency,
+  }) async {
+    final clamped = newStartingCapitalMinor.clamp(100000, 10000000000);
+    _portfolio = PaperPortfolioState.initial(
+      currency: currency ?? _portfolio.baseCurrency,
+      startingCapitalMinor: clamped,
+      horizon: _portfolio.horizon,
+      onboardingCompleted: true,
+    ).copyWith(feeEnabled: _portfolio.feeEnabled);
+    _undoSnapshot = null;
+    _recomputeSignals();
+    notifyListeners();
+    await _persist();
+  }
+
+  /// Tops up virtual cash (adds fictional capital to starting wealth & cash).
+  Future<void> depositVirtualCash(int addMinor) async {
+    if (addMinor <= 0) return;
+    _portfolio = _portfolio.copyWith(
+      startingCapitalMinor: _portfolio.startingCapitalMinor + addMinor,
+      cashMinor: _portfolio.cashMinor + addMinor,
+    );
+    _recomputeSignals();
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> setLocale(Locale locale) async {
+    _locale = locale;
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> setThemeMode(ThemeMode mode) async {
+    _themeMode = mode;
+    notifyListeners();
+    await _persist();
+  }
+
+  Future<void> updateApiConfig(MarketApiConfig config) async {
+    _apiConfig = config;
+    notifyListeners();
+    await _persist();
+  }
+
+  OrderPreview previewTrade({
+    required String symbol,
+    required TradeSide side,
+    required double shares,
+  }) {
+    final quote = _quotes[symbol]!;
+    return PaperTradingEngine.previewOrder(
+      state: _portfolio,
+      quote: quote,
+      side: side,
+      shares: shares,
+      fx: _fxRates,
+      allQuotes: _quotes,
+    );
+  }
+
+  /// Executes a simulated Buy or Sell trade and saves an Undo snapshot.
+  Future<TradeRecord> executeTrade({
+    required String symbol,
+    required TradeSide side,
+    required double shares,
+  }) async {
+    final quote = _quotes[symbol]!;
+    final assessment = _assessments[symbol] ??
+        QuantitativeSignalEngine.evaluate(quote, _portfolio.horizon);
+    _undoSnapshot = _portfolio;
+    _portfolio = PaperTradingEngine.executeOrder(
+      state: _portfolio,
+      quote: quote,
+      side: side,
+      shares: shares,
+      fx: _fxRates,
+      allQuotes: _quotes,
+      assessment: assessment,
+      nowUtc: DateTime.now().toUtc(),
+    );
+    _recomputeSignals();
+    notifyListeners();
+    await _persist();
+    return _portfolio.trades.first;
+  }
+
+  /// Instantly reverts the most recent simulated trade.
+  Future<void> undoLastTrade() async {
+    if (_undoSnapshot == null) return;
+    _portfolio = _undoSnapshot!;
+    _undoSnapshot = null;
+    _recomputeSignals();
+    notifyListeners();
+    await _persist();
+  }
+
+  /// Refreshes live FX rates and stock quotes from free APIs in parallel batches.
+  Future<int> refreshLiveQuotes({List<String>? symbols}) async {
+    if (_isRefreshing) return 0;
+    _isRefreshing = true;
+    notifyListeners();
+
+    var updated = 0;
+    try {
+      final fx = await _marketClient.fetchFxRates();
+      if (fx != null) {
+        _fxRates = fx;
+      }
+
+      final targetSymbols = symbols ?? _quotes.keys.toList(growable: false);
+      final futures = targetSymbols.map(
+        (sym) => _marketClient.fetchQuote(
+          sym,
+          existing: _quotes[sym],
+          config: _apiConfig,
+        ),
+      );
+      final results = await Future.wait(futures);
+      final nextQuotes = Map<String, StockQuote>.from(_quotes);
+      for (final q in results) {
+        if (q != null) {
+          nextQuotes[q.symbol] = q;
+          updated++;
+        }
+      }
+      _quotes = nextQuotes;
+      if (updated > 0) {
+        _liveRefreshCount++;
+      }
+      _recomputeSignals();
+    } finally {
+      _isRefreshing = false;
+      notifyListeners();
+      await _persist();
+    }
+    return updated;
+  }
+
+  /// Looks up any custom global ticker (e.g. 'PLTR', 'AMD', 'CARL-B.CO') live.
+  Future<StockQuote?> lookupCustomTicker(String rawSymbol) async {
+    final sym = rawSymbol.trim().toUpperCase();
+    if (sym.isEmpty) return null;
+    if (_quotes.containsKey(sym)) return _quotes[sym];
+
+    _isLookingUpTicker = true;
+    notifyListeners();
+    try {
+      final fetched = await _marketClient.fetchQuote(sym, config: _apiConfig);
+      if (fetched != null) {
+        _quotes = Map<String, StockQuote>.from(_quotes)..[fetched.symbol] = fetched;
+        _recomputeSignals();
+        notifyListeners();
+      }
+      return fetched;
+    } finally {
+      _isLookingUpTicker = false;
+      notifyListeners();
+    }
+  }
+
+  String exportLedgerCsv() =>
+      PaperTradingEngine.exportLedgerCsv(_portfolio.trades);
+
+  int livePriceInBaseMinor(StockQuote quote) =>
+      _fxRates.convertMinor(quote.priceMinor, quote.currency, _portfolio.baseCurrency);
+
+  void _recomputeSignals() {
+    final nextAssessments = <String, StockSignalAssessment>{};
+    for (final q in _quotes.values) {
+      nextAssessments[q.symbol] =
+          QuantitativeSignalEngine.evaluate(q, _portfolio.horizon);
+    }
+    _assessments = nextAssessments;
+    _wealthPlan = PaperTradingEngine.buildWealthPlan(
+      state: _portfolio,
+      quotes: _quotes,
+      assessments: _assessments,
+      fx: _fxRates,
+    );
+  }
+
+  Future<void> _persist() async {
+    await _store.save(
+      PersistedStokkoData(
+        portfolio: _portfolio,
+        fxRates: _fxRates,
+        apiConfig: _apiConfig,
+        localeCode: _locale.languageCode,
+        darkMode: _themeMode == ThemeMode.dark,
+      ),
+    );
+  }
+}

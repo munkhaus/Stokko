@@ -1,0 +1,76 @@
+{
+  "schema_version": 1,
+  "description": "Manifest-driven Source of Truth for deterministic analyses executed by tool/run_analyses.py.",
+  "automated_steps": [
+    {
+      "id": "factory_validation",
+      "name": "Factory Config, Skills, Packs & Manifest SSoT Check",
+      "profiles": ["fast", "standard", "full"],
+      "offline_safe": true,
+      "parallel_group": "fast_core",
+      "command": ["python3", "tool/validate_factory_config.py", "--config", "app_factory.yaml"]
+    },
+    {
+      "id": "dart_static_guards",
+      "name": "Comment-Aware Dart Static Architecture, Hygiene & Typography Guards",
+      "profiles": ["fast", "standard", "full"],
+      "offline_safe": true,
+      "parallel_group": "fast_core",
+      "requires_dir": "lib",
+      "command": ["python3", "tool/dart_static_guards.py", "--config", "app_factory.yaml"]
+    },
+    {
+      "id": "deps_and_size",
+      "name": "Asset Size Budget & Dependency Hygiene Audit",
+      "profiles": ["fast", "standard", "full"],
+      "offline_safe": true,
+      "parallel_group": "fast_core",
+      "command": ["python3", "tool/audit_deps_and_size.py"]
+    },
+    {
+      "id": "static_analyze",
+      "name": "Flutter Static Analysis (0 warnings/infos)",
+      "profiles": ["fast", "standard", "full"],
+      "offline_safe": true,
+      "parallel_group": "fast_core",
+      "requires_file": "pubspec.yaml",
+      "command": ["flutter", "analyze", "--fatal-infos", "--fatal-warnings"]
+    },
+    {
+      "id": "ci_guards",
+      "name": "CI & Architecture Guards (test/guards)",
+      "profiles": ["fast", "standard", "full"],
+      "offline_safe": true,
+      "parallel_group": "fast_core",
+      "requires_dir": "test/guards",
+      "command": ["flutter", "test", "test/guards"]
+    },
+    {
+      "id": "offline_tests",
+      "name": "Full Offline Unit & Widget Test Suite",
+      "profiles": ["standard", "full"],
+      "offline_safe": true,
+      "parallel_group": "standard_suite",
+      "requires_dir": "test",
+      "command": ["flutter", "test", "--exclude-tags", "live"]
+    },
+    {
+      "id": "readiness_status",
+      "name": "Release Readiness JSON Scorecard Check",
+      "profiles": ["standard", "full"],
+      "offline_safe": true,
+      "parallel_group": "standard_aux",
+      "requires_file": "docs/release/readiness_state.json",
+      "command": ["python3", "tool/readiness_status.py", "--state", "docs/release/readiness_state.json", "--no-exit-code"]
+    },
+    {
+      "id": "ux_scorecard",
+      "name": "Headless UI Audit UX Scorecard Gate",
+      "profiles": ["standard", "full"],
+      "offline_safe": true,
+      "parallel_group": "standard_aux",
+      "requires_file": "build/ui_audit/audit_report.json",
+      "command": ["python3", "tool/score_ux_audit.py", "build/ui_audit/audit_report.json", "--min-score", "95"]
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+schema_version: 1
+app_name: "Stokko"
+tagline: "Live stock quotes, horizon-aware quantitative signals & risk-free paper trading simulator"
+concept_approved: true
+
+problem_statement: >
+  Everyday investors want to track live US and Nordic stock quotes, test strategies
+  with a custom fictional portfolio balance, and receive clear buy/sell strategy signals
+  tailored to their chosen time horizon (short, medium, or long term) to maximize virtual
+  wealth—without forced broker logins, paid signal subscriptions, or black-box hype.
+
+target_audience:
+  - "Danish & European retail investors learning stock valuation and position sizing"
+  - "Beginners and swing/long-term learners practicing risk-free paper trading in DKK, USD, or EUR"
+
+differentiation:
+  pillars:
+    - "creative_composition"
+    - "privacy_and_trust"
+    - "friction_killer"
+    - "price_fairness"
+  unique_wedge: >
+    Combines zero-key live US + Danish C25 quotes (Yahoo Finance + Stooq + ECB FX +
+    optional Finnhub/Twelve Data), a 100% deterministic multi-horizon quantitative signal
+    engine (Short 1-4w / Medium 3-12m / Long 1-5y), and a realistic integer minor-unit
+    paper trading simulator with GAK cost basis, wealth-optimizer trade plans, and CSV export.
+
+mvp_stories:
+  - id: "STK-01"
+    title: "Onboarding: Set custom fictional starting wealth, currency (DKK/USD/EUR), and time horizon"
+  - id: "STK-02"
+    title: "Live Market Feed: Multi-provider free API quotes (Yahoo, Finnhub, Twelve Data, Stooq, ECB FX) + custom ticker lookup + offline fallback"
+  - id: "STK-03"
+    title: "Horizon-Aware Quantitative Signal Engine: Deterministic 0-100 scoring (RSI, EMA/SMA trend, momentum, volatility, value zone) for Short, Medium, and Long horizons"
+  - id: "STK-04"
+    title: "Wealth Optimizer: Ranked What-If Buy/Sell trade plan tailored to current cash, holdings, concentration limits, and chosen time horizon"
+  - id: "STK-05"
+    title: "Paper Trading Simulator: 1-2 tap Buy/Sell by shares or amount, realistic kurtage/slippage, integer minor-unit GAK cost basis, realized/unrealized P&L, Undo, and CSV export"
+  - id: "STK-06"
+    title: "Compliance & Settings: Prominent MiFID II/SEC disclaimers, data freshness attribution, custom API keys, reset/top-up wealth, DA/EN localization, Light/Dark mode"

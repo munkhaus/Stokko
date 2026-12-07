@@ -1,0 +1,371 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for Danish (`da`).
+class AppLocalizationsDa extends AppLocalizations {
+  AppLocalizationsDa([String locale = 'da']) : super(locale);
+
+  @override
+  String get appTitle => 'Stokko';
+
+  @override
+  String get appTagline =>
+      'Live aktiekurser, vurderingsmotor og risikofri papirhandel';
+
+  @override
+  String get navPortfolio => 'Formue';
+
+  @override
+  String get navMarket => 'Marked';
+
+  @override
+  String get navSignals => 'Signaler';
+
+  @override
+  String get navTrades => 'Handler';
+
+  @override
+  String get onboardingTitle => 'Sæt din fiktive formue';
+
+  @override
+  String get onboardingSubtitle =>
+      'Træn strategier med live kurser og få kvantitative købs- og salgssignaler ud fra dit tidsperspektiv — helt uden risiko.';
+
+  @override
+  String get onboardingCapitalLabel => 'Fiktiv startformue';
+
+  @override
+  String get onboardingCurrencyLabel => 'Porteføljevaluta';
+
+  @override
+  String get onboardingHorizonLabel => 'Vælg tidsperspektiv';
+
+  @override
+  String get onboardingStartCta => 'Start papirhandel';
+
+  @override
+  String get disclaimerShort =>
+      'Kun uddannelse og papirhandel. Signaler er matematiske strategiskorer — ikke licenseret investeringsrådgivning.';
+
+  @override
+  String get disclaimerFull =>
+      'Stokko er en risikofri aktiesimulator og kvantitativ beslutningsstøtte. Alle købs- og salgssignaler beregnes deterministisk ud fra tekniske indikatorer og nøgletal for dit valgte tidsperspektiv. Ingen rigtige penge handles, historisk afkast er ingen garanti for fremtidigt afkast, og appen udgør ikke licenseret finansiel rådgivning (MiFID II / SEC).';
+
+  @override
+  String get horizonShort => 'Kort sigt';
+
+  @override
+  String get horizonShortSub => '1–4 uger · Swing & RSI';
+
+  @override
+  String get horizonMedium => 'Mellem sigt';
+
+  @override
+  String get horizonMediumSub => '3–12 mdr · Trend & Momentum';
+
+  @override
+  String get horizonLong => 'Lang sigt';
+
+  @override
+  String get horizonLongSub => '1–5+ år · Værdi & Stabilitet';
+
+  @override
+  String get stanceStrongBuy => 'Stærkt køb';
+
+  @override
+  String get stanceBuy => 'Købssignal';
+
+  @override
+  String get stanceHold => 'Hold / Afvent';
+
+  @override
+  String get stanceTrim => 'Reducer';
+
+  @override
+  String get stanceSell => 'Salgssignal';
+
+  @override
+  String get riskLow => 'Lav risiko';
+
+  @override
+  String get riskMedium => 'Middel risiko';
+
+  @override
+  String get riskHigh => 'Høj risiko';
+
+  @override
+  String get totalWealth => 'Samlet formue';
+
+  @override
+  String get availableCash => 'Kontanter';
+
+  @override
+  String get investedValue => 'Investeret';
+
+  @override
+  String get totalReturn => 'Samlet afkast';
+
+  @override
+  String get realizedPnl => 'Realiseret';
+
+  @override
+  String get refreshQuotes => 'Opdater live kurser';
+
+  @override
+  String get refreshing => 'Opdaterer…';
+
+  @override
+  String get liveDataUpdated => 'Live kurser opdateret';
+
+  @override
+  String get offlineFallbackNotice =>
+      'Viser offline snapshot (tjek netværk for live kurser)';
+
+  @override
+  String get freshnessLive => 'Live';
+
+  @override
+  String get freshnessDelayed => '15m forsinket';
+
+  @override
+  String get freshnessEod => 'Dagskurs';
+
+  @override
+  String get freshnessOffline => 'Offline snapshot';
+
+  @override
+  String get wealthOptimizerTitle => 'Formue-optimering';
+
+  @override
+  String get wealthOptimizerSubtitle =>
+      'Foreslåede simulerede handler for at maksimere risikojusteret formue';
+
+  @override
+  String get wealthOptimizerEmpty =>
+      'Din portefølje er i balance med dit nuværende tidsperspektiv.';
+
+  @override
+  String get simulateBuy => 'Simuler køb';
+
+  @override
+  String get simulateSell => 'Simuler salg';
+
+  @override
+  String get myHoldings => 'Mine positioner';
+
+  @override
+  String get noHoldingsTitle => 'Ingen aktier i porteføljen endnu';
+
+  @override
+  String get noHoldingsBody =>
+      'Udforsk live kurser eller følg et forslag fra vurderingsmotoren for at lave din første simulerede handel.';
+
+  @override
+  String get exploreMarketCta => 'Udforsk markedet';
+
+  @override
+  String get sharesUnit => 'stk.';
+
+  @override
+  String get avgCostLabel => 'GAK';
+
+  @override
+  String get searchHint => 'Søg ticker eller selskab (fx NOVO-B.CO, NVDA)';
+
+  @override
+  String get lookupCustomTicker => 'Hent live ticker';
+
+  @override
+  String get tickerNotFound => 'Kunne ikke finde kurs for tickeren';
+
+  @override
+  String get filterAll => 'Alle';
+
+  @override
+  String get filterDanish => 'Danske C25';
+
+  @override
+  String get filterUsTech => 'US Tech';
+
+  @override
+  String get filterEtf => 'ETF';
+
+  @override
+  String get filterBuySignals => 'Købssignaler';
+
+  @override
+  String get signalEngineTitle => 'Vurderingsmotor';
+
+  @override
+  String get signalEngineSubtitle =>
+      'Skift tidsperspektiv for at genberegne alle købs- og salgssignaler';
+
+  @override
+  String get scoreLabel => 'Score';
+
+  @override
+  String get confidenceLabel => 'Tillid';
+
+  @override
+  String get targetWeightLabel => 'Målvægt';
+
+  @override
+  String get expectedReturnLabel => 'Est. afkast';
+
+  @override
+  String get factorBreakdown => 'Faktor-nedbrydning';
+
+  @override
+  String get factorRsi => 'RSI (14)';
+
+  @override
+  String get factorTrend => 'Trend (EMA/SMA)';
+
+  @override
+  String get factorMomentum => 'Momentum';
+
+  @override
+  String get factorVolatility => 'Stabilitet & Risiko';
+
+  @override
+  String get factorValuation => 'Værdiansættelse';
+
+  @override
+  String get factorBollinger => 'Priszone / Band';
+
+  @override
+  String get tradeSheetTitle => 'Simuler handel';
+
+  @override
+  String get buyTab => 'Køb';
+
+  @override
+  String get sellTab => 'Sælg';
+
+  @override
+  String get sharesInputLabel => 'Antal aktier (stk.)';
+
+  @override
+  String get amountInputLabel => 'Beløb i porteføljevaluta';
+
+  @override
+  String get useAmountMode => 'Beløb';
+
+  @override
+  String get useSharesMode => 'Antal';
+
+  @override
+  String get estimatedFillPrice => 'Est. handelskurs';
+
+  @override
+  String get simulatedFee => 'Simuleret kurtage';
+
+  @override
+  String get orderTotal => 'Samlet beløb';
+
+  @override
+  String get projectedWeight => 'Ny porteføljevægt';
+
+  @override
+  String get concentrationWarning =>
+      'Advarsel: Enkeltaktie overstiger 25% af formuen.';
+
+  @override
+  String get errorInsufficientCash => 'Ikke nok kontanter til denne handel.';
+
+  @override
+  String get errorInsufficientShares =>
+      'Du ejer ikke nok aktier til at sælge dette antal.';
+
+  @override
+  String get errorInvalidQuantity => 'Indtast et gyldigt antal over 0.';
+
+  @override
+  String get confirmBuy => 'Bekræft simuleret køb';
+
+  @override
+  String get confirmSell => 'Bekræft simuleret salg';
+
+  @override
+  String get tradeExecuted => 'Simuleret handel gennemført';
+
+  @override
+  String get undoAction => 'Fortryd';
+
+  @override
+  String get tradeHistoryTitle => 'Handelslog';
+
+  @override
+  String get noTradesYet => 'Ingen gennemførte handler endnu.';
+
+  @override
+  String get exportCsv => 'Eksportér CSV';
+
+  @override
+  String get csvCopied => 'Handelslog kopieret som CSV';
+
+  @override
+  String get settingsTitle => 'Indstillinger & Gratis API\'er';
+
+  @override
+  String get adjustWealthTitle => 'Juster eller nulstil fiktiv formue';
+
+  @override
+  String get topUpCashCta => 'Tilføj +25.000';
+
+  @override
+  String get resetWealthCta => 'Nulstil formue';
+
+  @override
+  String get feeToggleTitle => 'Realistisk simuleret kurtage';
+
+  @override
+  String get feeToggleSubtitle => '0,10% (min. 29 kr. / \$1) + 0,05% spread';
+
+  @override
+  String get freeApisTitle => 'Gratis Live Kurs-API\'er';
+
+  @override
+  String get freeApisSubtitle =>
+      'Yahoo Finance, Stooq og ECB-valuta virker automatisk uden nøgle. Tilføj evt. din egen gratis Finnhub- eller Twelve Data-nøgle.';
+
+  @override
+  String get finnhubKeyLabel => 'Finnhub gratis API-nøgle (60 kald/min)';
+
+  @override
+  String get twelveDataKeyLabel =>
+      'Twelve Data gratis API-nøgle (800 kald/dag)';
+
+  @override
+  String get saveApiKeys => 'Gem API-nøgler lokalt';
+
+  @override
+  String get apiKeysSaved => 'API-nøgler gemt lokalt på enheden';
+
+  @override
+  String get languageLabel => 'Sprog';
+
+  @override
+  String get themeLabel => 'Mørkt tema';
+
+  @override
+  String get priceChartTitle => '90-dages kursudvikling';
+
+  @override
+  String get currentWeightLabel => 'Nu';
+
+  @override
+  String get applyPlanAction => 'Handl';
+
+  @override
+  String get cancelAction => 'Annuller';
+
+  @override
+  String get saveAction => 'Gem';
+
+  @override
+  String get newCapitalPrompt => 'Ny fiktiv startformue';
+}

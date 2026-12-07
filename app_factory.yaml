@@ -1,0 +1,91 @@
+schema_version: 1
+
+app:
+  name: "Stokko"
+  slug: "stokko"
+  bundle_id_ios: "com.munkhaus.stokko"
+  bundle_id_android: "com.munkhaus.stokko"
+  tagline: "Live stock quotes, horizon-aware quantitative signals & risk-free paper trading simulator"
+  category: "finance"
+  website_url: "https://stokko.app"
+  support_email: "support@stokko.app"
+  stage: "v1.0_store_ready"
+
+differentiation:
+  strategy_pillars:
+    - "creative_composition"
+    - "privacy_and_trust"
+    - "friction_killer"
+    - "price_fairness"
+  unfair_advantage: "Fuses zero-key live US + Nordic (C25) stock quotes, a transparent horizon-aware quantitative scoring engine, and realistic DKK/USD/EUR paper trading with zero ads, zero login wall, and 100% on-device storage"
+  creative_combination: "Combines free multi-provider live market APIs (Yahoo Finance, Finnhub, Twelve Data, Stooq, Frankfurter FX), a deterministic multi-horizon buy/sell signal engine (Short/Medium/Long), and a wealth-maximization paper trading simulator with GAK cost basis and CSV tax-style ledger export"
+  anti_clone_boundary: "No opaque AI black-box stock picks, no forced broker account signup, no paid signal paywall, no predatory dark patterns, and strict MiFID II / SEC decision-support framing"
+
+architecture:
+  framework: "flutter"
+  flutter_version: "3.50.0"
+  state_management: "riverpod"
+  storage: "local_only"
+  auth: "none"
+  push_notifications: "local_only"
+  monetization: "free"
+  telemetry: "none"
+  ai_features: false
+
+packs:
+  - "pack-investing-signals"
+  - "pack-finance-budget"
+
+l10n:
+  default_locale: "da"
+  locales:
+    - "da"
+    - "en"
+  rtl_locales: []
+
+design:
+  primary_hex: "#0F766E"
+  accent_hex: "#D97706"
+  surface_dark_hex: "#091114"
+  surface_light_hex: "#F7F9F8"
+  typography_scale: [12, 14, 16, 20, 24, 32]
+  min_touch_target_dp: 44
+
+ui_audit:
+  min_ux_score: 95
+  profiles:
+    - id: "phone_da_light_1x"
+      locale: "da"
+      theme: "light"
+      width: 390
+      height: 844
+      text_scale: 1.0
+    - id: "compact_en_dark_20x"
+      locale: "en"
+      theme: "dark"
+      width: 360
+      height: 800
+      text_scale: 2.0
+  flows:
+    - "onboarding_wealth_setup"
+    - "portfolio_wealth_overview"
+    - "live_market_quotes_and_search"
+    - "horizon_signal_engine_and_optimizer"
+    - "paper_trade_execution_and_settings"
+
+ci:
+  test_shards: 3
+  ios_compile_smoke_on_major: true
+  android_compile_smoke_on_major: true
+  high_risk_paths:
+    - ".github/workflows/*"
+    - "app_factory.yaml"
+    - "tool/classify_change_tier.py"
+    - "tool/run_test_shard.sh"
+    - "test/guards/*"
+    - "lib/core/data/*"
+    - "lib/core/domain/*"
+    - "android/app/src/main/AndroidManifest.xml"
+    - "android/app/build.gradle.kts"
+    - "ios/Runner/Info.plist"
+    - "ios/Runner/PrivacyInfo.xcprivacy"

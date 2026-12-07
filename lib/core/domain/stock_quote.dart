@@ -1,0 +1,130 @@
+import 'currency.dart';
+
+/// Freshness state of a market quote, required for source attribution.
+enum DataFreshness {
+  live,
+  delayed15m,
+  endOfDay,
+  offlineSnapshot,
+}
+
+/// Curated market categories for filtering.
+enum MarketCategory {
+  danishC25,
+  usTech,
+  globalBlueChip,
+  etf,
+}
+
+/// Single daily OHLCV price bar stored in integer minor units.
+class PriceCandle {
+  const PriceCandle({
+    required this.dateUtc,
+    required this.openMinor,
+    required this.highMinor,
+    required this.lowMinor,
+    required this.closeMinor,
+    required this.volume,
+  });
+
+  final DateTime dateUtc;
+  final int openMinor;
+  final int highMinor;
+  final int lowMinor;
+  final int closeMinor;
+  final int volume;
+
+  double get closeMajor => closeMinor / 100.0;
+}
+
+/// Immutable stock or ETF quote with historical candles & fundamental metrics.
+class StockQuote {
+  const StockQuote({
+    required this.symbol,
+    required this.name,
+    required this.exchange,
+    required this.currency,
+    required this.category,
+    required this.priceMinor,
+    required this.previousCloseMinor,
+    required this.peRatio,
+    required this.dividendYieldPct,
+    required this.revenueGrowthPct,
+    required this.history,
+    required this.providerName,
+    required this.freshness,
+    required this.fetchedAtUtc,
+  });
+
+  final String symbol;
+  final String name;
+  final String exchange;
+  final PortfolioCurrency currency;
+  final MarketCategory category;
+  final int priceMinor;
+  final int previousCloseMinor;
+  final double peRatio;
+  final double dividendYieldPct;
+  final double revenueGrowthPct;
+  final List<PriceCandle> history;
+  final String providerName;
+  final DataFreshness freshness;
+  final DateTime fetchedAtUtc;
+
+  int get changeMinor => priceMinor - previousCloseMinor;
+
+  double get changePct {
+    if (previousCloseMinor <= 0) return 0.0;
+    return ((priceMinor - previousCloseMinor) / previousCloseMinor) * 100.0;
+  }
+
+  List<double> get closeSeries =>
+      history.map((c) => c.closeMajor).toList(growable: false);
+
+  int get periodHighMinor {
+    if (history.isEmpty) return priceMinor;
+    var maxVal = priceMinor;
+    for (final c in history) {
+      if (c.highMinor > maxVal) maxVal = c.highMinor;
+    }
+    return maxVal;
+  }
+
+  int get periodLowMinor {
+    if (history.isEmpty) return priceMinor;
+    var minVal = priceMinor;
+    for (final c in history) {
+      if (c.lowMinor > 0 && c.lowMinor < minVal) minVal = c.lowMinor;
+    }
+    return minVal;
+  }
+
+  StockQuote copyWith({
+    int? priceMinor,
+    int? previousCloseMinor,
+    List<PriceCandle>? history,
+    String? providerName,
+    DataFreshness? freshness,
+    DateTime? fetchedAtUtc,
+    String? name,
+    String? exchange,
+    PortfolioCurrency? currency,
+  }) {
+    return StockQuote(
+      symbol: symbol,
+      name: name ?? this.name,
+      exchange: exchange ?? this.exchange,
+      currency: currency ?? this.currency,
+      category: category,
+      priceMinor: priceMinor ?? this.priceMinor,
+      previousCloseMinor: previousCloseMinor ?? this.previousCloseMinor,
+      peRatio: peRatio,
+      dividendYieldPct: dividendYieldPct,
+      revenueGrowthPct: revenueGrowthPct,
+      history: history ?? this.history,
+      providerName: providerName ?? this.providerName,
+      freshness: freshness ?? this.freshness,
+      fetchedAtUtc: fetchedAtUtc ?? this.fetchedAtUtc,
+    );
+  }
+}

@@ -1,0 +1,829 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:intl/intl.dart' as intl;
+
+import 'app_localizations_da.dart';
+import 'app_localizations_en.dart';
+
+// ignore_for_file: type=lint
+
+/// Callers can lookup localized strings with an instance of AppLocalizations
+/// returned by `AppLocalizations.of(context)`.
+///
+/// Applications need to include `AppLocalizations.delegate()` in their app's
+/// `localizationDelegates` list, and the locales they support in the app's
+/// `supportedLocales` list. For example:
+///
+/// ```dart
+/// import 'l10n/app_localizations.dart';
+///
+/// return MaterialApp(
+///   localizationsDelegates: AppLocalizations.localizationsDelegates,
+///   supportedLocales: AppLocalizations.supportedLocales,
+///   home: MyApplicationHome(),
+/// );
+/// ```
+///
+/// ## Update pubspec.yaml
+///
+/// Please make sure to update your pubspec.yaml to include the following
+/// packages:
+///
+/// ```yaml
+/// dependencies:
+///   # Internationalization support.
+///   flutter_localizations:
+///     sdk: flutter
+///   intl: any # Use the pinned version from flutter_localizations
+///
+///   # Rest of dependencies
+/// ```
+///
+/// ## iOS Applications
+///
+/// iOS applications define key application metadata, including supported
+/// locales, in an Info.plist file that is built into the application bundle.
+/// To configure the locales supported by your app, you’ll need to edit this
+/// file.
+///
+/// First, open your project’s ios/Runner.xcworkspace Xcode workspace file.
+/// Then, in the Project Navigator, open the Info.plist file under the Runner
+/// project’s Runner folder.
+///
+/// Next, select the Information Property List item, select Add Item from the
+/// Editor menu, then select Localizations from the pop-up menu.
+///
+/// Select and expand the newly-created Localizations item then, for each
+/// locale your application supports, add a new item and select the locale
+/// you wish to add from the pop-up menu in the Value field. This list should
+/// be consistent with the languages listed in the AppLocalizations.supportedLocales
+/// property.
+abstract class AppLocalizations {
+  AppLocalizations(String locale)
+      : localeName = intl.Intl.canonicalizedLocale(locale.toString());
+
+  final String localeName;
+
+  static AppLocalizations? of(BuildContext context) {
+    return Localizations.of<AppLocalizations>(context, AppLocalizations);
+  }
+
+  static const LocalizationsDelegate<AppLocalizations> delegate =
+      _AppLocalizationsDelegate();
+
+  /// A list of this localizations delegate along with the default localizations
+  /// delegates.
+  ///
+  /// Returns a list of localizations delegates containing this delegate along with
+  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
+  /// and GlobalWidgetsLocalizations.delegate.
+  ///
+  /// Additional delegates can be added by appending to this list in
+  /// MaterialApp. This list does not have to be used at all if a custom list
+  /// of delegates is preferred or required.
+  static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
+      <LocalizationsDelegate<dynamic>>[
+    delegate,
+    GlobalMaterialLocalizations.delegate,
+    GlobalCupertinoLocalizations.delegate,
+    GlobalWidgetsLocalizations.delegate,
+  ];
+
+  /// A list of this localizations delegate's supported locales.
+  static const List<Locale> supportedLocales = <Locale>[
+    Locale('da'),
+    Locale('en')
+  ];
+
+  /// No description provided for @appTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Stokko'**
+  String get appTitle;
+
+  /// No description provided for @appTagline.
+  ///
+  /// In da, this message translates to:
+  /// **'Live aktiekurser, vurderingsmotor og risikofri papirhandel'**
+  String get appTagline;
+
+  /// No description provided for @navPortfolio.
+  ///
+  /// In da, this message translates to:
+  /// **'Formue'**
+  String get navPortfolio;
+
+  /// No description provided for @navMarket.
+  ///
+  /// In da, this message translates to:
+  /// **'Marked'**
+  String get navMarket;
+
+  /// No description provided for @navSignals.
+  ///
+  /// In da, this message translates to:
+  /// **'Signaler'**
+  String get navSignals;
+
+  /// No description provided for @navTrades.
+  ///
+  /// In da, this message translates to:
+  /// **'Handler'**
+  String get navTrades;
+
+  /// No description provided for @onboardingTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Sæt din fiktive formue'**
+  String get onboardingTitle;
+
+  /// No description provided for @onboardingSubtitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Træn strategier med live kurser og få kvantitative købs- og salgssignaler ud fra dit tidsperspektiv — helt uden risiko.'**
+  String get onboardingSubtitle;
+
+  /// No description provided for @onboardingCapitalLabel.
+  ///
+  /// In da, this message translates to:
+  /// **'Fiktiv startformue'**
+  String get onboardingCapitalLabel;
+
+  /// No description provided for @onboardingCurrencyLabel.
+  ///
+  /// In da, this message translates to:
+  /// **'Porteføljevaluta'**
+  String get onboardingCurrencyLabel;
+
+  /// No description provided for @onboardingHorizonLabel.
+  ///
+  /// In da, this message translates to:
+  /// **'Vælg tidsperspektiv'**
+  String get onboardingHorizonLabel;
+
+  /// No description provided for @onboardingStartCta.
+  ///
+  /// In da, this message translates to:
+  /// **'Start papirhandel'**
+  String get onboardingStartCta;
+
+  /// No description provided for @disclaimerShort.
+  ///
+  /// In da, this message translates to:
+  /// **'Kun uddannelse og papirhandel. Signaler er matematiske strategiskorer — ikke licenseret investeringsrådgivning.'**
+  String get disclaimerShort;
+
+  /// No description provided for @disclaimerFull.
+  ///
+  /// In da, this message translates to:
+  /// **'Stokko er en risikofri aktiesimulator og kvantitativ beslutningsstøtte. Alle købs- og salgssignaler beregnes deterministisk ud fra tekniske indikatorer og nøgletal for dit valgte tidsperspektiv. Ingen rigtige penge handles, historisk afkast er ingen garanti for fremtidigt afkast, og appen udgør ikke licenseret finansiel rådgivning (MiFID II / SEC).'**
+  String get disclaimerFull;
+
+  /// No description provided for @horizonShort.
+  ///
+  /// In da, this message translates to:
+  /// **'Kort sigt'**
+  String get horizonShort;
+
+  /// No description provided for @horizonShortSub.
+  ///
+  /// In da, this message translates to:
+  /// **'1–4 uger · Swing & RSI'**
+  String get horizonShortSub;
+
+  /// No description provided for @horizonMedium.
+  ///
+  /// In da, this message translates to:
+  /// **'Mellem sigt'**
+  String get horizonMedium;
+
+  /// No description provided for @horizonMediumSub.
+  ///
+  /// In da, this message translates to:
+  /// **'3–12 mdr · Trend & Momentum'**
+  String get horizonMediumSub;
+
+  /// No description provided for @horizonLong.
+  ///
+  /// In da, this message translates to:
+  /// **'Lang sigt'**
+  String get horizonLong;
+
+  /// No description provided for @horizonLongSub.
+  ///
+  /// In da, this message translates to:
+  /// **'1–5+ år · Værdi & Stabilitet'**
+  String get horizonLongSub;
+
+  /// No description provided for @stanceStrongBuy.
+  ///
+  /// In da, this message translates to:
+  /// **'Stærkt køb'**
+  String get stanceStrongBuy;
+
+  /// No description provided for @stanceBuy.
+  ///
+  /// In da, this message translates to:
+  /// **'Købssignal'**
+  String get stanceBuy;
+
+  /// No description provided for @stanceHold.
+  ///
+  /// In da, this message translates to:
+  /// **'Hold / Afvent'**
+  String get stanceHold;
+
+  /// No description provided for @stanceTrim.
+  ///
+  /// In da, this message translates to:
+  /// **'Reducer'**
+  String get stanceTrim;
+
+  /// No description provided for @stanceSell.
+  ///
+  /// In da, this message translates to:
+  /// **'Salgssignal'**
+  String get stanceSell;
+
+  /// No description provided for @riskLow.
+  ///
+  /// In da, this message translates to:
+  /// **'Lav risiko'**
+  String get riskLow;
+
+  /// No description provided for @riskMedium.
+  ///
+  /// In da, this message translates to:
+  /// **'Middel risiko'**
+  String get riskMedium;
+
+  /// No description provided for @riskHigh.
+  ///
+  /// In da, this message translates to:
+  /// **'Høj risiko'**
+  String get riskHigh;
+
+  /// No description provided for @totalWealth.
+  ///
+  /// In da, this message translates to:
+  /// **'Samlet formue'**
+  String get totalWealth;
+
+  /// No description provided for @availableCash.
+  ///
+  /// In da, this message translates to:
+  /// **'Kontanter'**
+  String get availableCash;
+
+  /// No description provided for @investedValue.
+  ///
+  /// In da, this message translates to:
+  /// **'Investeret'**
+  String get investedValue;
+
+  /// No description provided for @totalReturn.
+  ///
+  /// In da, this message translates to:
+  /// **'Samlet afkast'**
+  String get totalReturn;
+
+  /// No description provided for @realizedPnl.
+  ///
+  /// In da, this message translates to:
+  /// **'Realiseret'**
+  String get realizedPnl;
+
+  /// No description provided for @refreshQuotes.
+  ///
+  /// In da, this message translates to:
+  /// **'Opdater live kurser'**
+  String get refreshQuotes;
+
+  /// No description provided for @refreshing.
+  ///
+  /// In da, this message translates to:
+  /// **'Opdaterer…'**
+  String get refreshing;
+
+  /// No description provided for @liveDataUpdated.
+  ///
+  /// In da, this message translates to:
+  /// **'Live kurser opdateret'**
+  String get liveDataUpdated;
+
+  /// No description provided for @offlineFallbackNotice.
+  ///
+  /// In da, this message translates to:
+  /// **'Viser offline snapshot (tjek netværk for live kurser)'**
+  String get offlineFallbackNotice;
+
+  /// No description provided for @freshnessLive.
+  ///
+  /// In da, this message translates to:
+  /// **'Live'**
+  String get freshnessLive;
+
+  /// No description provided for @freshnessDelayed.
+  ///
+  /// In da, this message translates to:
+  /// **'15m forsinket'**
+  String get freshnessDelayed;
+
+  /// No description provided for @freshnessEod.
+  ///
+  /// In da, this message translates to:
+  /// **'Dagskurs'**
+  String get freshnessEod;
+
+  /// No description provided for @freshnessOffline.
+  ///
+  /// In da, this message translates to:
+  /// **'Offline snapshot'**
+  String get freshnessOffline;
+
+  /// No description provided for @wealthOptimizerTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Formue-optimering'**
+  String get wealthOptimizerTitle;
+
+  /// No description provided for @wealthOptimizerSubtitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Foreslåede simulerede handler for at maksimere risikojusteret formue'**
+  String get wealthOptimizerSubtitle;
+
+  /// No description provided for @wealthOptimizerEmpty.
+  ///
+  /// In da, this message translates to:
+  /// **'Din portefølje er i balance med dit nuværende tidsperspektiv.'**
+  String get wealthOptimizerEmpty;
+
+  /// No description provided for @simulateBuy.
+  ///
+  /// In da, this message translates to:
+  /// **'Simuler køb'**
+  String get simulateBuy;
+
+  /// No description provided for @simulateSell.
+  ///
+  /// In da, this message translates to:
+  /// **'Simuler salg'**
+  String get simulateSell;
+
+  /// No description provided for @myHoldings.
+  ///
+  /// In da, this message translates to:
+  /// **'Mine positioner'**
+  String get myHoldings;
+
+  /// No description provided for @noHoldingsTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Ingen aktier i porteføljen endnu'**
+  String get noHoldingsTitle;
+
+  /// No description provided for @noHoldingsBody.
+  ///
+  /// In da, this message translates to:
+  /// **'Udforsk live kurser eller følg et forslag fra vurderingsmotoren for at lave din første simulerede handel.'**
+  String get noHoldingsBody;
+
+  /// No description provided for @exploreMarketCta.
+  ///
+  /// In da, this message translates to:
+  /// **'Udforsk markedet'**
+  String get exploreMarketCta;
+
+  /// No description provided for @sharesUnit.
+  ///
+  /// In da, this message translates to:
+  /// **'stk.'**
+  String get sharesUnit;
+
+  /// No description provided for @avgCostLabel.
+  ///
+  /// In da, this message translates to:
+  /// **'GAK'**
+  String get avgCostLabel;
+
+  /// No description provided for @searchHint.
+  ///
+  /// In da, this message translates to:
+  /// **'Søg ticker eller selskab (fx NOVO-B.CO, NVDA)'**
+  String get searchHint;
+
+  /// No description provided for @lookupCustomTicker.
+  ///
+  /// In da, this message translates to:
+  /// **'Hent live ticker'**
+  String get lookupCustomTicker;
+
+  /// No description provided for @tickerNotFound.
+  ///
+  /// In da, this message translates to:
+  /// **'Kunne ikke finde kurs for tickeren'**
+  String get tickerNotFound;
+
+  /// No description provided for @filterAll.
+  ///
+  /// In da, this message translates to:
+  /// **'Alle'**
+  String get filterAll;
+
+  /// No description provided for @filterDanish.
+  ///
+  /// In da, this message translates to:
+  /// **'Danske C25'**
+  String get filterDanish;
+
+  /// No description provided for @filterUsTech.
+  ///
+  /// In da, this message translates to:
+  /// **'US Tech'**
+  String get filterUsTech;
+
+  /// No description provided for @filterEtf.
+  ///
+  /// In da, this message translates to:
+  /// **'ETF'**
+  String get filterEtf;
+
+  /// No description provided for @filterBuySignals.
+  ///
+  /// In da, this message translates to:
+  /// **'Købssignaler'**
+  String get filterBuySignals;
+
+  /// No description provided for @signalEngineTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Vurderingsmotor'**
+  String get signalEngineTitle;
+
+  /// No description provided for @signalEngineSubtitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Skift tidsperspektiv for at genberegne alle købs- og salgssignaler'**
+  String get signalEngineSubtitle;
+
+  /// No description provided for @scoreLabel.
+  ///
+  /// In da, this message translates to:
+  /// **'Score'**
+  String get scoreLabel;
+
+  /// No description provided for @confidenceLabel.
+  ///
+  /// In da, this message translates to:
+  /// **'Tillid'**
+  String get confidenceLabel;
+
+  /// No description provided for @targetWeightLabel.
+  ///
+  /// In da, this message translates to:
+  /// **'Målvægt'**
+  String get targetWeightLabel;
+
+  /// No description provided for @expectedReturnLabel.
+  ///
+  /// In da, this message translates to:
+  /// **'Est. afkast'**
+  String get expectedReturnLabel;
+
+  /// No description provided for @factorBreakdown.
+  ///
+  /// In da, this message translates to:
+  /// **'Faktor-nedbrydning'**
+  String get factorBreakdown;
+
+  /// No description provided for @factorRsi.
+  ///
+  /// In da, this message translates to:
+  /// **'RSI (14)'**
+  String get factorRsi;
+
+  /// No description provided for @factorTrend.
+  ///
+  /// In da, this message translates to:
+  /// **'Trend (EMA/SMA)'**
+  String get factorTrend;
+
+  /// No description provided for @factorMomentum.
+  ///
+  /// In da, this message translates to:
+  /// **'Momentum'**
+  String get factorMomentum;
+
+  /// No description provided for @factorVolatility.
+  ///
+  /// In da, this message translates to:
+  /// **'Stabilitet & Risiko'**
+  String get factorVolatility;
+
+  /// No description provided for @factorValuation.
+  ///
+  /// In da, this message translates to:
+  /// **'Værdiansættelse'**
+  String get factorValuation;
+
+  /// No description provided for @factorBollinger.
+  ///
+  /// In da, this message translates to:
+  /// **'Priszone / Band'**
+  String get factorBollinger;
+
+  /// No description provided for @tradeSheetTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Simuler handel'**
+  String get tradeSheetTitle;
+
+  /// No description provided for @buyTab.
+  ///
+  /// In da, this message translates to:
+  /// **'Køb'**
+  String get buyTab;
+
+  /// No description provided for @sellTab.
+  ///
+  /// In da, this message translates to:
+  /// **'Sælg'**
+  String get sellTab;
+
+  /// No description provided for @sharesInputLabel.
+  ///
+  /// In da, this message translates to:
+  /// **'Antal aktier (stk.)'**
+  String get sharesInputLabel;
+
+  /// No description provided for @amountInputLabel.
+  ///
+  /// In da, this message translates to:
+  /// **'Beløb i porteføljevaluta'**
+  String get amountInputLabel;
+
+  /// No description provided for @useAmountMode.
+  ///
+  /// In da, this message translates to:
+  /// **'Beløb'**
+  String get useAmountMode;
+
+  /// No description provided for @useSharesMode.
+  ///
+  /// In da, this message translates to:
+  /// **'Antal'**
+  String get useSharesMode;
+
+  /// No description provided for @estimatedFillPrice.
+  ///
+  /// In da, this message translates to:
+  /// **'Est. handelskurs'**
+  String get estimatedFillPrice;
+
+  /// No description provided for @simulatedFee.
+  ///
+  /// In da, this message translates to:
+  /// **'Simuleret kurtage'**
+  String get simulatedFee;
+
+  /// No description provided for @orderTotal.
+  ///
+  /// In da, this message translates to:
+  /// **'Samlet beløb'**
+  String get orderTotal;
+
+  /// No description provided for @projectedWeight.
+  ///
+  /// In da, this message translates to:
+  /// **'Ny porteføljevægt'**
+  String get projectedWeight;
+
+  /// No description provided for @concentrationWarning.
+  ///
+  /// In da, this message translates to:
+  /// **'Advarsel: Enkeltaktie overstiger 25% af formuen.'**
+  String get concentrationWarning;
+
+  /// No description provided for @errorInsufficientCash.
+  ///
+  /// In da, this message translates to:
+  /// **'Ikke nok kontanter til denne handel.'**
+  String get errorInsufficientCash;
+
+  /// No description provided for @errorInsufficientShares.
+  ///
+  /// In da, this message translates to:
+  /// **'Du ejer ikke nok aktier til at sælge dette antal.'**
+  String get errorInsufficientShares;
+
+  /// No description provided for @errorInvalidQuantity.
+  ///
+  /// In da, this message translates to:
+  /// **'Indtast et gyldigt antal over 0.'**
+  String get errorInvalidQuantity;
+
+  /// No description provided for @confirmBuy.
+  ///
+  /// In da, this message translates to:
+  /// **'Bekræft simuleret køb'**
+  String get confirmBuy;
+
+  /// No description provided for @confirmSell.
+  ///
+  /// In da, this message translates to:
+  /// **'Bekræft simuleret salg'**
+  String get confirmSell;
+
+  /// No description provided for @tradeExecuted.
+  ///
+  /// In da, this message translates to:
+  /// **'Simuleret handel gennemført'**
+  String get tradeExecuted;
+
+  /// No description provided for @undoAction.
+  ///
+  /// In da, this message translates to:
+  /// **'Fortryd'**
+  String get undoAction;
+
+  /// No description provided for @tradeHistoryTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Handelslog'**
+  String get tradeHistoryTitle;
+
+  /// No description provided for @noTradesYet.
+  ///
+  /// In da, this message translates to:
+  /// **'Ingen gennemførte handler endnu.'**
+  String get noTradesYet;
+
+  /// No description provided for @exportCsv.
+  ///
+  /// In da, this message translates to:
+  /// **'Eksportér CSV'**
+  String get exportCsv;
+
+  /// No description provided for @csvCopied.
+  ///
+  /// In da, this message translates to:
+  /// **'Handelslog kopieret som CSV'**
+  String get csvCopied;
+
+  /// No description provided for @settingsTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Indstillinger & Gratis API\'er'**
+  String get settingsTitle;
+
+  /// No description provided for @adjustWealthTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Juster eller nulstil fiktiv formue'**
+  String get adjustWealthTitle;
+
+  /// No description provided for @topUpCashCta.
+  ///
+  /// In da, this message translates to:
+  /// **'Tilføj +25.000'**
+  String get topUpCashCta;
+
+  /// No description provided for @resetWealthCta.
+  ///
+  /// In da, this message translates to:
+  /// **'Nulstil formue'**
+  String get resetWealthCta;
+
+  /// No description provided for @feeToggleTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Realistisk simuleret kurtage'**
+  String get feeToggleTitle;
+
+  /// No description provided for @feeToggleSubtitle.
+  ///
+  /// In da, this message translates to:
+  /// **'0,10% (min. 29 kr. / \$1) + 0,05% spread'**
+  String get feeToggleSubtitle;
+
+  /// No description provided for @freeApisTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Gratis Live Kurs-API\'er'**
+  String get freeApisTitle;
+
+  /// No description provided for @freeApisSubtitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Yahoo Finance, Stooq og ECB-valuta virker automatisk uden nøgle. Tilføj evt. din egen gratis Finnhub- eller Twelve Data-nøgle.'**
+  String get freeApisSubtitle;
+
+  /// No description provided for @finnhubKeyLabel.
+  ///
+  /// In da, this message translates to:
+  /// **'Finnhub gratis API-nøgle (60 kald/min)'**
+  String get finnhubKeyLabel;
+
+  /// No description provided for @twelveDataKeyLabel.
+  ///
+  /// In da, this message translates to:
+  /// **'Twelve Data gratis API-nøgle (800 kald/dag)'**
+  String get twelveDataKeyLabel;
+
+  /// No description provided for @saveApiKeys.
+  ///
+  /// In da, this message translates to:
+  /// **'Gem API-nøgler lokalt'**
+  String get saveApiKeys;
+
+  /// No description provided for @apiKeysSaved.
+  ///
+  /// In da, this message translates to:
+  /// **'API-nøgler gemt lokalt på enheden'**
+  String get apiKeysSaved;
+
+  /// No description provided for @languageLabel.
+  ///
+  /// In da, this message translates to:
+  /// **'Sprog'**
+  String get languageLabel;
+
+  /// No description provided for @themeLabel.
+  ///
+  /// In da, this message translates to:
+  /// **'Mørkt tema'**
+  String get themeLabel;
+
+  /// No description provided for @priceChartTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'90-dages kursudvikling'**
+  String get priceChartTitle;
+
+  /// No description provided for @currentWeightLabel.
+  ///
+  /// In da, this message translates to:
+  /// **'Nu'**
+  String get currentWeightLabel;
+
+  /// No description provided for @applyPlanAction.
+  ///
+  /// In da, this message translates to:
+  /// **'Handl'**
+  String get applyPlanAction;
+
+  /// No description provided for @cancelAction.
+  ///
+  /// In da, this message translates to:
+  /// **'Annuller'**
+  String get cancelAction;
+
+  /// No description provided for @saveAction.
+  ///
+  /// In da, this message translates to:
+  /// **'Gem'**
+  String get saveAction;
+
+  /// No description provided for @newCapitalPrompt.
+  ///
+  /// In da, this message translates to:
+  /// **'Ny fiktiv startformue'**
+  String get newCapitalPrompt;
+}
+
+class _AppLocalizationsDelegate
+    extends LocalizationsDelegate<AppLocalizations> {
+  const _AppLocalizationsDelegate();
+
+  @override
+  Future<AppLocalizations> load(Locale locale) {
+    return SynchronousFuture<AppLocalizations>(lookupAppLocalizations(locale));
+  }
+
+  @override
+  bool isSupported(Locale locale) =>
+      <String>['da', 'en'].contains(locale.languageCode);
+
+  @override
+  bool shouldReload(_AppLocalizationsDelegate old) => false;
+}
+
+AppLocalizations lookupAppLocalizations(Locale locale) {
+  // Lookup logic when only language code is specified.
+  switch (locale.languageCode) {
+    case 'da':
+      return AppLocalizationsDa();
+    case 'en':
+      return AppLocalizationsEn();
+  }
+
+  throw FlutterError(
+      'AppLocalizations.delegate failed to load unsupported locale "$locale". This is likely '
+      'an issue with the localizations generation tool. Please file an issue '
+      'on GitHub with a reproducible sample app and the gen-l10n configuration '
+      'that was used.');
+}

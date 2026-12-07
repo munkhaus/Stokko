@@ -1,0 +1,7 @@
+{
+  "app": "Stokko",
+  "selected_kits": [
+    "kit_core_domain",
+    "kit_ui"
+  ]
+}

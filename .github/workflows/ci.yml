@@ -1,0 +1,100 @@
+name: App CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  hygiene-and-tier:
+    runs-on: ubuntu-latest
+    outputs:
+      tier: ${{ steps.classify.outputs.tier }}
+      flutter_version: ${{ steps.cfg.outputs.flutter_version }}
+      needs_analyze: ${{ steps.classify.outputs.needs_analyze }}
+      needs_test_suite: ${{ steps.classify.outputs.needs_test_suite }}
+      needs_android_smoke: ${{ steps.classify.outputs.needs_android_smoke }}
+      needs_ios_smoke: ${{ steps.classify.outputs.needs_ios_smoke }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Read Flutter version from app_factory.yaml
+        id: cfg
+        run: echo "flutter_version=$(python3 tool/read_config.py architecture.flutter_version)" >> "$GITHUB_OUTPUT"
+      - name: Validate factory config, skills, packs & manifest SSoT
+        run: python3 tool/validate_factory_config.py --config app_factory.yaml
+      - name: Run comment-aware Dart static guards & asset/deps audit
+        run: |
+          python3 tool/dart_static_guards.py --config app_factory.yaml
+          python3 tool/audit_deps_and_size.py
+      - name: Block tracked secrets & Podfile.lock
+        run: |
+          if git ls-files | grep -E '(\.env$|\.jks$|\.p8$|android/key\.properties$|ios/Podfile\.lock$)'; then
+            echo "Forbidden secret or lockfile tracked in git!"
+            exit 1
+          fi
+      - name: Classify change tier (app_factory.yaml SSoT)
+        id: classify
+        run: python3 tool/classify_change_tier.py --config app_factory.yaml --base-ref origin/main --github-output >> "$GITHUB_OUTPUT"
+
+  analyze:
+    needs: hygiene-and-tier
+    if: needs.hygiene-and-tier.outputs.needs_analyze == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ needs.hygiene-and-tier.outputs.flutter_version }}
+          channel: stable
+      - run: flutter pub get && flutter gen-l10n
+      - run: flutter analyze --fatal-infos --fatal-warnings
+
+  test-suite:
+    needs: hygiene-and-tier
+    if: needs.hygiene-and-tier.outputs.needs_test_suite == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ needs.hygiene-and-tier.outputs.flutter_version }}
+          channel: stable
+      - run: flutter pub get && flutter gen-l10n
+      - run: bash tool/run_test_shard.sh ${{ matrix.shard }} 3
+
+  android-compile-smoke:
+    needs: [hygiene-and-tier, analyze]
+    if: needs.hygiene-and-tier.outputs.needs_android_smoke == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ needs.hygiene-and-tier.outputs.flutter_version }}
+          channel: stable
+      - run: flutter pub get && flutter gen-l10n
+      - run: flutter build apk --debug --target-platform android-arm64
+
+  ios-compile-smoke:
+    needs: [hygiene-and-tier, analyze]
+    if: needs.hygiene-and-tier.outputs.needs_ios_smoke == 'true'
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ needs.hygiene-and-tier.outputs.flutter_version }}
+          channel: stable
+      - run: flutter pub get && flutter gen-l10n
+      - run: flutter build ios --debug --no-codesign

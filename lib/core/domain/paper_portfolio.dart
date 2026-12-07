@@ -1,0 +1,662 @@
+import 'dart:math' as math;
+
+import 'package:kit_core_domain/kit_core_domain.dart';
+
+import 'currency.dart';
+import 'signal_engine.dart';
+import 'stock_quote.dart';
+
+enum TradeSide { buy, sell }
+
+/// Immutable executed simulated trade stored in integer minor units.
+class TradeRecord {
+  const TradeRecord({
+    required this.id,
+    required this.timestampUtc,
+    required this.symbol,
+    required this.side,
+    required this.shares,
+    required this.executionPriceNativeMinor,
+    required this.nativeCurrency,
+    required this.baseCurrency,
+    required this.grossBaseMinor,
+    required this.feeBaseMinor,
+    required this.netBaseMinor,
+    required this.realizedPnlBaseMinor,
+    required this.horizonAtTrade,
+    required this.signalScoreAtTrade,
+  });
+
+  final String id;
+  final DateTime timestampUtc;
+  final String symbol;
+  final TradeSide side;
+  final double shares;
+  final int executionPriceNativeMinor;
+  final PortfolioCurrency nativeCurrency;
+  final PortfolioCurrency baseCurrency;
+  final int grossBaseMinor;
+  final int feeBaseMinor;
+  final int netBaseMinor;
+  final int realizedPnlBaseMinor;
+  final InvestmentHorizon horizonAtTrade;
+  final int signalScoreAtTrade;
+
+  String toCsvRow() {
+    String fmt(int minor) => (minor / 100.0).toStringAsFixed(2);
+    return [
+      id,
+      timestampUtc.toIso8601String(),
+      symbol,
+      side.name.toUpperCase(),
+      shares.toStringAsFixed(4),
+      fmt(executionPriceNativeMinor),
+      nativeCurrency.isoCode,
+      baseCurrency.isoCode,
+      fmt(grossBaseMinor),
+      fmt(feeBaseMinor),
+      fmt(netBaseMinor),
+      fmt(realizedPnlBaseMinor),
+      horizonAtTrade.name,
+      signalScoreAtTrade.toString(),
+    ].join(',');
+  }
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'id': id,
+        'timestampUtc': timestampUtc.toIso8601String(),
+        'symbol': symbol,
+        'side': side.name,
+        'shares': shares,
+        'executionPriceNativeMinor': executionPriceNativeMinor,
+        'nativeCurrency': nativeCurrency.isoCode,
+        'baseCurrency': baseCurrency.isoCode,
+        'grossBaseMinor': grossBaseMinor,
+        'feeBaseMinor': feeBaseMinor,
+        'netBaseMinor': netBaseMinor,
+        'realizedPnlBaseMinor': realizedPnlBaseMinor,
+        'horizonAtTrade': horizonAtTrade.name,
+        'signalScoreAtTrade': signalScoreAtTrade,
+      };
+
+  factory TradeRecord.fromJson(Map<String, dynamic> json) {
+    return TradeRecord(
+      id: json['id'] as String? ?? '',
+      timestampUtc: DateTime.tryParse(json['timestampUtc'] as String? ?? '') ??
+          DateTime.utc(2026, 1, 1),
+      symbol: json['symbol'] as String? ?? '',
+      side: json['side'] == 'sell' ? TradeSide.sell : TradeSide.buy,
+      shares: (json['shares'] as num?)?.toDouble() ?? 0.0,
+      executionPriceNativeMinor:
+          (json['executionPriceNativeMinor'] as num?)?.toInt() ?? 0,
+      nativeCurrency:
+          PortfolioCurrency.fromIso(json['nativeCurrency'] as String? ?? 'USD'),
+      baseCurrency:
+          PortfolioCurrency.fromIso(json['baseCurrency'] as String? ?? 'DKK'),
+      grossBaseMinor: (json['grossBaseMinor'] as num?)?.toInt() ?? 0,
+      feeBaseMinor: (json['feeBaseMinor'] as num?)?.toInt() ?? 0,
+      netBaseMinor: (json['netBaseMinor'] as num?)?.toInt() ?? 0,
+      realizedPnlBaseMinor:
+          (json['realizedPnlBaseMinor'] as num?)?.toInt() ?? 0,
+      horizonAtTrade: InvestmentHorizon.values.firstWhere(
+        (h) => h.name == json['horizonAtTrade'],
+        orElse: () => InvestmentHorizon.mediumTerm,
+      ),
+      signalScoreAtTrade: (json['signalScoreAtTrade'] as num?)?.toInt() ?? 50,
+    );
+  }
+}
+
+/// Simulated open holding tracked with exact minor-unit GAK cost basis.
+class HoldingPosition {
+  const HoldingPosition({
+    required this.symbol,
+    required this.shares,
+    required this.totalCostBaseMinor,
+  });
+
+  final String symbol;
+  final double shares;
+
+  /// Exact cumulative cost basis (including buy fees) in base currency minor units.
+  final int totalCostBaseMinor;
+
+  int get averageCostBaseMinor =>
+      shares > 0 ? (totalCostBaseMinor / shares).round() : 0;
+
+  int marketValueBaseMinor(int liveSharePriceBaseMinor) =>
+      (shares * liveSharePriceBaseMinor).round();
+
+  int unrealizedPnlBaseMinor(int liveSharePriceBaseMinor) =>
+      marketValueBaseMinor(liveSharePriceBaseMinor) - totalCostBaseMinor;
+
+  double unrealizedPnlPct(int liveSharePriceBaseMinor) {
+    if (totalCostBaseMinor <= 0) return 0.0;
+    return (unrealizedPnlBaseMinor(liveSharePriceBaseMinor) /
+            totalCostBaseMinor) *
+        100.0;
+  }
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'symbol': symbol,
+        'shares': shares,
+        'totalCostBaseMinor': totalCostBaseMinor,
+      };
+
+  factory HoldingPosition.fromJson(Map<String, dynamic> json) {
+    return HoldingPosition(
+      symbol: json['symbol'] as String? ?? '',
+      shares: (json['shares'] as num?)?.toDouble() ?? 0.0,
+      totalCostBaseMinor: (json['totalCostBaseMinor'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
+/// Pre-trade validation and exact cost preview.
+class OrderPreview {
+  const OrderPreview({
+    required this.symbol,
+    required this.side,
+    required this.shares,
+    required this.fillPriceNativeMinor,
+    required this.fillPriceBaseMinor,
+    required this.grossBaseMinor,
+    required this.feeBaseMinor,
+    required this.netBaseMinor,
+    required this.projectedWeightPct,
+    required this.concentrationWarning,
+    required this.canExecute,
+    this.errorCode,
+  });
+
+  final String symbol;
+  final TradeSide side;
+  final double shares;
+  final int fillPriceNativeMinor;
+  final int fillPriceBaseMinor;
+  final int grossBaseMinor;
+  final int feeBaseMinor;
+  final int netBaseMinor;
+  final double projectedWeightPct;
+  final bool concentrationWarning;
+  final bool canExecute;
+
+  /// Null when valid; otherwise 'invalid_quantity', 'insufficient_cash', 'insufficient_shares'.
+  final String? errorCode;
+}
+
+/// Ranked simulated trade action produced by the Wealth Optimizer.
+class WealthActionSuggestion {
+  const WealthActionSuggestion({
+    required this.symbol,
+    required this.side,
+    required this.suggestedAmountBaseMinor,
+    required this.suggestedShares,
+    required this.signalScore,
+    required this.stance,
+    required this.currentWeightPct,
+    required this.targetWeightPct,
+  });
+
+  final String symbol;
+  final TradeSide side;
+  final int suggestedAmountBaseMinor;
+  final double suggestedShares;
+  final int signalScore;
+  final SignalStance stance;
+  final double currentWeightPct;
+  final double targetWeightPct;
+}
+
+/// Complete immutable paper-trading portfolio state.
+class PaperPortfolioState {
+  const PaperPortfolioState({
+    required this.baseCurrency,
+    required this.startingCapitalMinor,
+    required this.cashMinor,
+    required this.horizon,
+    required this.feeEnabled,
+    required this.positions,
+    required this.trades,
+    this.onboardingCompleted = false,
+  });
+
+  factory PaperPortfolioState.initial({
+    PortfolioCurrency currency = PortfolioCurrency.dkk,
+    int startingCapitalMinor = 10000000, // 100,000.00 kr.
+    InvestmentHorizon horizon = InvestmentHorizon.mediumTerm,
+    bool onboardingCompleted = false,
+  }) {
+    return PaperPortfolioState(
+      baseCurrency: currency,
+      startingCapitalMinor: startingCapitalMinor,
+      cashMinor: startingCapitalMinor,
+      horizon: horizon,
+      feeEnabled: true,
+      positions: const <String, HoldingPosition>{},
+      trades: const <TradeRecord>[],
+      onboardingCompleted: onboardingCompleted,
+    );
+  }
+
+  final PortfolioCurrency baseCurrency;
+  final int startingCapitalMinor;
+  final int cashMinor;
+  final InvestmentHorizon horizon;
+  final bool feeEnabled;
+  final Map<String, HoldingPosition> positions;
+  final List<TradeRecord> trades;
+  final bool onboardingCompleted;
+
+  MinorUnitMoney get cashMoney =>
+      MinorUnitMoney(cashMinor, baseCurrency.isoCode);
+
+  int get realizedPnlMinor {
+    var sum = 0;
+    for (final t in trades) {
+      sum += t.realizedPnlBaseMinor;
+    }
+    return sum;
+  }
+
+  int holdingsMarketValueMinor(Map<String, StockQuote> quotes, FxRates fx) {
+    var sum = 0;
+    for (final pos in positions.values) {
+      final q = quotes[pos.symbol];
+      if (q == null) {
+        sum += pos.totalCostBaseMinor;
+      } else {
+        final liveBase = fx.convertMinor(q.priceMinor, q.currency, baseCurrency);
+        sum += pos.marketValueBaseMinor(liveBase);
+      }
+    }
+    return sum;
+  }
+
+  int totalWealthMinor(Map<String, StockQuote> quotes, FxRates fx) {
+    final cash = MinorUnitMoney(cashMinor, baseCurrency.isoCode);
+    final invested = MinorUnitMoney(
+      holdingsMarketValueMinor(quotes, fx),
+      baseCurrency.isoCode,
+    );
+    return (cash + invested).minorUnits;
+  }
+
+  int totalReturnMinor(Map<String, StockQuote> quotes, FxRates fx) =>
+      totalWealthMinor(quotes, fx) - startingCapitalMinor;
+
+  double totalReturnPct(Map<String, StockQuote> quotes, FxRates fx) {
+    if (startingCapitalMinor <= 0) return 0.0;
+    return (totalReturnMinor(quotes, fx) / startingCapitalMinor) * 100.0;
+  }
+
+  double cashAllocationPct(Map<String, StockQuote> quotes, FxRates fx) {
+    final total = totalWealthMinor(quotes, fx);
+    if (total <= 0) return 100.0;
+    return (cashMinor / total) * 100.0;
+  }
+
+  PaperPortfolioState copyWith({
+    PortfolioCurrency? baseCurrency,
+    int? startingCapitalMinor,
+    int? cashMinor,
+    InvestmentHorizon? horizon,
+    bool? feeEnabled,
+    Map<String, HoldingPosition>? positions,
+    List<TradeRecord>? trades,
+    bool? onboardingCompleted,
+  }) {
+    return PaperPortfolioState(
+      baseCurrency: baseCurrency ?? this.baseCurrency,
+      startingCapitalMinor: startingCapitalMinor ?? this.startingCapitalMinor,
+      cashMinor: cashMinor ?? this.cashMinor,
+      horizon: horizon ?? this.horizon,
+      feeEnabled: feeEnabled ?? this.feeEnabled,
+      positions: positions ?? this.positions,
+      trades: trades ?? this.trades,
+      onboardingCompleted: onboardingCompleted ?? this.onboardingCompleted,
+    );
+  }
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+        'baseCurrency': baseCurrency.isoCode,
+        'startingCapitalMinor': startingCapitalMinor,
+        'cashMinor': cashMinor,
+        'horizon': horizon.name,
+        'feeEnabled': feeEnabled,
+        'onboardingCompleted': onboardingCompleted,
+        'positions': positions.map((k, v) => MapEntry(k, v.toJson())),
+        'trades': trades.map((t) => t.toJson()).toList(growable: false),
+      };
+
+  factory PaperPortfolioState.fromJson(Map<String, dynamic> json) {
+    final rawPositions =
+        json['positions'] as Map<String, dynamic>? ?? const <String, dynamic>{};
+    final posMap = <String, HoldingPosition>{};
+    for (final entry in rawPositions.entries) {
+      if (entry.value is Map<String, dynamic>) {
+        posMap[entry.key] =
+            HoldingPosition.fromJson(entry.value as Map<String, dynamic>);
+      }
+    }
+    final rawTrades = json['trades'] as List<dynamic>? ?? const <dynamic>[];
+    final trades = rawTrades
+        .whereType<Map<String, dynamic>>()
+        .map(TradeRecord.fromJson)
+        .toList(growable: false);
+    return PaperPortfolioState(
+      baseCurrency:
+          PortfolioCurrency.fromIso(json['baseCurrency'] as String? ?? 'DKK'),
+      startingCapitalMinor:
+          (json['startingCapitalMinor'] as num?)?.toInt() ?? 10000000,
+      cashMinor: (json['cashMinor'] as num?)?.toInt() ?? 10000000,
+      horizon: InvestmentHorizon.values.firstWhere(
+        (h) => h.name == json['horizon'],
+        orElse: () => InvestmentHorizon.mediumTerm,
+      ),
+      feeEnabled: json['feeEnabled'] as bool? ?? true,
+      onboardingCompleted: json['onboardingCompleted'] as bool? ?? false,
+      positions: posMap,
+      trades: trades,
+    );
+  }
+}
+
+/// Deterministic paper-trading execution engine & wealth optimizer.
+abstract final class PaperTradingEngine {
+  static const int defaultFeeBps = 10; // 0.10%
+  static const int defaultSlippageBps = 5; // 0.05%
+
+  static int minFeeMinorFor(PortfolioCurrency currency) => switch (currency) {
+        PortfolioCurrency.dkk => 2900, // 29.00 kr.
+        PortfolioCurrency.usd => 100, // $1.00
+        PortfolioCurrency.eur => 100, // €1.00
+      };
+
+  static OrderPreview previewOrder({
+    required PaperPortfolioState state,
+    required StockQuote quote,
+    required TradeSide side,
+    required double shares,
+    required FxRates fx,
+    required Map<String, StockQuote> allQuotes,
+  }) {
+    final cleanShares = double.parse(shares.toStringAsFixed(4));
+    final slippageFactor = side == TradeSide.buy
+        ? (1.0 + (defaultSlippageBps / 10000.0))
+        : (1.0 - (defaultSlippageBps / 10000.0));
+    final fillNativeMinor = (quote.priceMinor * slippageFactor).round();
+    final fillBaseMinor =
+        fx.convertMinor(fillNativeMinor, quote.currency, state.baseCurrency);
+
+    if (cleanShares <= 0 || fillBaseMinor <= 0) {
+      return OrderPreview(
+        symbol: quote.symbol,
+        side: side,
+        shares: cleanShares,
+        fillPriceNativeMinor: fillNativeMinor,
+        fillPriceBaseMinor: fillBaseMinor,
+        grossBaseMinor: 0,
+        feeBaseMinor: 0,
+        netBaseMinor: 0,
+        projectedWeightPct: 0,
+        concentrationWarning: false,
+        canExecute: false,
+        errorCode: 'invalid_quantity',
+      );
+    }
+
+    final grossBaseMinor = (cleanShares * fillBaseMinor).round();
+    final feeBaseMinor = state.feeEnabled
+        ? math.max(
+            minFeeMinorFor(state.baseCurrency),
+            (grossBaseMinor * defaultFeeBps / 10000.0).round(),
+          )
+        : 0;
+    final netBaseMinor = side == TradeSide.buy
+        ? grossBaseMinor + feeBaseMinor
+        : math.max(0, grossBaseMinor - feeBaseMinor);
+
+    final existing = state.positions[quote.symbol];
+    final currentTotalWealth = state.totalWealthMinor(allQuotes, fx);
+    final existingVal = existing == null
+        ? 0
+        : existing.marketValueBaseMinor(fillBaseMinor);
+    final projectedPosVal = side == TradeSide.buy
+        ? existingVal + grossBaseMinor
+        : math.max(0, existingVal - grossBaseMinor);
+    final projectedWeightPct = currentTotalWealth > 0
+        ? (projectedPosVal / currentTotalWealth) * 100.0
+        : 0.0;
+
+    String? errorCode;
+    if (side == TradeSide.buy && netBaseMinor > state.cashMinor) {
+      errorCode = 'insufficient_cash';
+    } else if (side == TradeSide.sell &&
+        (existing == null || cleanShares > existing.shares + 1e-6)) {
+      errorCode = 'insufficient_shares';
+    }
+
+    return OrderPreview(
+      symbol: quote.symbol,
+      side: side,
+      shares: cleanShares,
+      fillPriceNativeMinor: fillNativeMinor,
+      fillPriceBaseMinor: fillBaseMinor,
+      grossBaseMinor: grossBaseMinor,
+      feeBaseMinor: feeBaseMinor,
+      netBaseMinor: netBaseMinor,
+      projectedWeightPct: double.parse(projectedWeightPct.toStringAsFixed(1)),
+      concentrationWarning: side == TradeSide.buy &&
+          projectedWeightPct >
+              QuantitativeSignalEngine.maxSinglePositionWeightPct,
+      canExecute: errorCode == null,
+      errorCode: errorCode,
+    );
+  }
+
+  /// Executes a validated Buy or Sell order deterministically in minor units.
+  static PaperPortfolioState executeOrder({
+    required PaperPortfolioState state,
+    required StockQuote quote,
+    required TradeSide side,
+    required double shares,
+    required FxRates fx,
+    required Map<String, StockQuote> allQuotes,
+    required StockSignalAssessment assessment,
+    required DateTime nowUtc,
+  }) {
+    final preview = previewOrder(
+      state: state,
+      quote: quote,
+      side: side,
+      shares: shares,
+      fx: fx,
+      allQuotes: allQuotes,
+    );
+    if (!preview.canExecute) {
+      throw StateError('Order cannot be executed: ${preview.errorCode}');
+    }
+
+    final nextPositions = Map<String, HoldingPosition>.from(state.positions);
+    var nextCashMinor = state.cashMinor;
+    var realizedPnlMinor = 0;
+
+    if (side == TradeSide.buy) {
+      nextCashMinor -= preview.netBaseMinor;
+      final existing = nextPositions[quote.symbol];
+      if (existing == null) {
+        nextPositions[quote.symbol] = HoldingPosition(
+          symbol: quote.symbol,
+          shares: preview.shares,
+          totalCostBaseMinor: preview.netBaseMinor,
+        );
+      } else {
+        nextPositions[quote.symbol] = HoldingPosition(
+          symbol: quote.symbol,
+          shares: double.parse(
+            (existing.shares + preview.shares).toStringAsFixed(4),
+          ),
+          totalCostBaseMinor: existing.totalCostBaseMinor + preview.netBaseMinor,
+        );
+      }
+    } else {
+      final existing = nextPositions[quote.symbol]!;
+      final sellRatio = (preview.shares / existing.shares).clamp(0.0, 1.0);
+      final soldCostBasis = (existing.totalCostBaseMinor * sellRatio).round();
+      realizedPnlMinor = preview.netBaseMinor - soldCostBasis;
+      nextCashMinor += preview.netBaseMinor;
+
+      final remainingShares =
+          double.parse((existing.shares - preview.shares).toStringAsFixed(4));
+      if (remainingShares <= 0.0001) {
+        nextPositions.remove(quote.symbol);
+      } else {
+        nextPositions[quote.symbol] = HoldingPosition(
+          symbol: quote.symbol,
+          shares: remainingShares,
+          totalCostBaseMinor:
+              math.max(0, existing.totalCostBaseMinor - soldCostBasis),
+        );
+      }
+    }
+
+    final record = TradeRecord(
+      id: 'TRD-${nowUtc.millisecondsSinceEpoch}-${quote.symbol}',
+      timestampUtc: nowUtc,
+      symbol: quote.symbol,
+      side: side,
+      shares: preview.shares,
+      executionPriceNativeMinor: preview.fillPriceNativeMinor,
+      nativeCurrency: quote.currency,
+      baseCurrency: state.baseCurrency,
+      grossBaseMinor: preview.grossBaseMinor,
+      feeBaseMinor: preview.feeBaseMinor,
+      netBaseMinor: preview.netBaseMinor,
+      realizedPnlBaseMinor: realizedPnlMinor,
+      horizonAtTrade: assessment.horizon,
+      signalScoreAtTrade: assessment.score,
+    );
+
+    return state.copyWith(
+      cashMinor: nextCashMinor,
+      positions: nextPositions,
+      trades: <TradeRecord>[record, ...state.trades],
+    );
+  }
+
+  /// Generates ranked simulated Buy/Sell suggestions to maximize expected wealth
+  /// over [state.horizon] while respecting the 25% single-stock concentration cap.
+  static List<WealthActionSuggestion> buildWealthPlan({
+    required PaperPortfolioState state,
+    required Map<String, StockQuote> quotes,
+    required Map<String, StockSignalAssessment> assessments,
+    required FxRates fx,
+    int maxActions = 5,
+  }) {
+    final totalWealth = state.totalWealthMinor(quotes, fx);
+    if (totalWealth <= 0) return const <WealthActionSuggestion>[];
+
+    final suggestions = <WealthActionSuggestion>[];
+    var deployableCash = state.cashMinor;
+
+    // 1. Check existing holdings for Trim / Sell signals or over-concentration.
+    for (final pos in state.positions.values) {
+      final q = quotes[pos.symbol];
+      final a = assessments[pos.symbol];
+      if (q == null || a == null) continue;
+      final liveBase = fx.convertMinor(q.priceMinor, q.currency, state.baseCurrency);
+      if (liveBase <= 0) continue;
+      final currentVal = pos.marketValueBaseMinor(liveBase);
+      final currentWeight = (currentVal / totalWealth) * 100.0;
+
+      if (a.stance == SignalStance.sell ||
+          a.stance == SignalStance.trim ||
+          currentWeight > a.targetAllocationPct + 5.0) {
+        final targetVal = (totalWealth * (a.targetAllocationPct / 100.0)).round();
+        final excessMinor = math.max(0, currentVal - targetVal);
+        if (excessMinor >= liveBase * 0.25) {
+          final sharesToSell = math.min(
+            pos.shares,
+            double.parse((excessMinor / liveBase).toStringAsFixed(2)),
+          );
+          if (sharesToSell > 0) {
+            suggestions.add(
+              WealthActionSuggestion(
+                symbol: pos.symbol,
+                side: TradeSide.sell,
+                suggestedAmountBaseMinor: (sharesToSell * liveBase).round(),
+                suggestedShares: sharesToSell,
+                signalScore: a.score,
+                stance: a.stance,
+                currentWeightPct: double.parse(currentWeight.toStringAsFixed(1)),
+                targetWeightPct: a.targetAllocationPct,
+              ),
+            );
+          }
+        }
+      }
+    }
+
+    // 2. Rank top Buy / Strong Buy candidates by score descending.
+    final buyCandidates = assessments.values
+        .where(
+          (a) =>
+              a.stance == SignalStance.strongBuy ||
+              a.stance == SignalStance.buy,
+        )
+        .toList()
+      ..sort((a, b) => b.score.compareTo(a.score));
+
+    for (final a in buyCandidates) {
+      if (deployableCash <= minFeeMinorFor(state.baseCurrency) * 4) break;
+      final q = quotes[a.symbol];
+      if (q == null) continue;
+      final liveBase = fx.convertMinor(q.priceMinor, q.currency, state.baseCurrency);
+      if (liveBase <= 0) continue;
+
+      final existing = state.positions[a.symbol];
+      final currentVal =
+          existing == null ? 0 : existing.marketValueBaseMinor(liveBase);
+      final currentWeight = (currentVal / totalWealth) * 100.0;
+      if (currentWeight >= a.targetAllocationPct - 1.5) continue;
+
+      final targetVal = (totalWealth * (a.targetAllocationPct / 100.0)).round();
+      final gapMinor = math.max(0, targetVal - currentVal);
+      final feeBuffer = state.feeEnabled ? minFeeMinorFor(state.baseCurrency) : 0;
+      final budgetMinor = math.min(gapMinor, math.max(0, deployableCash - feeBuffer));
+      if (budgetMinor < liveBase * 0.25) continue;
+
+      final sharesToBuy =
+          double.parse((budgetMinor / liveBase).toStringAsFixed(2));
+      if (sharesToBuy <= 0) continue;
+
+      final spent = (sharesToBuy * liveBase).round() + feeBuffer;
+      deployableCash = math.max(0, deployableCash - spent);
+
+      suggestions.add(
+        WealthActionSuggestion(
+          symbol: a.symbol,
+          side: TradeSide.buy,
+          suggestedAmountBaseMinor: (sharesToBuy * liveBase).round(),
+          suggestedShares: sharesToBuy,
+          signalScore: a.score,
+          stance: a.stance,
+          currentWeightPct: double.parse(currentWeight.toStringAsFixed(1)),
+          targetWeightPct: a.targetAllocationPct,
+        ),
+      );
+    }
+
+    return suggestions.take(maxActions).toList(growable: false);
+  }
+
+  /// Exports full paper-trading ledger as RFC-4180 CSV for tax/audit reconciliation.
+  static String exportLedgerCsv(List<TradeRecord> trades) {
+    const header =
+        'id,timestamp_utc,symbol,side,shares,price_native,native_currency,base_currency,gross_base,fee_base,net_base,realized_pnl_base,horizon,signal_score';
+    if (trades.isEmpty) return '$header\n';
+    final rows = trades.map((t) => t.toCsvRow()).join('\n');
+    return '$header\n$rows\n';
+  }
+}

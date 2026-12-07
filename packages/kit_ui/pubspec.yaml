@@ -1,0 +1,11 @@
+name: kit_ui
+description: Reusable RTL-safe, WCAG-compliant Flutter consumer UI primitives.
+version: 1.0.0
+publish_to: none
+
+environment:
+  sdk: ">=3.5.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
