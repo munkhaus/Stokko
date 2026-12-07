@@ -476,4 +476,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get breadthLabel => 'Market breadth';
+
+  @override
+  String get adviceRadarTitle => 'Today\'s strategy signals';
+
+  @override
+  String get adviceCountBuy => 'Buy';
+
+  @override
+  String get adviceCountHold => 'Hold';
+
+  @override
+  String get adviceCountSell => 'Sell';
+
+  @override
+  String get adviceEmptyFilter => 'No stocks in this category right now.';
 }

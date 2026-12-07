@@ -149,5 +149,10 @@
   "localAiRunCta": "Let Local AI optimize my wealth",
   "cashBufferLabel": "Cash buffer",
   "maxPositionLabel": "Max per stock",
-  "breadthLabel": "Market breadth"
+  "breadthLabel": "Market breadth",
+  "adviceRadarTitle": "Today's strategy signals",
+  "adviceCountBuy": "Buy",
+  "adviceCountHold": "Hold",
+  "adviceCountSell": "Sell",
+  "adviceEmptyFilter": "No stocks in this category right now."
 }

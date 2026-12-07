@@ -476,4 +476,19 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get breadthLabel => 'Markedsbredde';
+
+  @override
+  String get adviceRadarTitle => 'Dagens strategiråd';
+
+  @override
+  String get adviceCountBuy => 'Køb';
+
+  @override
+  String get adviceCountHold => 'Hold';
+
+  @override
+  String get adviceCountSell => 'Sælg';
+
+  @override
+  String get adviceEmptyFilter => 'Ingen aktier i denne kategori lige nu.';
 }
