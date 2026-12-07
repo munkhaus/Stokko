@@ -6,12 +6,14 @@ import '../../core/domain/paper_portfolio.dart';
 import '../../core/services/stokko_controller.dart';
 import '../../core/theme/stokko_theme.dart';
 import '../../l10n/app_localizations.dart';
+import '../../shared/widgets/fintech_visuals.dart';
 import '../../shared/widgets/signal_widgets.dart';
 import '../../shared/widgets/sparkline_chart.dart';
 import '../../shared/widgets/stokko_formatters.dart';
 import '../trade/stock_detail_sheet.dart';
 
-/// Tab 1: Total Fictional Wealth hero card, Wealth Optimizer banner, and Holdings.
+/// Tab 1: Sleek Lunar/Revolut-inspired Hero Wealth Card, Top Opportunities
+/// carousel, Wealth Optimizer CTA, and Live Holdings.
 class PortfolioScreen extends StatelessWidget {
   const PortfolioScreen({
     super.key,
@@ -48,18 +50,35 @@ class PortfolioScreen extends StatelessWidget {
     final totalWealth = controller.totalWealthMinor;
     final totalReturn = controller.totalReturnMinor;
     final totalReturnPct = controller.totalReturnPct;
-    final isGain = totalReturn >= 0;
-    final returnColor =
-        isGain ? StokkoColors.positive(b) : StokkoColors.negative(b);
     final investedPct = (100.0 - controller.cashAllocationPct).clamp(0.0, 100.0);
 
     final topSuggestion =
         controller.wealthPlan.isNotEmpty ? controller.wealthPlan.first : null;
+    final topOpportunities =
+        controller.quotesSortedByScore.take(4).toList(growable: false);
     final holdings = portfolio.positions.values.toList(growable: false);
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(l10n.appTitle),
+        title: Row(
+          children: [
+            Container(
+              width: 30,
+              height: 30,
+              decoration: BoxDecoration(
+                color: scheme.primary,
+                borderRadius: BorderRadius.circular(9),
+              ),
+              child: Icon(
+                Icons.show_chart_rounded,
+                color: scheme.onPrimary,
+                size: 18,
+              ),
+            ),
+            const SizedBox(width: 10),
+            Text(l10n.appTitle),
+          ],
+        ),
         actions: [
           IconButton(
             key: const Key('portfolio_refresh_button'),
@@ -81,98 +100,115 @@ class PortfolioScreen extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 28),
           children: [
-            Card(
-              child: Padding(
-                padding: const EdgeInsetsDirectional.all(18),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      l10n.totalWealth,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      MoneyFormatter.format(totalWealth, currency),
-                      key: const Key('portfolio_total_wealth'),
-                      style: theme.textTheme.displaySmall,
-                    ),
-                    const SizedBox(height: 6),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 4,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Text(
-                          '${MoneyFormatter.format(totalReturn, currency, showSign: true)} (${MoneyFormatter.formatPct(totalReturnPct)})',
-                          style: theme.textTheme.titleMedium?.copyWith(
-                            color: returnColor,
-                          ),
-                        ),
-                        Text(
-                          '· ${l10n.totalReturn}',
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: scheme.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 14),
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: LinearProgressIndicator(
-                        value: investedPct / 100.0,
-                        minHeight: 8,
-                        backgroundColor: scheme.surfaceContainerHighest,
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _MiniMetric(
-                            label: l10n.availableCash,
-                            value: MoneyFormatter.format(
-                              portfolio.cashMinor,
-                              currency,
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: _MiniMetric(
-                            label: l10n.investedValue,
-                            value: MoneyFormatter.format(
-                              controller.holdingsValueMinor,
-                              currency,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    _MiniMetric(
-                      label:
-                          '${l10n.projectedHorizonWealth} (${StokkoLabels.horizonTitle(l10n, portfolio.horizon)})',
-                      value: MoneyFormatter.format(
-                        controller.projectedHorizonWealthMinor,
-                        currency,
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    FreshnessChip(
-                      providerName: controller.dominantProviderName,
-                      freshness: controller.dominantFreshness,
-                      isRefreshing: controller.isRefreshing,
-                      onRefresh: () => _refresh(context),
-                    ),
-                  ],
+            // Signature Nordic Emerald Hero Card (inspired by Lunar / Revolut).
+            Container(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: StokkoColors.heroGradient(b),
                 ),
+                borderRadius: BorderRadius.circular(24),
+                boxShadow: <BoxShadow>[
+                  BoxShadow(
+                    color: StokkoColors.heroGradient(b)
+                        .first
+                        .withValues(alpha: 0.28),
+                    blurRadius: 18,
+                    offset: const Offset(0, 8),
+                  ),
+                ],
+              ),
+              padding: const EdgeInsetsDirectional.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l10n.totalWealth,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: Colors.white.withValues(alpha: 0.82),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    MoneyFormatter.format(totalWealth, currency),
+                    key: const Key('portfolio_total_wealth'),
+                    style: theme.textTheme.displaySmall?.copyWith(
+                      color: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      ChangePill(
+                        changePct: totalReturnPct,
+                        onDarkHero: true,
+                      ),
+                      Text(
+                        '${MoneyFormatter.format(totalReturn, currency, showSign: true)} · ${l10n.totalReturn}',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: Colors.white.withValues(alpha: 0.88),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: LinearProgressIndicator(
+                      value: investedPct / 100.0,
+                      minHeight: 7,
+                      color: const Color(0xFFFBBF24),
+                      backgroundColor: Colors.white.withValues(alpha: 0.18),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _HeroMetric(
+                          label: l10n.availableCash,
+                          value: MoneyFormatter.format(
+                            portfolio.cashMinor,
+                            currency,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: _HeroMetric(
+                          label: l10n.investedValue,
+                          value: MoneyFormatter.format(
+                            controller.holdingsValueMinor,
+                            currency,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  _HeroMetric(
+                    label:
+                        '${l10n.projectedHorizonWealth} (${StokkoLabels.horizonTitle(l10n, portfolio.horizon)})',
+                    value: MoneyFormatter.format(
+                      controller.projectedHorizonWealthMinor,
+                      currency,
+                    ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 10),
+            FreshnessChip(
+              providerName: controller.dominantProviderName,
+              freshness: controller.dominantFreshness,
+              isRefreshing: controller.isRefreshing,
+              onRefresh: () => _refresh(context),
+            ),
+            const SizedBox(height: 8),
             HorizonSelectorBar(
               selected: portfolio.horizon,
               onSelected: controller.setHorizon,
@@ -181,38 +217,40 @@ class PortfolioScreen extends StatelessWidget {
               AppSectionHeader(title: l10n.wealthOptimizerTitle),
               Card(
                 child: Padding(
-                  padding: const EdgeInsetsDirectional.all(14),
+                  padding: const EdgeInsetsDirectional.all(16),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
                         children: [
-                          Icon(
-                            topSuggestion.side == TradeSide.buy
-                                ? Icons.trending_up_rounded
-                                : Icons.trending_down_rounded,
-                            color: StokkoLabels.stanceColor(
-                              context,
-                              topSuggestion.stance,
-                            ),
+                          TickerAvatar(
+                            symbol: topSuggestion.symbol,
+                            category: controller
+                                    .quotes[topSuggestion.symbol]?.category ??
+                                controller.quotes.values.first.category,
+                            size: 40,
                           ),
-                          const SizedBox(width: 8),
+                          const SizedBox(width: 12),
                           Expanded(
-                            child: Text(
-                              '${topSuggestion.symbol} · ${StokkoLabels.stanceLabel(l10n, topSuggestion.stance)} (${topSuggestion.signalScore}/100)',
-                              style: theme.textTheme.titleMedium,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '${topSuggestion.symbol} · ${StokkoLabels.stanceLabel(l10n, topSuggestion.stance)}',
+                                  style: theme.textTheme.titleMedium,
+                                ),
+                                Text(
+                                  '${StokkoLabels.horizonTitle(l10n, portfolio.horizon)} · ${l10n.targetWeightLabel} ${topSuggestion.targetWeightPct}% (${l10n.currentWeightLabel} ${topSuggestion.currentWeightPct}%)',
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: 6),
-                      Text(
-                        '${StokkoLabels.horizonTitle(l10n, portfolio.horizon)} · ${l10n.targetWeightLabel} ${topSuggestion.targetWeightPct}% (${l10n.currentWeightLabel} ${topSuggestion.currentWeightPct}%)',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                      const SizedBox(height: 10),
+                      const SizedBox(height: 12),
                       AppPrimaryButton(
                         key: Key('optimizer_cta_${topSuggestion.symbol}'),
                         label: topSuggestion.side == TradeSide.buy
@@ -231,6 +269,80 @@ class PortfolioScreen extends StatelessWidget {
                 ),
               ),
             ],
+            // Trade Republic / Revolut-style Top Signals quick cards.
+            AppSectionHeader(title: l10n.signalEngineTitle),
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: topOpportunities.map((q) {
+                  final a = controller.assessments[q.symbol]!;
+                  final up = q.changeMinor >= 0;
+                  final lineColor = up
+                      ? StokkoColors.positive(b)
+                      : StokkoColors.negative(b);
+                  return Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 10),
+                    child: SizedBox(
+                      width: 168,
+                      child: Card(
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(20),
+                          onTap: () => showStockDetailSheet(
+                            context,
+                            controller: controller,
+                            symbol: q.symbol,
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsetsDirectional.all(14),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    TickerAvatar(
+                                      symbol: q.symbol,
+                                      category: q.category,
+                                      size: 34,
+                                    ),
+                                    const Spacer(),
+                                    SignalBadge(assessment: a, compact: true),
+                                  ],
+                                ),
+                                const SizedBox(height: 10),
+                                Text(
+                                  q.symbol,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.titleMedium,
+                                ),
+                                Text(
+                                  MoneyFormatter.format(
+                                    q.priceMinor,
+                                    q.currency,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                SparklineChart(
+                                  values: q.closeSeries,
+                                  color: lineColor,
+                                  width: 136,
+                                  height: 28,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }).toList(growable: false),
+              ),
+            ),
             AppSectionHeader(title: l10n.myHoldings),
             if (holdings.isEmpty)
               Card(
@@ -281,7 +393,7 @@ class PortfolioScreen extends StatelessWidget {
                   child: Card(
                     child: InkWell(
                       key: Key('holding_tile_${pos.symbol}'),
-                      borderRadius: BorderRadius.circular(18),
+                      borderRadius: BorderRadius.circular(20),
                       onTap: () => showStockDetailSheet(
                         context,
                         controller: controller,
@@ -294,6 +406,11 @@ class PortfolioScreen extends StatelessWidget {
                           children: [
                             Row(
                               children: [
+                                TickerAvatar(
+                                  symbol: quote.symbol,
+                                  category: quote.category,
+                                ),
+                                const SizedBox(width: 12),
                                 Expanded(
                                   child: Column(
                                     crossAxisAlignment:
@@ -319,13 +436,15 @@ class PortfolioScreen extends StatelessWidget {
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 10),
+                            const SizedBox(height: 12),
                             Row(
                               children: [
                                 Expanded(
-                                  child: Column(
+                                  child: Wrap(
+                                    spacing: 8,
+                                    runSpacing: 4,
                                     crossAxisAlignment:
-                                        CrossAxisAlignment.start,
+                                        WrapCrossAlignment.center,
                                     children: [
                                       Text(
                                         MoneyFormatter.format(
@@ -334,11 +453,7 @@ class PortfolioScreen extends StatelessWidget {
                                         ),
                                         style: theme.textTheme.titleMedium,
                                       ),
-                                      Text(
-                                        '${MoneyFormatter.format(pnl, currency, showSign: true)} (${MoneyFormatter.formatPct(pnlPct)})',
-                                        style: theme.textTheme.bodySmall
-                                            ?.copyWith(color: pnlColor),
-                                      ),
+                                      ChangePill(changePct: pnlPct),
                                     ],
                                   ),
                                 ),
@@ -362,8 +477,8 @@ class PortfolioScreen extends StatelessWidget {
   }
 }
 
-class _MiniMetric extends StatelessWidget {
-  const _MiniMetric({required this.label, required this.value});
+class _HeroMetric extends StatelessWidget {
+  const _HeroMetric({required this.label, required this.value});
 
   final String label;
   final String value;
@@ -377,10 +492,13 @@ class _MiniMetric extends StatelessWidget {
         Text(
           label,
           style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
+            color: Colors.white.withValues(alpha: 0.78),
           ),
         ),
-        Text(value, style: theme.textTheme.titleMedium),
+        Text(
+          value,
+          style: theme.textTheme.titleMedium?.copyWith(color: Colors.white),
+        ),
       ],
     );
   }

@@ -1,8 +1,9 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
-/// Compact crisp sparkline chart for stock rows.
+/// Compact crisp sparkline chart with subtle gradient fade for stock rows.
 class SparklineChart extends StatelessWidget {
   const SparklineChart({
     super.key,
@@ -44,25 +45,45 @@ class _SparklinePainter extends CustomPainter {
     final safeSpan = span < 1e-6 ? 1.0 : span;
 
     final path = Path();
+    final fill = Path();
     for (var i = 0; i < values.length; i++) {
       final x = (i / (values.length - 1)) * size.width;
       final norm = (values[i] - minVal) / safeSpan;
       final y = size.height - (norm * (size.height - 4)) - 2;
       if (i == 0) {
         path.moveTo(x, y);
+        fill.moveTo(x, size.height);
+        fill.lineTo(x, y);
       } else {
         path.lineTo(x, y);
+        fill.lineTo(x, y);
       }
     }
+    fill.lineTo(size.width, size.height);
+    fill.close();
 
-    final strokePaint = Paint()
-      ..color = color
-      ..strokeWidth = 2.0
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
+    canvas.drawPath(
+      fill,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: <Color>[
+            color.withValues(alpha: 0.22),
+            color.withValues(alpha: 0.0),
+          ],
+        ).createShader(Rect.fromLTWH(0, 0, size.width, size.height)),
+    );
 
-    canvas.drawPath(path, strokePaint);
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = color
+        ..strokeWidth = 2.0
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
+    );
   }
 
   @override
@@ -70,34 +91,79 @@ class _SparklinePainter extends CustomPainter {
       oldDelegate.values != values || oldDelegate.color != color;
 }
 
-/// Detailed 90-day price & SMA20 chart with gradient area fill.
-class PriceHistoryChart extends StatelessWidget {
+/// Robinhood / Fey-style interactive touch-scrubbing price chart with SMA20 overlay,
+/// live crosshair indicator, and haptic selection feedback.
+class PriceHistoryChart extends StatefulWidget {
   const PriceHistoryChart({
     super.key,
     required this.closes,
     required this.lineColor,
     required this.smaColor,
-    this.height = 176,
+    this.height = 186,
+    this.onScrubIndexChanged,
   });
 
   final List<double> closes;
   final Color lineColor;
   final Color smaColor;
   final double height;
+  final ValueChanged<int?>? onScrubIndexChanged;
+
+  @override
+  State<PriceHistoryChart> createState() => _PriceHistoryChartState();
+}
+
+class _PriceHistoryChartState extends State<PriceHistoryChart> {
+  int? _scrubIndex;
+
+  void _updateScrub(Offset localPosition, double width) {
+    if (widget.closes.length < 2 || width <= 0) return;
+    final frac = (localPosition.dx / width).clamp(0.0, 1.0);
+    final idx = (frac * (widget.closes.length - 1)).round();
+    if (idx != _scrubIndex) {
+      HapticFeedback.selectionClick();
+      setState(() => _scrubIndex = idx);
+      widget.onScrubIndexChanged?.call(idx);
+    }
+  }
+
+  void _clearScrub() {
+    if (_scrubIndex != null) {
+      setState(() => _scrubIndex = null);
+      widget.onScrubIndexChanged?.call(null);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: double.infinity,
-      height: height,
-      child: CustomPaint(
-        painter: _HistoryChartPainter(
-          closes: closes,
-          lineColor: lineColor,
-          smaColor: smaColor,
-          gridColor: Theme.of(context).colorScheme.outlineVariant.withValues(alpha: 0.35),
-        ),
-      ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final w = constraints.maxWidth;
+        return GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: (d) => _updateScrub(d.localPosition, w),
+          onHorizontalDragStart: (d) => _updateScrub(d.localPosition, w),
+          onHorizontalDragUpdate: (d) => _updateScrub(d.localPosition, w),
+          onHorizontalDragEnd: (_) => _clearScrub(),
+          onTapUp: (_) => _clearScrub(),
+          child: SizedBox(
+            width: double.infinity,
+            height: widget.height,
+            child: CustomPaint(
+              painter: _HistoryChartPainter(
+                closes: widget.closes,
+                lineColor: widget.lineColor,
+                smaColor: widget.smaColor,
+                gridColor: Theme.of(context)
+                    .colorScheme
+                    .outlineVariant
+                    .withValues(alpha: 0.30),
+                scrubIndex: _scrubIndex,
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -108,12 +174,14 @@ class _HistoryChartPainter extends CustomPainter {
     required this.lineColor,
     required this.smaColor,
     required this.gridColor,
+    required this.scrubIndex,
   });
 
   final List<double> closes;
   final Color lineColor;
   final Color smaColor;
   final Color gridColor;
+  final int? scrubIndex;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -123,7 +191,6 @@ class _HistoryChartPainter extends CustomPainter {
     final span = (maxVal - minVal).abs();
     final safeSpan = span < 1e-6 ? 1.0 : span;
 
-    // Subtle horizontal guide lines.
     final gridPaint = Paint()
       ..color = gridColor
       ..strokeWidth = 1.0;
@@ -132,15 +199,16 @@ class _HistoryChartPainter extends CustomPainter {
       canvas.drawLine(Offset(0, y), Offset(size.width, y), gridPaint);
     }
 
+    double xFor(int i) => (i / (closes.length - 1)) * size.width;
     double yFor(double v) {
       final norm = (v - minVal) / safeSpan;
-      return size.height - 8 - (norm * (size.height - 16));
+      return size.height - 10 - (norm * (size.height - 20));
     }
 
     final linePath = Path();
     final fillPath = Path();
     for (var i = 0; i < closes.length; i++) {
-      final x = (i / (closes.length - 1)) * size.width;
+      final x = xFor(i);
       final y = yFor(closes[i]);
       if (i == 0) {
         linePath.moveTo(x, y);
@@ -154,16 +222,18 @@ class _HistoryChartPainter extends CustomPainter {
     fillPath.lineTo(size.width, size.height);
     fillPath.close();
 
-    final fillPaint = Paint()
-      ..shader = LinearGradient(
-        begin: Alignment.topCenter,
-        end: Alignment.bottomCenter,
-        colors: <Color>[
-          lineColor.withValues(alpha: 0.24),
-          lineColor.withValues(alpha: 0.01),
-        ],
-      ).createShader(Rect.fromLTWH(0, 0, size.width, size.height));
-    canvas.drawPath(fillPath, fillPaint);
+    canvas.drawPath(
+      fillPath,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: <Color>[
+            lineColor.withValues(alpha: 0.28),
+            lineColor.withValues(alpha: 0.01),
+          ],
+        ).createShader(Rect.fromLTWH(0, 0, size.width, size.height)),
+    );
 
     // 20-day SMA overlay line.
     if (closes.length >= 20) {
@@ -175,7 +245,7 @@ class _HistoryChartPainter extends CustomPainter {
           sum += closes[j];
         }
         final sma = sum / 20.0;
-        final x = (i / (closes.length - 1)) * size.width;
+        final x = xFor(i);
         final y = yFor(sma);
         if (!started) {
           smaPath.moveTo(x, y);
@@ -187,7 +257,7 @@ class _HistoryChartPainter extends CustomPainter {
       canvas.drawPath(
         smaPath,
         Paint()
-          ..color = smaColor.withValues(alpha: 0.8)
+          ..color = smaColor.withValues(alpha: 0.78)
           ..strokeWidth = 1.6
           ..style = PaintingStyle.stroke,
       );
@@ -197,14 +267,42 @@ class _HistoryChartPainter extends CustomPainter {
       linePath,
       Paint()
         ..color = lineColor
-        ..strokeWidth = 2.4
+        ..strokeWidth = 2.6
         ..style = PaintingStyle.stroke
         ..strokeCap = StrokeCap.round
         ..strokeJoin = StrokeJoin.round,
+    );
+
+    // Active scrub crosshair or pulsing end-point dot.
+    final activeIdx = scrubIndex ?? (closes.length - 1);
+    final dotX = xFor(activeIdx);
+    final dotY = yFor(closes[activeIdx]);
+
+    if (scrubIndex != null) {
+      canvas.drawLine(
+        Offset(dotX, 0),
+        Offset(dotX, size.height),
+        Paint()
+          ..color = lineColor.withValues(alpha: 0.45)
+          ..strokeWidth = 1.4,
+      );
+    }
+
+    canvas.drawCircle(
+      Offset(dotX, dotY),
+      7.5,
+      Paint()..color = lineColor.withValues(alpha: 0.22),
+    );
+    canvas.drawCircle(
+      Offset(dotX, dotY),
+      4.0,
+      Paint()..color = lineColor,
     );
   }
 
   @override
   bool shouldRepaint(covariant _HistoryChartPainter oldDelegate) =>
-      oldDelegate.closes != closes || oldDelegate.lineColor != lineColor;
+      oldDelegate.closes != closes ||
+      oldDelegate.lineColor != lineColor ||
+      oldDelegate.scrubIndex != scrubIndex;
 }

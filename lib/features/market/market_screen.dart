@@ -6,6 +6,7 @@ import '../../core/domain/stock_quote.dart';
 import '../../core/services/stokko_controller.dart';
 import '../../core/theme/stokko_theme.dart';
 import '../../l10n/app_localizations.dart';
+import '../../shared/widgets/fintech_visuals.dart';
 import '../../shared/widgets/signal_widgets.dart';
 import '../../shared/widgets/sparkline_chart.dart';
 import '../trade/stock_detail_sheet.dart';
@@ -158,7 +159,7 @@ class _MarketScreenState extends State<MarketScreen> {
               child: Card(
                 child: InkWell(
                   key: Key('market_tile_${quote.symbol}'),
-                  borderRadius: BorderRadius.circular(18),
+                  borderRadius: BorderRadius.circular(20),
                   onTap: () => showStockDetailSheet(
                     context,
                     controller: widget.controller,
@@ -171,6 +172,11 @@ class _MarketScreenState extends State<MarketScreen> {
                       children: [
                         Row(
                           children: [
+                            TickerAvatar(
+                              symbol: quote.symbol,
+                              category: quote.category,
+                            ),
+                            const SizedBox(width: 12),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -197,7 +203,7 @@ class _MarketScreenState extends State<MarketScreen> {
                             ),
                           ],
                         ),
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 12),
                         Row(
                           children: [
                             Expanded(
@@ -213,13 +219,7 @@ class _MarketScreenState extends State<MarketScreen> {
                                     ),
                                     style: theme.textTheme.titleMedium,
                                   ),
-                                  Text(
-                                    MoneyFormatter.formatPct(quote.changePct),
-                                    style: theme.textTheme.bodySmall?.copyWith(
-                                      color: color,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
+                                  ChangePill(changePct: quote.changePct),
                                 ],
                               ),
                             ),
