@@ -75,7 +75,8 @@ class MarketIntelligenceClient {
     return _dynamicCikCache?[upper];
   }
 
-  /// Fetches live macro indicators (VIX, 10Y yield, 10Y-2Y spread) from FRED CSV.
+  /// Fetches live macro indicators (VIX, 10Y yield, 10Y-2Y spread) from FRED CSV,
+  /// with instant automatic fallback to live CBOE ^VIX & US 10Y ^TNX via Yahoo Finance.
   Future<MacroContext?> fetchFredMacroContext() async {
     try {
       final results = await Future.wait<double?>(<Future<double?>>[
@@ -83,17 +84,58 @@ class MarketIntelligenceClient {
         _fetchLatestFredSeries('DGS10'),
         _fetchLatestFredSeries('T10Y2Y'),
       ]);
-      final vix = results[0];
-      final dgs10 = results[1];
+      var vix = results[0];
+      var dgs10 = results[1];
       final spread = results[2];
+      var source = 'FRED (St. Louis Fed)';
+
+      if (vix == null && dgs10 == null) {
+        final yahooMacro = await Future.wait<double?>(<Future<double?>>[
+          _fetchYahooIndexPrice('^VIX'),
+          _fetchYahooIndexPrice('^TNX'),
+        ]);
+        vix = yahooMacro[0];
+        // Yahoo ^TNX is quoted as 10x yield or direct yield depending on feed.
+        final rawTnx = yahooMacro[1];
+        dgs10 = rawTnx != null ? (rawTnx > 20 ? rawTnx / 10.0 : rawTnx) : null;
+        if (vix != null || dgs10 != null) {
+          source = 'CBOE / US Treasury (Yahoo)';
+        }
+      }
+
       if (vix == null && dgs10 == null && spread == null) return null;
       return MacroContext(
         vixLevel: vix ?? MacroContext.fallback.vixLevel,
         treasury10yPct: dgs10 ?? MacroContext.fallback.treasury10yPct,
         yieldSpread10y2yPct: spread ?? MacroContext.fallback.yieldSpread10y2yPct,
-        source: 'FRED (St. Louis Fed)',
+        source: source,
         updatedAtUtc: DateTime.now().toUtc(),
       );
+    } on Exception {
+      return null;
+    }
+  }
+
+  Future<double?> _fetchYahooIndexPrice(String symbol) async {
+    final uri = Uri.parse(
+      'https://query1.finance.yahoo.com/v8/finance/chart/${Uri.encodeComponent(symbol)}?interval=1d&range=5d',
+    );
+    try {
+      final resp = await _http.get(
+        uri,
+        headers: const <String, String>{
+          'User-Agent': 'Mozilla/5.0 (compatible; Stokko/1.0)',
+          'Accept': 'application/json',
+        },
+      ).timeout(_timeout);
+      if (resp.statusCode != 200) return null;
+      final root = jsonDecode(resp.body) as Map<String, dynamic>;
+      final chart = root['chart'] as Map<String, dynamic>?;
+      final results = chart?['result'] as List<dynamic>?;
+      if (results == null || results.isEmpty) return null;
+      final meta = (results.first as Map<String, dynamic>)['meta']
+          as Map<String, dynamic>?;
+      return (meta?['regularMarketPrice'] as num?)?.toDouble();
     } on Exception {
       return null;
     }

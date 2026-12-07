@@ -401,4 +401,13 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get projectedHorizonWealth => 'Est. formue på valgt sigt';
+
+  @override
+  String get filterNordic => 'Norden';
+
+  @override
+  String get filterEurope => 'Europa';
+
+  @override
+  String get filterAsia => 'Asien';
 }

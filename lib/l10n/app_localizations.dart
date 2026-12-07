@@ -859,6 +859,24 @@ abstract class AppLocalizations {
   /// In da, this message translates to:
   /// **'Est. formue på valgt sigt'**
   String get projectedHorizonWealth;
+
+  /// No description provided for @filterNordic.
+  ///
+  /// In da, this message translates to:
+  /// **'Norden'**
+  String get filterNordic;
+
+  /// No description provided for @filterEurope.
+  ///
+  /// In da, this message translates to:
+  /// **'Europa'**
+  String get filterEurope;
+
+  /// No description provided for @filterAsia.
+  ///
+  /// In da, this message translates to:
+  /// **'Asien'**
+  String get filterAsia;
 }
 
 class _AppLocalizationsDelegate

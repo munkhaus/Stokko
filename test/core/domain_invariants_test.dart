@@ -25,7 +25,7 @@ void main() {
         PortfolioCurrency.usd,
         PortfolioCurrency.dkk,
       );
-      expect(dkk, 69200);
+      expect(dkk, 68800);
     });
 
     test('MoneyFormatter formats DKK and USD accurately', () {

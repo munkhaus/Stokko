@@ -8,11 +8,13 @@ enum DataFreshness {
   offlineSnapshot,
 }
 
-/// Curated market categories for filtering.
+/// Curated global market categories for filtering.
 enum MarketCategory {
   danishC25,
+  nordic,
+  europe,
   usTech,
-  globalBlueChip,
+  asiaGlobal,
   etf,
 }
 
