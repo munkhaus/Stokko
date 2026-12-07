@@ -793,6 +793,54 @@ abstract class AppLocalizations {
   /// In da, this message translates to:
   /// **'Ny fiktiv startformue'**
   String get newCapitalPrompt;
+
+  /// No description provided for @factorMacro.
+  ///
+  /// In da, this message translates to:
+  /// **'Makroregime (FRED)'**
+  String get factorMacro;
+
+  /// No description provided for @factorNews.
+  ///
+  /// In da, this message translates to:
+  /// **'Nyhedssentiment (RSS)'**
+  String get factorNews;
+
+  /// No description provided for @macroCardTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Makro-kompas (Gratis FRED-data)'**
+  String get macroCardTitle;
+
+  /// No description provided for @macroRegimeRiskOn.
+  ///
+  /// In da, this message translates to:
+  /// **'Risk-On (Roligt marked)'**
+  String get macroRegimeRiskOn;
+
+  /// No description provided for @macroRegimeNeutral.
+  ///
+  /// In da, this message translates to:
+  /// **'Neutral makro'**
+  String get macroRegimeNeutral;
+
+  /// No description provided for @macroRegimeElevatedFear.
+  ///
+  /// In da, this message translates to:
+  /// **'Høj uro (Forsigtig vægtning)'**
+  String get macroRegimeElevatedFear;
+
+  /// No description provided for @newsSectionTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Seneste nyheder & sentiment'**
+  String get newsSectionTitle;
+
+  /// No description provided for @sourcesUsedLabel.
+  ///
+  /// In da, this message translates to:
+  /// **'Datakilder i vurderingen'**
+  String get sourcesUsedLabel;
 }
 
 class _AppLocalizationsDelegate

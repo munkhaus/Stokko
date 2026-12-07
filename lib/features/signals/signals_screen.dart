@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:kit_ui/kit_ui.dart';
 
 import '../../core/domain/currency.dart';
+import '../../core/domain/market_intelligence.dart';
 import '../../core/domain/paper_portfolio.dart';
 import '../../core/services/stokko_controller.dart';
 import '../../core/theme/stokko_theme.dart';
@@ -24,8 +25,20 @@ class SignalsScreen extends StatelessWidget {
     final b = theme.brightness;
     final portfolio = controller.portfolio;
     final currency = portfolio.baseCurrency;
+    final macro = controller.macroContext;
     final plan = controller.wealthPlan;
     final ranked = controller.quotesSortedByScore;
+
+    final regimeLabel = switch (macro.regime) {
+      MacroRegime.riskOn => l10n.macroRegimeRiskOn,
+      MacroRegime.neutral => l10n.macroRegimeNeutral,
+      MacroRegime.elevatedFear => l10n.macroRegimeElevatedFear,
+    };
+    final regimeColor = switch (macro.regime) {
+      MacroRegime.riskOn => StokkoColors.positive(b),
+      MacroRegime.neutral => scheme.primary,
+      MacroRegime.elevatedFear => StokkoColors.warning(b),
+    };
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.signalEngineTitle)),
@@ -49,6 +62,54 @@ class SignalsScreen extends StatelessWidget {
             style: theme.textTheme.bodySmall?.copyWith(
               color: scheme.primary,
               fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Card(
+            key: const Key('macro_compass_card'),
+            child: Padding(
+              padding: const EdgeInsetsDirectional.all(14),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    l10n.macroCardTitle,
+                    style: theme.textTheme.labelLarge,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    regimeLabel,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      color: regimeColor,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 14,
+                    runSpacing: 6,
+                    children: [
+                      Text(
+                        'VIX ${macro.vixLevel.toStringAsFixed(1)}',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                      Text(
+                        '10Y ${macro.treasury10yPct.toStringAsFixed(2)}%',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                      Text(
+                        '10Y-2Y ${macro.yieldSpread10y2yPct >= 0 ? '+' : ''}${macro.yieldSpread10y2yPct.toStringAsFixed(2)}%',
+                        style: theme.textTheme.bodySmall,
+                      ),
+                      Text(
+                        macro.source,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
           const SizedBox(height: 12),

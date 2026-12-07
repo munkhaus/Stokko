@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -68,6 +69,7 @@ class _StockDetailSheetState extends State<StockDetailSheet> {
           ? defaultShares.toInt().toString()
           : defaultShares.toStringAsFixed(2),
     );
+    unawaited(widget.controller.refreshStockIntelligence(widget.symbol));
   }
 
   @override
@@ -486,6 +488,78 @@ class _StockDetailSheetState extends State<StockDetailSheet> {
                   );
                 }),
                 const SizedBox(height: 8),
+                Text(
+                  '${l10n.sourcesUsedLabel}: ${assessment.dataSourcesUsed.join(' · ')}',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+                if (widget.controller.newsSentiment[quote.symbol]?.headlines
+                        .isNotEmpty ??
+                    false) ...[
+                  const SizedBox(height: 16),
+                  Text(
+                    l10n.newsSectionTitle,
+                    style: theme.textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 8),
+                  ...widget.controller.newsSentiment[quote.symbol]!.headlines
+                      .take(4)
+                      .map((h) {
+                    final dotColor = h.sentimentScore > 0
+                        ? StokkoColors.positive(b)
+                        : (h.sentimentScore < 0
+                            ? StokkoColors.negative(b)
+                            : scheme.outline);
+                    return Padding(
+                      padding: const EdgeInsetsDirectional.only(bottom: 8),
+                      child: Card(
+                        child: Padding(
+                          padding: const EdgeInsetsDirectional.all(12),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Padding(
+                                padding: const EdgeInsetsDirectional.only(
+                                  top: 6,
+                                  end: 10,
+                                ),
+                                child: Container(
+                                  width: 8,
+                                  height: 8,
+                                  decoration: BoxDecoration(
+                                    color: dotColor,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                              ),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      h.title,
+                                      style: theme.textTheme.bodyMedium,
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      h.publisher,
+                                      style:
+                                          theme.textTheme.bodySmall?.copyWith(
+                                        color: scheme.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  }),
+                ],
+                const SizedBox(height: 12),
                 AppDisclaimerBanner(message: l10n.disclaimerShort),
               ],
             );

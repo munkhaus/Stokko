@@ -6,6 +6,7 @@ import 'package:stokko/app/stokko_app.dart';
 import 'package:stokko/core/data/local_portfolio_store.dart';
 import 'package:stokko/core/domain/signal_engine.dart';
 import 'package:stokko/core/services/live_market_client.dart';
+import 'package:stokko/core/services/market_intelligence_client.dart';
 import 'package:stokko/core/services/stokko_controller.dart';
 
 void main() {
@@ -17,11 +18,11 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
+      final offlineHttp = MockClient((_) async => http.Response('Offline', 503));
       final controller = StokkoController(
         store: InMemoryPortfolioStore(),
-        marketClient: LiveMarketClient(
-          httpClient: MockClient((_) async => http.Response('Offline', 503)),
-        ),
+        marketClient: LiveMarketClient(httpClient: offlineHttp),
+        intelligenceClient: MarketIntelligenceClient(httpClient: offlineHttp),
       );
 
       await tester.pumpWidget(StokkoApp(controller: controller));

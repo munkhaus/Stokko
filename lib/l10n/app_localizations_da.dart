@@ -368,4 +368,28 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get newCapitalPrompt => 'Ny fiktiv startformue';
+
+  @override
+  String get factorMacro => 'Makroregime (FRED)';
+
+  @override
+  String get factorNews => 'Nyhedssentiment (RSS)';
+
+  @override
+  String get macroCardTitle => 'Makro-kompas (Gratis FRED-data)';
+
+  @override
+  String get macroRegimeRiskOn => 'Risk-On (Roligt marked)';
+
+  @override
+  String get macroRegimeNeutral => 'Neutral makro';
+
+  @override
+  String get macroRegimeElevatedFear => 'Høj uro (Forsigtig vægtning)';
+
+  @override
+  String get newsSectionTitle => 'Seneste nyheder & sentiment';
+
+  @override
+  String get sourcesUsedLabel => 'Datakilder i vurderingen';
 }

@@ -62,6 +62,8 @@ abstract final class StokkoLabels {
         'volatility' => l10n.factorVolatility,
         'valuation' => l10n.factorValuation,
         'bollinger' => l10n.factorBollinger,
+        'macro' => l10n.factorMacro,
+        'news' => l10n.factorNews,
         _ => id,
       };
 }

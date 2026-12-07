@@ -3,22 +3,28 @@ import 'package:flutter/material.dart';
 import '../data/local_portfolio_store.dart';
 import '../data/seed_market_catalog.dart';
 import '../domain/currency.dart';
+import '../domain/market_intelligence.dart';
 import '../domain/paper_portfolio.dart';
 import '../domain/signal_engine.dart';
 import '../domain/stock_quote.dart';
 import 'live_market_client.dart';
+import 'market_intelligence_client.dart';
 
-/// Central reactive controller for Stokko's live market feed, horizon-aware
-/// quantitative signal engine, wealth optimizer, and paper trading simulator.
+/// Central reactive controller for Stokko's live market feed, free intelligence
+/// feeds (FRED, SEC EDGAR, RSS News), horizon-aware quantitative signal engine,
+/// wealth optimizer, and paper trading simulator.
 class StokkoController extends ChangeNotifier {
   StokkoController({
     LocalPortfolioStore? store,
     LiveMarketClient? marketClient,
+    MarketIntelligenceClient? intelligenceClient,
     PaperPortfolioState? initialPortfolio,
     Locale initialLocale = const Locale('da'),
     ThemeMode initialThemeMode = ThemeMode.light,
   })  : _store = store ?? FileLocalPortfolioStore(),
         _marketClient = marketClient ?? LiveMarketClient(),
+        _intelligenceClient =
+            intelligenceClient ?? MarketIntelligenceClient(),
         _portfolio = initialPortfolio ?? PaperPortfolioState.initial(),
         _locale = initialLocale,
         _themeMode = initialThemeMode {
@@ -28,12 +34,18 @@ class StokkoController extends ChangeNotifier {
 
   final LocalPortfolioStore _store;
   final LiveMarketClient _marketClient;
+  final MarketIntelligenceClient _intelligenceClient;
 
   PaperPortfolioState _portfolio;
   PaperPortfolioState? _undoSnapshot;
   FxRates _fxRates = FxRates.fallback;
+  MacroContext _macroContext = MacroContext.fallback;
   MarketApiConfig _apiConfig = const MarketApiConfig();
   late Map<String, StockQuote> _quotes;
+  final Map<String, CompanyFundamentals> _fundamentals =
+      <String, CompanyFundamentals>{};
+  final Map<String, NewsSentimentSummary> _newsSentiment =
+      <String, NewsSentimentSummary>{};
   Map<String, StockSignalAssessment> _assessments =
       const <String, StockSignalAssessment>{};
   List<WealthActionSuggestion> _wealthPlan = const <WealthActionSuggestion>[];
@@ -46,8 +58,11 @@ class StokkoController extends ChangeNotifier {
 
   PaperPortfolioState get portfolio => _portfolio;
   FxRates get fxRates => _fxRates;
+  MacroContext get macroContext => _macroContext;
   MarketApiConfig get apiConfig => _apiConfig;
   Map<String, StockQuote> get quotes => _quotes;
+  Map<String, CompanyFundamentals> get fundamentals => _fundamentals;
+  Map<String, NewsSentimentSummary> get newsSentiment => _newsSentiment;
   Map<String, StockSignalAssessment> get assessments => _assessments;
   List<WealthActionSuggestion> get wealthPlan => _wealthPlan;
   Locale get locale => _locale;
@@ -248,7 +263,7 @@ class StokkoController extends ChangeNotifier {
     await _persist();
   }
 
-  /// Refreshes live FX rates and stock quotes from free APIs in parallel batches.
+  /// Refreshes live FX rates, FRED macro context (VIX/10Y/curve), and stock quotes.
   Future<int> refreshLiveQuotes({List<String>? symbols}) async {
     if (_isRefreshing) return 0;
     _isRefreshing = true;
@@ -256,9 +271,15 @@ class StokkoController extends ChangeNotifier {
 
     var updated = 0;
     try {
-      final fx = await _marketClient.fetchFxRates();
+      final fxFuture = _marketClient.fetchFxRates();
+      final macroFuture = _intelligenceClient.fetchFredMacroContext();
+      final fx = await fxFuture;
+      final macro = await macroFuture;
       if (fx != null) {
         _fxRates = fx;
+      }
+      if (macro != null) {
+        _macroContext = macro;
       }
 
       final targetSymbols = symbols ?? _quotes.keys.toList(growable: false);
@@ -288,6 +309,32 @@ class StokkoController extends ChangeNotifier {
       await _persist();
     }
     return updated;
+  }
+
+  /// Fetches live SEC EDGAR XBRL fundamentals, Yahoo/Google News RSS sentiment,
+  /// and optional Finnhub analyst consensus for a specific stock on demand.
+  Future<void> refreshStockIntelligence(String symbol) async {
+    final quote = _quotes[symbol];
+    if (quote == null) return;
+    final results = await Future.wait<dynamic>(<Future<dynamic>>[
+      _intelligenceClient.fetchFundamentals(symbol, config: _apiConfig),
+      _intelligenceClient.fetchNewsSentiment(symbol, companyName: quote.name),
+    ]);
+    final fund = results[0] as CompanyFundamentals?;
+    final news = results[1] as NewsSentimentSummary?;
+    var changed = false;
+    if (fund != null) {
+      _fundamentals[symbol] = fund;
+      changed = true;
+    }
+    if (news != null) {
+      _newsSentiment[symbol] = news;
+      changed = true;
+    }
+    if (changed) {
+      _recomputeSignals();
+      notifyListeners();
+    }
   }
 
   /// Looks up any custom global ticker (e.g. 'PLTR', 'AMD', 'CARL-B.CO') live.
@@ -321,8 +368,13 @@ class StokkoController extends ChangeNotifier {
   void _recomputeSignals() {
     final nextAssessments = <String, StockSignalAssessment>{};
     for (final q in _quotes.values) {
-      nextAssessments[q.symbol] =
-          QuantitativeSignalEngine.evaluate(q, _portfolio.horizon);
+      nextAssessments[q.symbol] = QuantitativeSignalEngine.evaluate(
+        q,
+        _portfolio.horizon,
+        macro: _macroContext,
+        fundamentals: _fundamentals[q.symbol],
+        newsSentiment: _newsSentiment[q.symbol],
+      );
     }
     _assessments = nextAssessments;
     _wealthPlan = PaperTradingEngine.buildWealthPlan(

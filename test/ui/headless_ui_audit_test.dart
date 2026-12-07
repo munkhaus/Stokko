@@ -8,6 +8,7 @@ import 'package:stokko/core/domain/currency.dart';
 import 'package:stokko/core/domain/paper_portfolio.dart';
 import 'package:stokko/core/domain/signal_engine.dart';
 import 'package:stokko/core/services/live_market_client.dart';
+import 'package:stokko/core/services/market_intelligence_client.dart';
 import 'package:stokko/core/services/stokko_controller.dart';
 
 import '../helpers/ui_audit_harness.dart';
@@ -34,9 +35,9 @@ void main() {
     'Headless multi-profile UI & a11y audit emits zero findings across all 5 flows',
     (tester) async {
       final recorder = UiAuditRecorder();
-      final offlineClient = LiveMarketClient(
-        httpClient: MockClient((_) async => http.Response('Offline', 503)),
-      );
+      final offlineHttp = MockClient((_) async => http.Response('Offline', 503));
+      final offlineClient = LiveMarketClient(httpClient: offlineHttp);
+      final offlineIntel = MarketIntelligenceClient(httpClient: offlineHttp);
 
       for (final profile in profiles) {
         final themeMode =
@@ -46,6 +47,7 @@ void main() {
         final onboardingCtrl = StokkoController(
           store: InMemoryPortfolioStore(),
           marketClient: offlineClient,
+          intelligenceClient: offlineIntel,
           initialLocale: profile.locale,
           initialThemeMode: themeMode,
         );
@@ -61,6 +63,7 @@ void main() {
         final activeCtrl = StokkoController(
           store: InMemoryPortfolioStore(),
           marketClient: offlineClient,
+          intelligenceClient: offlineIntel,
           initialLocale: profile.locale,
           initialThemeMode: themeMode,
           initialPortfolio: PaperPortfolioState.initial(
