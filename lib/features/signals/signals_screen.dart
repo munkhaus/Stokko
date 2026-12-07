@@ -174,7 +174,7 @@ class SignalsScreen extends StatelessWidget {
                                         ?.copyWith(color: accent),
                                   ),
                                   Text(
-                                    '${l10n.scoreLabel} ${action.signalScore}/100 · ${l10n.currentWeightLabel} ${action.currentWeightPct}% → ${l10n.targetWeightLabel} ${action.targetWeightPct}%',
+                                    '${l10n.scoreLabel} ${action.signalScore}/100 · ${l10n.currentWeightLabel} ${action.currentWeightPct}% · ${l10n.targetWeightLabel} ${action.targetWeightPct}%',
                                     style: theme.textTheme.bodySmall?.copyWith(
                                       color: scheme.onSurfaceVariant,
                                     ),

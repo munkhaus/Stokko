@@ -283,7 +283,7 @@ class PortfolioScreen extends StatelessWidget {
                   return Padding(
                     padding: const EdgeInsetsDirectional.only(end: 10),
                     child: SizedBox(
-                      width: 168,
+                      width: 184,
                       child: Card(
                         child: InkWell(
                           borderRadius: BorderRadius.circular(20),
@@ -304,8 +304,16 @@ class PortfolioScreen extends StatelessWidget {
                                       category: q.category,
                                       size: 34,
                                     ),
-                                    const Spacer(),
-                                    SignalBadge(assessment: a, compact: true),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Align(
+                                        alignment: AlignmentDirectional.centerEnd,
+                                        child: SignalBadge(
+                                          assessment: a,
+                                          compact: true,
+                                        ),
+                                      ),
+                                    ),
                                   ],
                                 ),
                                 const SizedBox(height: 10),
