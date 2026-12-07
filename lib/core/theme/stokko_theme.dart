@@ -126,7 +126,10 @@ abstract final class StokkoTheme {
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         centerTitle: false,
-        titleTextStyle: textTheme.titleLarge?.copyWith(color: scheme.onSurface),
+        titleTextStyle: textTheme.titleLarge?.copyWith(
+          color: scheme.onSurface,
+          fontFamily: 'Roboto',
+        ),
       ),
       cardTheme: CardThemeData(
         elevation: 0,
