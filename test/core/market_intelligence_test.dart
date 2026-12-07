@@ -207,5 +207,23 @@ void main() {
       expect(evalBull.dataSourcesUsed, contains('FRED (St. Louis Fed)'));
       expect(evalBull.dataSourcesUsed, contains('Yahoo Finance RSS'));
     });
+
+    test('resolves dynamic SEC CIK via company_tickers.json for custom US tickers', () async {
+      final mockHttp = MockClient((request) async {
+        if (request.url.path.endsWith('company_tickers.json')) {
+          return http.Response(
+            jsonEncode({
+              '0': {'cik_str': 2488, 'ticker': 'AMD', 'title': 'ADVANCED MICRO DEVICES INC'},
+            }),
+            200,
+          );
+        }
+        return http.Response('Not found', 404);
+      });
+
+      final client = MarketIntelligenceClient(httpClient: mockHttp);
+      final cik = await client.resolveSecCik('AMD');
+      expect(cik, '0000002488');
+    });
   });
 }

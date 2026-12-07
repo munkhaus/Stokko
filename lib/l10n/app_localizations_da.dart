@@ -392,4 +392,13 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get sourcesUsedLabel => 'Datakilder i vurderingen';
+
+  @override
+  String get executeFullPlanCta => 'Udfør hele optimeringsplanen';
+
+  @override
+  String get planExecutedNotice => 'Optimeringsplan gennemført';
+
+  @override
+  String get projectedHorizonWealth => 'Est. formue på valgt sigt';
 }

@@ -392,4 +392,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sourcesUsedLabel => 'Data sources in score';
+
+  @override
+  String get executeFullPlanCta => 'Execute full wealth plan';
+
+  @override
+  String get planExecutedNotice => 'Wealth optimization plan executed';
+
+  @override
+  String get projectedHorizonWealth => 'Est. wealth over horizon';
 }

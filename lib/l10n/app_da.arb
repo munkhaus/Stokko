@@ -123,5 +123,8 @@
   "macroRegimeNeutral": "Neutral makro",
   "macroRegimeElevatedFear": "Høj uro (Forsigtig vægtning)",
   "newsSectionTitle": "Seneste nyheder & sentiment",
-  "sourcesUsedLabel": "Datakilder i vurderingen"
+  "sourcesUsedLabel": "Datakilder i vurderingen",
+  "executeFullPlanCta": "Udfør hele optimeringsplanen",
+  "planExecutedNotice": "Optimeringsplan gennemført",
+  "projectedHorizonWealth": "Est. formue på valgt sigt"
 }
