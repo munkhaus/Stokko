@@ -78,7 +78,7 @@ def scan_dart_tree(lib_dir: Path, cfg: dict, max_file_loc: int = 1000) -> list[s
     allowed_sizes = {float(x) for x in cfg.get("design", {}).get("typography_scale", [12, 14, 16, 20, 24, 32])}
 
     for dart_file in sorted(lib_dir.rglob("*.dart")):
-        if dart_file.name.endswith((".g.dart", ".freezed.dart")):
+        if dart_file.name.endswith((".g.dart", ".freezed.dart")) or dart_file.name.startswith("app_localizations"):
             continue
         raw = dart_file.read_text(encoding="utf-8")
         cleaned = strip_dart_comments(raw)

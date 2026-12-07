@@ -410,4 +410,70 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get filterAsia => 'Asien';
+
+  @override
+  String get profileSectionTitle => 'Investeringsprofil';
+
+  @override
+  String get profilePickerSubtitle =>
+      'Vælg din investeringstilgang — eller lad vores lokale AI-motor tilpasse strategien automatisk på din enhed.';
+
+  @override
+  String get profileLocalAiTitle => 'Lokal AI Autopilot';
+
+  @override
+  String get profileLocalAiDesc =>
+      '100% lokal AI-motor tilpasser risiko, kontantbuffer og handler automatisk efter markedet.';
+
+  @override
+  String get profileConservativeTitle => 'Forsigtig';
+
+  @override
+  String get profileConservativeDesc =>
+      'Lav risiko, 20% kontantbuffer og fokus på stabile selskaber og udbytte.';
+
+  @override
+  String get profileBalancedTitle => 'Balanceret';
+
+  @override
+  String get profileBalancedDesc =>
+      'Stabil formueopbygning med 10% kontantbuffer og bred spredning.';
+
+  @override
+  String get profileGrowthTitle => 'Vækst & Momentum';
+
+  @override
+  String get profileGrowthDesc =>
+      'Højere afkastpotentiale med fokus på stærk trend og omsætningsvækst.';
+
+  @override
+  String get profileSwingTitle => 'Aktiv Swing';
+
+  @override
+  String get profileSwingDesc =>
+      'Kort sigt med fokus på RSI-udsving, EMA-kryds og nyhedskatalysatorer.';
+
+  @override
+  String get localAiCardTitle => 'Lokal AI-motor (On-device)';
+
+  @override
+  String get localAiPostureDefensive => 'Defensiv skjold-tilstand';
+
+  @override
+  String get localAiPostureBalanced => 'Balanceret vækst-tilstand';
+
+  @override
+  String get localAiPostureGrowth => 'Offensiv muligheds-tilstand';
+
+  @override
+  String get localAiRunCta => 'Lad Lokal AI optimere min formue';
+
+  @override
+  String get cashBufferLabel => 'Kontantbuffer';
+
+  @override
+  String get maxPositionLabel => 'Maks. pr. aktie';
+
+  @override
+  String get breadthLabel => 'Markedsbredde';
 }

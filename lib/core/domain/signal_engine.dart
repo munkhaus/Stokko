@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'investment_profile.dart';
 import 'market_intelligence.dart';
 import 'stock_quote.dart';
 
@@ -105,8 +106,11 @@ abstract final class QuantitativeSignalEngine {
     MacroContext? macro,
     CompanyFundamentals? fundamentals,
     NewsSentimentSummary? newsSentiment,
+    InvestmentProfileConfig? profileConfig,
   }) {
     final activeMacro = macro ?? MacroContext.fallback;
+    final profile = profileConfig ??
+        InvestmentProfileConfig.forStatic(InvestmentProfileType.balanced);
     final closes = quote.closeSeries;
     final currentPrice = quote.priceMinor / 100.0;
     final series = closes.isEmpty ? <double>[currentPrice] : closes;
@@ -190,9 +194,12 @@ abstract final class QuantitativeSignalEngine {
       weightedSum += f.score * f.weightPct;
       totalWeight += f.weightPct;
     }
-    final score = totalWeight > 0
-        ? (weightedSum / totalWeight).round().clamp(0, 100)
-        : 50;
+    // Apply profile-specific tilts (volatility penalty, momentum & valuation bias).
+    final volAdj = (24.0 - volPct) * 0.25 * (profile.volatilityPenaltyWeight - 1.0);
+    final momAdj = (mom60Pct.clamp(-25.0, 25.0) / 25.0) * profile.momentumTilt * 0.45;
+    final valAdj = (quote.peRatio < 22 ? 1.0 : -0.6) * profile.valuationTilt * 0.4;
+    final rawScore = totalWeight > 0 ? (weightedSum / totalWeight) : 50.0;
+    final score = (rawScore + volAdj + momAdj + valAdj).round().clamp(5, 98);
 
     final stance = _stanceFromScore(score);
 
@@ -202,9 +209,10 @@ abstract final class QuantitativeSignalEngine {
       if (fundamentals != null) fundamentals.source,
       if (newsSentiment != null && newsSentiment.headlines.isNotEmpty)
         newsSentiment.source,
+      if (profile.type == InvestmentProfileType.localAiDynamic)
+        'Stokko Local AI',
     ];
 
-    // Confidence rises with candle depth, extra free intelligence sources, and factor agreement.
     final dataDepthFactor = (series.length / 60.0).clamp(0.45, 1.0);
     final sourceBonus = (fundamentals != null ? 0.04 : 0.0) +
         (newsSentiment != null && newsSentiment.headlines.isNotEmpty
@@ -223,7 +231,7 @@ abstract final class QuantitativeSignalEngine {
             .round()
             .clamp(35, 95);
 
-    // Target portfolio allocation respects concentration risk cap (<= 25%) and FRED macro fear.
+    // Target portfolio allocation respects profile max weight and FRED macro fear.
     final riskMultiplier = switch (riskLevel) {
           RiskLevel.low => 1.0,
           RiskLevel.medium => 0.85,
@@ -231,14 +239,14 @@ abstract final class QuantitativeSignalEngine {
         } *
         activeMacro.riskSizingMultiplier;
     final rawTargetPct = switch (stance) {
-      SignalStance.strongBuy => 22.0 * riskMultiplier,
-      SignalStance.buy => 15.0 * riskMultiplier,
-      SignalStance.hold => 8.0 * riskMultiplier,
-      SignalStance.trim => 4.0 * riskMultiplier,
+      SignalStance.strongBuy => profile.maxSinglePositionPct * riskMultiplier,
+      SignalStance.buy => (profile.maxSinglePositionPct * 0.68) * riskMultiplier,
+      SignalStance.hold => (profile.maxSinglePositionPct * 0.36) * riskMultiplier,
+      SignalStance.trim => (profile.maxSinglePositionPct * 0.18) * riskMultiplier,
       SignalStance.sell => 0.0,
     };
     final targetAllocationPct =
-        rawTargetPct.clamp(0.0, maxSinglePositionWeightPct);
+        rawTargetPct.clamp(0.0, profile.maxSinglePositionPct);
 
     final horizonScale = switch (horizon) {
       InvestmentHorizon.shortTerm => 0.14,

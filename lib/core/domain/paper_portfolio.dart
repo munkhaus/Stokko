@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:kit_core_domain/kit_core_domain.dart';
 
 import 'currency.dart';
+import 'investment_profile.dart';
 import 'signal_engine.dart';
 import 'stock_quote.dart';
 
@@ -218,6 +219,7 @@ class PaperPortfolioState {
     required this.feeEnabled,
     required this.positions,
     required this.trades,
+    this.profileType = InvestmentProfileType.localAiDynamic,
     this.onboardingCompleted = false,
   });
 
@@ -225,6 +227,7 @@ class PaperPortfolioState {
     PortfolioCurrency currency = PortfolioCurrency.dkk,
     int startingCapitalMinor = 10000000, // 100,000.00 kr.
     InvestmentHorizon horizon = InvestmentHorizon.mediumTerm,
+    InvestmentProfileType profileType = InvestmentProfileType.localAiDynamic,
     bool onboardingCompleted = false,
   }) {
     return PaperPortfolioState(
@@ -235,6 +238,7 @@ class PaperPortfolioState {
       feeEnabled: true,
       positions: const <String, HoldingPosition>{},
       trades: const <TradeRecord>[],
+      profileType: profileType,
       onboardingCompleted: onboardingCompleted,
     );
   }
@@ -246,6 +250,7 @@ class PaperPortfolioState {
   final bool feeEnabled;
   final Map<String, HoldingPosition> positions;
   final List<TradeRecord> trades;
+  final InvestmentProfileType profileType;
   final bool onboardingCompleted;
 
   MinorUnitMoney get cashMoney =>
@@ -304,6 +309,7 @@ class PaperPortfolioState {
     bool? feeEnabled,
     Map<String, HoldingPosition>? positions,
     List<TradeRecord>? trades,
+    InvestmentProfileType? profileType,
     bool? onboardingCompleted,
   }) {
     return PaperPortfolioState(
@@ -314,6 +320,7 @@ class PaperPortfolioState {
       feeEnabled: feeEnabled ?? this.feeEnabled,
       positions: positions ?? this.positions,
       trades: trades ?? this.trades,
+      profileType: profileType ?? this.profileType,
       onboardingCompleted: onboardingCompleted ?? this.onboardingCompleted,
     );
   }
@@ -324,6 +331,7 @@ class PaperPortfolioState {
         'cashMinor': cashMinor,
         'horizon': horizon.name,
         'feeEnabled': feeEnabled,
+        'profileType': profileType.name,
         'onboardingCompleted': onboardingCompleted,
         'positions': positions.map((k, v) => MapEntry(k, v.toJson())),
         'trades': trades.map((t) => t.toJson()).toList(growable: false),
@@ -355,6 +363,10 @@ class PaperPortfolioState {
         orElse: () => InvestmentHorizon.mediumTerm,
       ),
       feeEnabled: json['feeEnabled'] as bool? ?? true,
+      profileType: InvestmentProfileType.values.firstWhere(
+        (p) => p.name == json['profileType'],
+        orElse: () => InvestmentProfileType.localAiDynamic,
+      ),
       onboardingCompleted: json['onboardingCompleted'] as bool? ?? false,
       positions: posMap,
       trades: trades,
@@ -549,19 +561,25 @@ abstract final class PaperTradingEngine {
   }
 
   /// Generates ranked simulated Buy/Sell suggestions to maximize expected wealth
-  /// over [state.horizon] while respecting the 25% single-stock concentration cap.
+  /// over [state.horizon] while respecting the active profile's concentration cap
+  /// and minimum cash reserve floor.
   static List<WealthActionSuggestion> buildWealthPlan({
     required PaperPortfolioState state,
     required Map<String, StockQuote> quotes,
     required Map<String, StockSignalAssessment> assessments,
     required FxRates fx,
+    InvestmentProfileConfig? profileConfig,
     int maxActions = 5,
   }) {
     final totalWealth = state.totalWealthMinor(quotes, fx);
     if (totalWealth <= 0) return const <WealthActionSuggestion>[];
+    final profile = profileConfig ??
+        InvestmentProfileConfig.forStatic(state.profileType);
 
     final suggestions = <WealthActionSuggestion>[];
-    var deployableCash = state.cashMinor;
+    final minCashFloorMinor =
+        (totalWealth * (profile.minCashReservePct / 100.0)).round();
+    var deployableCash = math.max(0, state.cashMinor - minCashFloorMinor);
 
     // 1. Check existing holdings for Trim / Sell signals or over-concentration.
     for (final pos in state.positions.values) {
@@ -601,12 +619,13 @@ abstract final class PaperTradingEngine {
       }
     }
 
-    // 2. Rank top Buy / Strong Buy candidates by score descending.
+    // 2. Rank top Buy / Strong Buy candidates meeting the profile's score threshold.
     final buyCandidates = assessments.values
         .where(
           (a) =>
-              a.stance == SignalStance.strongBuy ||
-              a.stance == SignalStance.buy,
+              a.score >= profile.minBuyScoreThreshold &&
+              (a.stance == SignalStance.strongBuy ||
+                  a.stance == SignalStance.buy),
         )
         .toList()
       ..sort((a, b) => b.score.compareTo(a.score));
