@@ -234,7 +234,20 @@ class _StockDetailSheetState extends State<StockDetailSheet> {
                         ],
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    IconButton(
+                      key: const Key('detail_watchlist_toggle'),
+                      tooltip: l10n.filterWatchlist,
+                      icon: Icon(
+                        widget.controller.isWatchlisted(quote.symbol)
+                            ? Icons.star_rounded
+                            : Icons.star_border_rounded,
+                        color: widget.controller.isWatchlisted(quote.symbol)
+                            ? StokkoColors.warning(b)
+                            : scheme.onSurfaceVariant,
+                      ),
+                      onPressed: () =>
+                          widget.controller.toggleWatchlist(quote.symbol),
+                    ),
                     SignalScoreGauge(assessment: assessment, size: 54),
                   ],
                 ),
@@ -353,7 +366,7 @@ class _StockDetailSheetState extends State<StockDetailSheet> {
                   ],
                 ),
                 const SizedBox(height: 10),
-                if (holding != null)
+                if (holding != null) ...[
                   Padding(
                     padding: const EdgeInsetsDirectional.only(bottom: 8),
                     child: Text(
@@ -363,6 +376,17 @@ class _StockDetailSheetState extends State<StockDetailSheet> {
                       ),
                     ),
                   ),
+                  _buildGuardrailsStrip(
+                    context: context,
+                    holding: holding,
+                    quote: quote,
+                    l10n: l10n,
+                    theme: theme,
+                    scheme: scheme,
+                    b: b,
+                  ),
+                  const SizedBox(height: 10),
+                ],
                 Row(
                   children: [
                     Expanded(
@@ -628,6 +652,114 @@ class _StockDetailSheetState extends State<StockDetailSheet> {
           },
         );
       },
+    );
+  }
+
+  Widget _buildGuardrailsStrip({
+    required BuildContext context,
+    required HoldingPosition holding,
+    required StockQuote quote,
+    required AppLocalizations l10n,
+    required ThemeData theme,
+    required ColorScheme scheme,
+    required Brightness b,
+  }) {
+    final liveBase = widget.controller.livePriceInBaseMinor(quote);
+    final refBase = liveBase > 0 ? liveBase : holding.averageCostBaseMinor;
+    final balStop = (refBase * 0.92).round();
+    final balTake = (refBase * 1.18).round();
+    final wideStop = (refBase * 0.88).round();
+    final wideTake = (refBase * 1.25).round();
+
+    final isOff = !holding.hasGuardrails;
+    final isBalanced = holding.hasGuardrails &&
+        holding.stopLossBaseMinor != null &&
+        (holding.stopLossBaseMinor! - balStop).abs() <=
+            math.max(50, (refBase * 0.02).round());
+    final isWide = holding.hasGuardrails && !isBalanced;
+    final currency = widget.controller.portfolio.baseCurrency;
+
+    return Container(
+      key: const Key('detail_guardrails_strip'),
+      padding: const EdgeInsetsDirectional.all(12),
+      decoration: BoxDecoration(
+        color: StokkoColors.cardSurface(b),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: StokkoColors.hairline(b)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.shield_outlined,
+                size: 16,
+                color: holding.hasGuardrails
+                    ? scheme.primary
+                    : scheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  l10n.guardrailsTitle,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: StokkoColors.ink(b),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              ChoiceChip(
+                key: const Key('guardrail_off'),
+                label: Text(l10n.guardrailsOff),
+                selected: isOff,
+                onSelected: (_) => widget.controller.setPositionGuardrails(
+                  symbol: quote.symbol,
+                  clear: true,
+                ),
+              ),
+              ChoiceChip(
+                key: const Key('guardrail_balanced'),
+                label: Text(l10n.guardrailsBalanced),
+                selected: isBalanced,
+                onSelected: (_) => widget.controller.setPositionGuardrails(
+                  symbol: quote.symbol,
+                  stopLossBaseMinor: balStop,
+                  takeProfitBaseMinor: balTake,
+                ),
+              ),
+              ChoiceChip(
+                key: const Key('guardrail_wide'),
+                label: Text(l10n.guardrailsWide),
+                selected: isWide,
+                onSelected: (_) => widget.controller.setPositionGuardrails(
+                  symbol: quote.symbol,
+                  stopLossBaseMinor: wideStop,
+                  takeProfitBaseMinor: wideTake,
+                ),
+              ),
+            ],
+          ),
+          if (holding.hasGuardrails) ...[
+            const SizedBox(height: 6),
+            Text(
+              '${l10n.guardrailsActiveLabel}: '
+              'SL ${MoneyFormatter.format(holding.stopLossBaseMinor ?? 0, currency)} · '
+              'TP ${MoneyFormatter.format(holding.takeProfitBaseMinor ?? 0, currency)}',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.primary,
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }

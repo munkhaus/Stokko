@@ -491,4 +491,25 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get adviceEmptyFilter => 'Ingen aktier i denne kategori lige nu.';
+
+  @override
+  String get filterWatchlist => 'Favoritter';
+
+  @override
+  String get alphaVsMarketLabel => 'vs. S&P 500';
+
+  @override
+  String get guardrailsTitle => 'Auto Stop-Loss & Take-Profit';
+
+  @override
+  String get guardrailsOff => 'Fra';
+
+  @override
+  String get guardrailsBalanced => '-8% / +18%';
+
+  @override
+  String get guardrailsWide => '-12% / +25%';
+
+  @override
+  String get guardrailsActiveLabel => 'Beskyttelse aktiv';
 }

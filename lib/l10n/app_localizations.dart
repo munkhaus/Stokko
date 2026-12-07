@@ -1027,6 +1027,48 @@ abstract class AppLocalizations {
   /// In da, this message translates to:
   /// **'Ingen aktier i denne kategori lige nu.'**
   String get adviceEmptyFilter;
+
+  /// No description provided for @filterWatchlist.
+  ///
+  /// In da, this message translates to:
+  /// **'Favoritter'**
+  String get filterWatchlist;
+
+  /// No description provided for @alphaVsMarketLabel.
+  ///
+  /// In da, this message translates to:
+  /// **'vs. S&P 500'**
+  String get alphaVsMarketLabel;
+
+  /// No description provided for @guardrailsTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Auto Stop-Loss & Take-Profit'**
+  String get guardrailsTitle;
+
+  /// No description provided for @guardrailsOff.
+  ///
+  /// In da, this message translates to:
+  /// **'Fra'**
+  String get guardrailsOff;
+
+  /// No description provided for @guardrailsBalanced.
+  ///
+  /// In da, this message translates to:
+  /// **'-8% / +18%'**
+  String get guardrailsBalanced;
+
+  /// No description provided for @guardrailsWide.
+  ///
+  /// In da, this message translates to:
+  /// **'-12% / +25%'**
+  String get guardrailsWide;
+
+  /// No description provided for @guardrailsActiveLabel.
+  ///
+  /// In da, this message translates to:
+  /// **'Beskyttelse aktiv'**
+  String get guardrailsActiveLabel;
 }
 
 class _AppLocalizationsDelegate

@@ -14,6 +14,7 @@ import '../trade/stock_detail_sheet.dart';
 
 enum _MarketFilter {
   all,
+  watchlist,
   danish,
   nordic,
   europe,
@@ -74,6 +75,7 @@ class _MarketScreenState extends State<MarketScreen> {
       final assessment = widget.controller.assessments[q.symbol];
       final matchesFilter = switch (_filter) {
         _MarketFilter.all => true,
+        _MarketFilter.watchlist => widget.controller.isWatchlisted(q.symbol),
         _MarketFilter.danish => q.category == MarketCategory.danishC25,
         _MarketFilter.nordic => q.category == MarketCategory.nordic,
         _MarketFilter.europe => q.category == MarketCategory.europe,
@@ -155,6 +157,8 @@ class _MarketScreenState extends State<MarketScreen> {
             child: Row(
               children: [
                 _marketPill(_MarketFilter.all, l10n.filterAll),
+                const SizedBox(width: 8),
+                _marketPill(_MarketFilter.watchlist, '★ ${l10n.filterWatchlist}'),
                 const SizedBox(width: 8),
                 _marketPill(_MarketFilter.danish, l10n.filterDanish),
                 const SizedBox(width: 8),

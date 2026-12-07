@@ -1,0 +1,183 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:stokko/core/data/local_portfolio_store.dart';
+import 'package:stokko/core/data/seed_market_catalog.dart';
+import 'package:stokko/core/domain/currency.dart';
+import 'package:stokko/core/domain/paper_portfolio.dart';
+import 'package:stokko/core/domain/signal_engine.dart';
+import 'package:stokko/core/domain/stock_quote.dart';
+import 'package:stokko/core/services/live_market_client.dart';
+import 'package:stokko/core/services/market_intelligence_client.dart';
+import 'package:stokko/core/services/stokko_controller.dart';
+
+void main() {
+  group('Watchlist, S&P 500 Benchmark Alpha & Auto Guardrails', () {
+    test('toggleWatchlist adds, removes, and round-trips through JSON persistence', () async {
+      final store = InMemoryPortfolioStore();
+      final offlineHttp = MockClient((_) async => http.Response('Offline', 503));
+      final ctrl = StokkoController(
+        store: store,
+        marketClient: LiveMarketClient(httpClient: offlineHttp),
+        intelligenceClient: MarketIntelligenceClient(httpClient: offlineHttp),
+      );
+
+      expect(ctrl.isWatchlisted('NOVO-B.CO'), isTrue);
+      expect(ctrl.isWatchlisted('AAPL'), isFalse);
+
+      await ctrl.toggleWatchlist('AAPL');
+      expect(ctrl.isWatchlisted('AAPL'), isTrue);
+
+      await ctrl.toggleWatchlist('NOVO-B.CO');
+      expect(ctrl.isWatchlisted('NOVO-B.CO'), isFalse);
+
+      // Re-hydrate from persisted state.
+      final ctrl2 = StokkoController(
+        store: store,
+        marketClient: LiveMarketClient(httpClient: offlineHttp),
+        intelligenceClient: MarketIntelligenceClient(httpClient: offlineHttp),
+      );
+      await ctrl2.hydrate();
+      expect(ctrl2.isWatchlisted('AAPL'), isTrue);
+      expect(ctrl2.isWatchlisted('NOVO-B.CO'), isFalse);
+    });
+
+    test('alphaVsSpyPct computes exact excess return over S&P 500 benchmark', () {
+      final quotes = SeedMarketCatalog.buildDefaultQuotes();
+      final spy = quotes['SPY']!;
+      // Suppose SPY started 5% lower than current live price => SPY return = +5.26%
+      final startSpy = (spy.priceMinor / 1.05).round();
+      final state = PaperPortfolioState.initial(
+        currency: PortfolioCurrency.dkk,
+        startingCapitalMinor: 10000000,
+        benchmarkStartPriceMinor: startSpy,
+      ).copyWith(
+        // Portfolio is up +10.00%
+        cashMinor: 11000000,
+      );
+
+      final alpha = state.alphaVsSpyPct(quotes, FxRates.fallback);
+      expect(alpha, closeTo(5.0, 0.15));
+    });
+
+    test('evaluateGuardrails auto-executes simulated sell on Stop-Loss breach', () {
+      final quotes = SeedMarketCatalog.buildDefaultQuotes();
+      final novo = quotes['NOVO-B.CO']!;
+      final assessments = <String, StockSignalAssessment>{
+        novo.symbol: QuantitativeSignalEngine.evaluate(
+          novo,
+          InvestmentHorizon.mediumTerm,
+        ),
+      };
+
+      var state = PaperPortfolioState.initial(
+        currency: PortfolioCurrency.dkk,
+        startingCapitalMinor: 10000000,
+      );
+      state = PaperTradingEngine.executeOrder(
+        state: state,
+        quote: novo,
+        side: TradeSide.buy,
+        shares: 10,
+        fx: FxRates.fallback,
+        allQuotes: quotes,
+        assessment: assessments[novo.symbol]!,
+        nowUtc: DateTime.utc(2026, 12, 7, 10),
+      );
+
+      // Set Stop-Loss at -8% and Take-Profit at +18%
+      final pos = state.positions[novo.symbol]!;
+      final stopMinor = (novo.priceMinor * 0.92).round();
+      final takeMinor = (novo.priceMinor * 1.18).round();
+      state = state.copyWith(
+        positions: <String, HoldingPosition>{
+          novo.symbol: pos.copyWith(
+            stopLossBaseMinor: stopMinor,
+            takeProfitBaseMinor: takeMinor,
+          ),
+        },
+      );
+
+      // Simulate a -10% drop breaching the Stop-Loss
+      final crashedNovo = novo.copyWith(
+        priceMinor: (novo.priceMinor * 0.90).round(),
+        freshness: DataFreshness.live,
+        providerName: 'TestFeed',
+        fetchedAtUtc: DateTime.utc(2026, 12, 7, 11),
+      );
+      final updatedQuotes = Map<String, StockQuote>.from(quotes)
+        ..[novo.symbol] = crashedNovo;
+
+      final result = PaperTradingEngine.evaluateGuardrails(
+        state: state,
+        quotes: updatedQuotes,
+        assessments: assessments,
+        fx: FxRates.fallback,
+        nowUtc: DateTime.utc(2026, 12, 7, 11),
+      );
+
+      expect(result.triggeredSymbols, <String>[novo.symbol]);
+      expect(result.state.positions.containsKey(novo.symbol), isFalse);
+      expect(result.state.trades.first.side, TradeSide.sell);
+      expect(result.state.trades.first.shares, 10.0);
+    });
+
+    test('evaluateGuardrails auto-executes simulated sell on Take-Profit breach', () {
+      final quotes = SeedMarketCatalog.buildDefaultQuotes();
+      final novo = quotes['NOVO-B.CO']!;
+      final assessments = <String, StockSignalAssessment>{
+        novo.symbol: QuantitativeSignalEngine.evaluate(
+          novo,
+          InvestmentHorizon.mediumTerm,
+        ),
+      };
+
+      var state = PaperPortfolioState.initial(
+        currency: PortfolioCurrency.dkk,
+        startingCapitalMinor: 10000000,
+      );
+      state = PaperTradingEngine.executeOrder(
+        state: state,
+        quote: novo,
+        side: TradeSide.buy,
+        shares: 10,
+        fx: FxRates.fallback,
+        allQuotes: quotes,
+        assessment: assessments[novo.symbol]!,
+        nowUtc: DateTime.utc(2026, 12, 7, 10),
+      );
+
+      final pos = state.positions[novo.symbol]!;
+      state = state.copyWith(
+        positions: <String, HoldingPosition>{
+          novo.symbol: pos.copyWith(
+            stopLossBaseMinor: (novo.priceMinor * 0.92).round(),
+            takeProfitBaseMinor: (novo.priceMinor * 1.18).round(),
+          ),
+        },
+      );
+
+      // Simulate a +20% rally breaching Take-Profit
+      final ralliedNovo = novo.copyWith(
+        priceMinor: (novo.priceMinor * 1.20).round(),
+        freshness: DataFreshness.live,
+        providerName: 'TestFeed',
+        fetchedAtUtc: DateTime.utc(2026, 12, 7, 12),
+      );
+      final updatedQuotes = Map<String, StockQuote>.from(quotes)
+        ..[novo.symbol] = ralliedNovo;
+
+      final result = PaperTradingEngine.evaluateGuardrails(
+        state: state,
+        quotes: updatedQuotes,
+        assessments: assessments,
+        fx: FxRates.fallback,
+        nowUtc: DateTime.utc(2026, 12, 7, 12),
+      );
+
+      expect(result.triggeredSymbols, <String>[novo.symbol]);
+      expect(result.state.positions.containsKey(novo.symbol), isFalse);
+      expect(result.state.realizedPnlMinor, greaterThan(0));
+    });
+  });
+}
