@@ -115,5 +115,13 @@
   "applyPlanAction": "Trade",
   "cancelAction": "Cancel",
   "saveAction": "Save",
-  "newCapitalPrompt": "New fictional starting wealth"
+  "newCapitalPrompt": "New fictional starting wealth",
+  "factorMacro": "Macro regime (FRED)",
+  "factorNews": "News sentiment (RSS)",
+  "macroCardTitle": "Macro compass (Free FRED data)",
+  "macroRegimeRiskOn": "Risk-On (Calm market)",
+  "macroRegimeNeutral": "Neutral macro",
+  "macroRegimeElevatedFear": "Elevated fear (Defensive sizing)",
+  "newsSectionTitle": "Latest news & sentiment",
+  "sourcesUsedLabel": "Data sources in score"
 }

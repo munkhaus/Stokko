@@ -115,5 +115,13 @@
   "applyPlanAction": "Handl",
   "cancelAction": "Annuller",
   "saveAction": "Gem",
-  "newCapitalPrompt": "Ny fiktiv startformue"
+  "newCapitalPrompt": "Ny fiktiv startformue",
+  "factorMacro": "Makroregime (FRED)",
+  "factorNews": "Nyhedssentiment (RSS)",
+  "macroCardTitle": "Makro-kompas (Gratis FRED-data)",
+  "macroRegimeRiskOn": "Risk-On (Roligt marked)",
+  "macroRegimeNeutral": "Neutral makro",
+  "macroRegimeElevatedFear": "Høj uro (Forsigtig vægtning)",
+  "newsSectionTitle": "Seneste nyheder & sentiment",
+  "sourcesUsedLabel": "Datakilder i vurderingen"
 }

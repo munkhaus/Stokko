@@ -368,4 +368,28 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get newCapitalPrompt => 'New fictional starting wealth';
+
+  @override
+  String get factorMacro => 'Macro regime (FRED)';
+
+  @override
+  String get factorNews => 'News sentiment (RSS)';
+
+  @override
+  String get macroCardTitle => 'Macro compass (Free FRED data)';
+
+  @override
+  String get macroRegimeRiskOn => 'Risk-On (Calm market)';
+
+  @override
+  String get macroRegimeNeutral => 'Neutral macro';
+
+  @override
+  String get macroRegimeElevatedFear => 'Elevated fear (Defensive sizing)';
+
+  @override
+  String get newsSectionTitle => 'Latest news & sentiment';
+
+  @override
+  String get sourcesUsedLabel => 'Data sources in score';
 }
