@@ -10,6 +10,7 @@ import '../../core/domain/stock_quote.dart';
 import '../../core/theme/stokko_theme.dart';
 import '../../core/services/stokko_controller.dart';
 import '../../l10n/app_localizations.dart';
+import '../../shared/widgets/fintech_visuals.dart';
 import '../../shared/widgets/signal_widgets.dart';
 import '../../shared/widgets/sparkline_chart.dart';
 import '../../shared/widgets/stokko_formatters.dart';
@@ -57,6 +58,8 @@ class StockDetailSheet extends StatefulWidget {
 class _StockDetailSheetState extends State<StockDetailSheet> {
   late TradeSide _side;
   bool _byAmount = false;
+  int _chartRangeDays = 90;
+  int? _scrubIndex;
   late TextEditingController _inputController;
 
   @override
@@ -184,6 +187,15 @@ class _StockDetailSheetState extends State<StockDetailSheet> {
           localizedError = l10n.errorInvalidQuantity;
         }
 
+        final allCloses = quote.closeSeries;
+        final visibleCloses = allCloses.length > _chartRangeDays
+            ? allCloses.sublist(allCloses.length - _chartRangeDays)
+            : allCloses;
+        final scrubbedPriceMinor =
+            (_scrubIndex != null && _scrubIndex! < visibleCloses.length)
+                ? (visibleCloses[_scrubIndex!] * 100).round()
+                : quote.priceMinor;
+
         return DraggableScrollableSheet(
           expand: false,
           initialChildSize: 0.9,
@@ -195,8 +207,14 @@ class _StockDetailSheetState extends State<StockDetailSheet> {
               padding: const EdgeInsetsDirectional.fromSTEB(20, 4, 20, 28),
               children: [
                 Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
+                    TickerAvatar(
+                      symbol: quote.symbol,
+                      category: quote.category,
+                      size: 46,
+                    ),
+                    const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -207,6 +225,8 @@ class _StockDetailSheetState extends State<StockDetailSheet> {
                           ),
                           Text(
                             '${quote.name} · ${quote.exchange}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                             style: theme.textTheme.bodyMedium?.copyWith(
                               color: scheme.onSurfaceVariant,
                             ),
@@ -215,25 +235,21 @@ class _StockDetailSheetState extends State<StockDetailSheet> {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    SignalBadge(assessment: assessment),
+                    SignalScoreGauge(assessment: assessment, size: 54),
                   ],
                 ),
                 const SizedBox(height: 12),
                 Wrap(
-                  spacing: 12,
+                  spacing: 10,
                   runSpacing: 6,
                   crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(
-                      MoneyFormatter.format(quote.priceMinor, quote.currency),
+                      MoneyFormatter.format(scrubbedPriceMinor, quote.currency),
                       style: theme.textTheme.displaySmall,
                     ),
-                    Text(
-                      MoneyFormatter.formatPct(quote.changePct),
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        color: changeColor,
-                      ),
-                    ),
+                    ChangePill(changePct: quote.changePct),
+                    SignalBadge(assessment: assessment, compact: true),
                   ],
                 ),
                 const SizedBox(height: 4),
@@ -248,15 +264,44 @@ class _StockDetailSheetState extends State<StockDetailSheet> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(
-                          l10n.priceChartTitle,
-                          style: theme.textTheme.labelLarge,
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 6,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            ChoiceChip(
+                              label: const Text('1W'),
+                              selected: _chartRangeDays == 7,
+                              onSelected: (_) => setState(() {
+                                _chartRangeDays = 7;
+                                _scrubIndex = null;
+                              }),
+                            ),
+                            ChoiceChip(
+                              label: const Text('1M'),
+                              selected: _chartRangeDays == 30,
+                              onSelected: (_) => setState(() {
+                                _chartRangeDays = 30;
+                                _scrubIndex = null;
+                              }),
+                            ),
+                            ChoiceChip(
+                              label: const Text('3M'),
+                              selected: _chartRangeDays == 90,
+                              onSelected: (_) => setState(() {
+                                _chartRangeDays = 90;
+                                _scrubIndex = null;
+                              }),
+                            ),
+                          ],
                         ),
                         const SizedBox(height: 10),
                         PriceHistoryChart(
-                          closes: quote.closeSeries,
+                          closes: visibleCloses,
                           lineColor: changeColor,
                           smaColor: scheme.secondary,
+                          onScrubIndexChanged: (idx) =>
+                              setState(() => _scrubIndex = idx),
                         ),
                         const SizedBox(height: 8),
                         Wrap(
@@ -456,29 +501,46 @@ class _StockDetailSheetState extends State<StockDetailSheet> {
                     child: Card(
                       child: Padding(
                         padding: const EdgeInsetsDirectional.all(12),
-                        child: Row(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    '${StokkoLabels.factorName(l10n, f.id)} (${f.weightPct}%)',
-                                    style: theme.textTheme.labelLarge,
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        '${StokkoLabels.factorName(l10n, f.id)} (${f.weightPct}%)',
+                                        style: theme.textTheme.labelLarge,
+                                      ),
+                                      Text(
+                                        f.metricValue,
+                                        style: theme.textTheme.bodySmall
+                                            ?.copyWith(
+                                          color: scheme.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ],
                                   ),
-                                  Text(
-                                    f.metricValue,
-                                    style: theme.textTheme.bodySmall?.copyWith(
-                                      color: scheme.onSurfaceVariant,
-                                    ),
+                                ),
+                                Text(
+                                  '${f.score}/100',
+                                  style: theme.textTheme.titleMedium?.copyWith(
+                                    color: fColor,
                                   ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
-                            Text(
-                              '${f.score}/100',
-                              style: theme.textTheme.titleMedium?.copyWith(
+                            const SizedBox(height: 8),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(6),
+                              child: LinearProgressIndicator(
+                                value: (f.score / 100.0).clamp(0.0, 1.0),
+                                minHeight: 6,
                                 color: fColor,
+                                backgroundColor: scheme.surfaceContainerHighest,
                               ),
                             ),
                           ],

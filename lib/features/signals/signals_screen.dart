@@ -7,6 +7,7 @@ import '../../core/domain/paper_portfolio.dart';
 import '../../core/services/stokko_controller.dart';
 import '../../core/theme/stokko_theme.dart';
 import '../../l10n/app_localizations.dart';
+import '../../shared/widgets/fintech_visuals.dart';
 import '../../shared/widgets/signal_widgets.dart';
 import '../../shared/widgets/stokko_formatters.dart';
 import '../trade/stock_detail_sheet.dart';
@@ -215,7 +216,7 @@ class SignalsScreen extends StatelessWidget {
               child: Card(
                 child: InkWell(
                   key: Key('signal_card_${quote.symbol}'),
-                  borderRadius: BorderRadius.circular(18),
+                  borderRadius: BorderRadius.circular(20),
                   onTap: () => showStockDetailSheet(
                     context,
                     controller: controller,
@@ -228,6 +229,11 @@ class SignalsScreen extends StatelessWidget {
                       children: [
                         Row(
                           children: [
+                            TickerAvatar(
+                              symbol: quote.symbol,
+                              category: quote.category,
+                            ),
+                            const SizedBox(width: 12),
                             Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -248,18 +254,16 @@ class SignalsScreen extends StatelessWidget {
                               ),
                             ),
                             const SizedBox(width: 8),
-                            SignalBadge(assessment: a),
+                            SignalScoreGauge(assessment: a, size: 52),
                           ],
                         ),
                         const SizedBox(height: 10),
                         Wrap(
-                          spacing: 12,
+                          spacing: 10,
                           runSpacing: 6,
+                          crossAxisAlignment: WrapCrossAlignment.center,
                           children: [
-                            Text(
-                              '${l10n.confidenceLabel}: ${a.confidencePct}%',
-                              style: theme.textTheme.bodySmall,
-                            ),
+                            SignalBadge(assessment: a, compact: true),
                             Text(
                               '${l10n.targetWeightLabel}: ${a.targetAllocationPct}%',
                               style: theme.textTheme.bodySmall,
@@ -271,12 +275,6 @@ class SignalsScreen extends StatelessWidget {
                                     ? StokkoColors.positive(b)
                                     : StokkoColors.negative(b),
                                 fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                            Text(
-                              StokkoLabels.riskLabel(l10n, a.riskLevel),
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: scheme.onSurfaceVariant,
                               ),
                             ),
                           ],
