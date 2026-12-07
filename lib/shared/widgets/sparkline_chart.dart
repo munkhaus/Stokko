@@ -306,3 +306,143 @@ class _HistoryChartPainter extends CustomPainter {
       oldDelegate.lineColor != lineColor ||
       oldDelegate.scrubIndex != scrubIndex;
 }
+
+/// Editorial portfolio trajectory chart with a dashed starting-capital baseline,
+/// smooth directional wash, and a live terminal dot so users immediately see
+/// whether their portfolio is heading up or down at a glance.
+class PortfolioTrendChart extends StatelessWidget {
+  const PortfolioTrendChart({
+    super.key,
+    required this.values,
+    required this.baseline,
+    required this.lineColor,
+    required this.baselineColor,
+    this.height = 68,
+  });
+
+  final List<double> values;
+  final double baseline;
+  final Color lineColor;
+  final Color baselineColor;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: double.infinity,
+      height: height,
+      child: CustomPaint(
+        painter: _PortfolioTrendPainter(
+          values: values,
+          baseline: baseline,
+          lineColor: lineColor,
+          baselineColor: baselineColor,
+        ),
+      ),
+    );
+  }
+}
+
+class _PortfolioTrendPainter extends CustomPainter {
+  _PortfolioTrendPainter({
+    required this.values,
+    required this.baseline,
+    required this.lineColor,
+    required this.baselineColor,
+  });
+
+  final List<double> values;
+  final double baseline;
+  final Color lineColor;
+  final Color baselineColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (values.length < 2) return;
+    final rawMin = math.min(values.reduce(math.min), baseline);
+    final rawMax = math.max(values.reduce(math.max), baseline);
+    final span = (rawMax - rawMin).abs();
+    final pad = span < 1e-3 ? math.max(1.0, baseline * 0.02) : span * 0.14;
+    final minVal = rawMin - pad;
+    final maxVal = rawMax + pad;
+    final safeSpan = (maxVal - minVal).abs() < 1e-6 ? 1.0 : (maxVal - minVal);
+
+    double xFor(int i) => (i / (values.length - 1)) * (size.width - 8) + 2;
+    double yFor(double v) {
+      final norm = (v - minVal) / safeSpan;
+      return size.height - 6 - (norm * (size.height - 12));
+    }
+
+    // Dashed starting-capital baseline so up vs. down is unmistakable.
+    final baseY = yFor(baseline);
+    final dashPaint = Paint()
+      ..color = baselineColor
+      ..strokeWidth = 1.2;
+    const dashW = 4.0;
+    const gapW = 4.0;
+    var dx = 0.0;
+    while (dx < size.width) {
+      canvas.drawLine(
+        Offset(dx, baseY),
+        Offset(math.min(dx + dashW, size.width), baseY),
+        dashPaint,
+      );
+      dx += dashW + gapW;
+    }
+
+    final linePath = Path();
+    final fillPath = Path();
+    for (var i = 0; i < values.length; i++) {
+      final x = xFor(i);
+      final y = yFor(values[i]);
+      if (i == 0) {
+        linePath.moveTo(x, y);
+        fillPath.moveTo(x, size.height);
+        fillPath.lineTo(x, y);
+      } else {
+        linePath.lineTo(x, y);
+        fillPath.lineTo(x, y);
+      }
+    }
+    fillPath.lineTo(xFor(values.length - 1), size.height);
+    fillPath.close();
+
+    canvas.drawPath(
+      fillPath,
+      Paint()
+        ..shader = LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: <Color>[
+            lineColor.withValues(alpha: 0.24),
+            lineColor.withValues(alpha: 0.0),
+          ],
+        ).createShader(Rect.fromLTWH(0, 0, size.width, size.height)),
+    );
+
+    canvas.drawPath(
+      linePath,
+      Paint()
+        ..color = lineColor
+        ..strokeWidth = 2.4
+        ..style = PaintingStyle.stroke
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round,
+    );
+
+    // Live terminal dot with soft outer halo.
+    final lastPt = Offset(xFor(values.length - 1), yFor(values.last));
+    canvas.drawCircle(
+      lastPt,
+      6.5,
+      Paint()..color = lineColor.withValues(alpha: 0.22),
+    );
+    canvas.drawCircle(lastPt, 3.6, Paint()..color = lineColor);
+  }
+
+  @override
+  bool shouldRepaint(covariant _PortfolioTrendPainter oldDelegate) =>
+      oldDelegate.values != values ||
+      oldDelegate.baseline != baseline ||
+      oldDelegate.lineColor != lineColor;
+}

@@ -179,5 +179,53 @@ void main() {
       expect(result.state.positions.containsKey(novo.symbol), isFalse);
       expect(result.state.realizedPnlMinor, greaterThan(0));
     });
+
+    test('portfolioTrendSeriesMajor and todayChange reflect live portfolio direction', () {
+      final quotes = SeedMarketCatalog.buildDefaultQuotes();
+      final novo = quotes['NOVO-B.CO']!;
+      final assessments = <String, StockSignalAssessment>{
+        novo.symbol: QuantitativeSignalEngine.evaluate(
+          novo,
+          InvestmentHorizon.mediumTerm,
+        ),
+      };
+
+      var state = PaperPortfolioState.initial(
+        currency: PortfolioCurrency.dkk,
+        startingCapitalMinor: 10000000,
+      );
+      // Flat when 100% cash
+      final flatSeries = state.portfolioTrendSeriesMajor(quotes, FxRates.fallback);
+      expect(flatSeries.length, 24);
+      expect(flatSeries.first, closeTo(100000.0, 0.01));
+      expect(flatSeries.last, closeTo(100000.0, 0.01));
+      expect(state.todayChangeMinor(quotes, FxRates.fallback), 0);
+
+      // Buy 20 shares and simulate a +5% intraday move
+      state = PaperTradingEngine.executeOrder(
+        state: state,
+        quote: novo,
+        side: TradeSide.buy,
+        shares: 20,
+        fx: FxRates.fallback,
+        allQuotes: quotes,
+        assessment: assessments[novo.symbol]!,
+        nowUtc: DateTime.utc(2026, 12, 7, 10),
+      );
+      final upNovo = novo.copyWith(
+        priceMinor: (novo.previousCloseMinor * 1.05).round(),
+      );
+      final upQuotes = Map<String, StockQuote>.from(quotes)
+        ..[novo.symbol] = upNovo;
+
+      expect(state.todayChangeMinor(upQuotes, FxRates.fallback), greaterThan(0));
+      expect(state.todayChangePct(upQuotes, FxRates.fallback), greaterThan(0));
+      final upSeries = state.portfolioTrendSeriesMajor(upQuotes, FxRates.fallback);
+      expect(upSeries.length, 24);
+      expect(
+        upSeries.last,
+        closeTo(state.totalWealthMinor(upQuotes, FxRates.fallback) / 100.0, 0.01),
+      );
+    });
   });
 }

@@ -87,6 +87,10 @@ class StokkoController extends ChangeNotifier {
       _portfolio.holdingsMarketValueMinor(_quotes, _fxRates);
   int get totalReturnMinor => _portfolio.totalReturnMinor(_quotes, _fxRates);
   double get totalReturnPct => _portfolio.totalReturnPct(_quotes, _fxRates);
+  int get todayChangeMinor => _portfolio.todayChangeMinor(_quotes, _fxRates);
+  double get todayChangePct => _portfolio.todayChangePct(_quotes, _fxRates);
+  List<double> get portfolioTrendSeriesMajor =>
+      _portfolio.portfolioTrendSeriesMajor(_quotes, _fxRates);
   double get alphaVsSpyPct => _portfolio.alphaVsSpyPct(_quotes, _fxRates);
   double get cashAllocationPct =>
       _portfolio.cashAllocationPct(_quotes, _fxRates);

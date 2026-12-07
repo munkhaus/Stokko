@@ -512,4 +512,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get guardrailsActiveLabel => 'Guardrails active';
+
+  @override
+  String get portfolioTrendingUp => 'Trending up';
+
+  @override
+  String get portfolioTrendingDown => 'Trending down';
+
+  @override
+  String get portfolioTrendingFlat => 'Flat';
+
+  @override
+  String get todayChangeLabel => 'Today';
+
+  @override
+  String get startBaselineLabel => 'Start';
 }

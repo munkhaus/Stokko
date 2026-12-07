@@ -157,56 +157,181 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
         child: ListView(
           padding: const EdgeInsetsDirectional.fromSTEB(20, 6, 20, 32),
           children: [
-            // 1. Open-Canvas Editorial Balance Header
-            Text(
-              l10n.totalWealth.toUpperCase(),
-              style: theme.textTheme.labelMedium?.copyWith(
-                color: scheme.onSurfaceVariant,
-                letterSpacing: 1.1,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              MoneyFormatter.format(totalWealth, currency),
-              key: const Key('portfolio_total_wealth'),
-              style: theme.textTheme.displaySmall?.copyWith(
-                color: StokkoColors.ink(b),
-              ),
-            ),
-            const SizedBox(height: 6),
-            Wrap(
-              spacing: 10,
-              runSpacing: 6,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                ChangePill(changePct: totalReturnPct),
-                Text(
-                  '${MoneyFormatter.format(totalReturn, currency, showSign: true)} · ${l10n.totalReturn}',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
+            // 1. Open-Canvas Editorial Balance Header + Instant Visual Direction
+            Builder(
+              builder: (context) {
+                final todayDelta = controller.todayChangeMinor;
+                final todayPct = controller.todayChangePct;
+                final trendSignal =
+                    totalReturn != 0 ? totalReturn : todayDelta;
+                final isUp = trendSignal > 0;
+                final isDown = trendSignal < 0;
+                final trendColor = isUp
+                    ? StokkoColors.positive(b)
+                    : isDown
+                        ? StokkoColors.negative(b)
+                        : scheme.onSurfaceVariant;
+                final trendIcon = isUp
+                    ? Icons.trending_up_rounded
+                    : isDown
+                        ? Icons.trending_down_rounded
+                        : Icons.trending_flat_rounded;
+                final trendLabel = isUp
+                    ? l10n.portfolioTrendingUp
+                    : isDown
+                        ? l10n.portfolioTrendingDown
+                        : l10n.portfolioTrendingFlat;
+
+                return Container(
+                  key: const Key('portfolio_direction_hero'),
+                  padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 16, 12),
+                  decoration: BoxDecoration(
+                    color: StokkoColors.cardSurface(b),
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: isUp || isDown
+                          ? trendColor.withValues(alpha: 0.35)
+                          : StokkoColors.hairline(b),
+                    ),
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: <Color>[
+                        trendColor.withValues(alpha: isUp || isDown ? 0.08 : 0.02),
+                        StokkoColors.cardSurface(b),
+                      ],
+                    ),
                   ),
-                ),
-                Text(
-                  '${l10n.alphaVsMarketLabel}: ${controller.alphaVsSpyPct >= 0 ? '+' : ''}${controller.alphaVsSpyPct.toStringAsFixed(2)}%',
-                  key: const Key('portfolio_alpha_vs_spy'),
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: controller.alphaVsSpyPct >= 0
-                        ? StokkoColors.positive(b)
-                        : StokkoColors.negative(b),
-                    fontWeight: FontWeight.w600,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 6,
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            l10n.totalWealth.toUpperCase(),
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                              letterSpacing: 1.1,
+                            ),
+                          ),
+                          Container(
+                            key: const Key('portfolio_direction_badge'),
+                            padding: const EdgeInsetsDirectional.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: trendColor.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(trendIcon, size: 16, color: trendColor),
+                                const SizedBox(width: 5),
+                                Flexible(
+                                  child: Text(
+                                    trendLabel,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: theme.textTheme.labelMedium?.copyWith(
+                                      color: trendColor,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Text(
+                          MoneyFormatter.format(totalWealth, currency),
+                          key: const Key('portfolio_total_wealth'),
+                          style: theme.textTheme.displaySmall?.copyWith(
+                            color: StokkoColors.ink(b),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 10,
+                        runSpacing: 6,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          ChangePill(changePct: totalReturnPct),
+                          Text(
+                            '${MoneyFormatter.format(totalReturn, currency, showSign: true)} · ${l10n.totalReturn}',
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          ),
+                          if (todayDelta != 0)
+                            Text(
+                              '${l10n.todayChangeLabel}: ${todayPct >= 0 ? '+' : ''}${todayPct.toStringAsFixed(2)}%',
+                              key: const Key('portfolio_today_change'),
+                              style: theme.textTheme.bodySmall?.copyWith(
+                                color: todayDelta >= 0
+                                    ? StokkoColors.positive(b)
+                                    : StokkoColors.negative(b),
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          Text(
+                            '${l10n.alphaVsMarketLabel}: ${controller.alphaVsSpyPct >= 0 ? '+' : ''}${controller.alphaVsSpyPct.toStringAsFixed(2)}%',
+                            key: const Key('portfolio_alpha_vs_spy'),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: controller.alphaVsSpyPct >= 0
+                                  ? StokkoColors.positive(b)
+                                  : StokkoColors.negative(b),
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      PortfolioTrendChart(
+                        key: const Key('portfolio_trend_chart'),
+                        values: controller.portfolioTrendSeriesMajor,
+                        baseline: portfolio.startingCapitalMinor / 100.0,
+                        lineColor: isUp || isDown ? trendColor : scheme.primary,
+                        baselineColor: StokkoColors.hairline(b),
+                      ),
+                      const SizedBox(height: 4),
+                      SizedBox(
+                        width: double.infinity,
+                        child: Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          alignment: WrapAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              '${l10n.startBaselineLabel}: ${MoneyFormatter.format(portfolio.startingCapitalMinor, currency)}',
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                            Text(
+                              '${investedPct.toStringAsFixed(0)}% ${l10n.investedValue.toLowerCase()}',
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(
-                value: investedPct / 100.0,
-                minHeight: 5,
-                color: scheme.primary,
-                backgroundColor: StokkoColors.subtleTrack(b),
-              ),
+                );
+              },
             ),
             const SizedBox(height: 10),
             Container(

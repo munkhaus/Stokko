@@ -161,5 +161,10 @@
   "guardrailsOff": "Off",
   "guardrailsBalanced": "-8% / +18%",
   "guardrailsWide": "-12% / +25%",
-  "guardrailsActiveLabel": "Guardrails active"
+  "guardrailsActiveLabel": "Guardrails active",
+  "portfolioTrendingUp": "Trending up",
+  "portfolioTrendingDown": "Trending down",
+  "portfolioTrendingFlat": "Flat",
+  "todayChangeLabel": "Today",
+  "startBaselineLabel": "Start"
 }
