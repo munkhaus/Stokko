@@ -410,4 +410,70 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get filterAsia => 'Asia';
+
+  @override
+  String get profileSectionTitle => 'Investment profile';
+
+  @override
+  String get profilePickerSubtitle =>
+      'Pick your investing approach — or let our on-device Local AI engine adapt strategy and risk automatically.';
+
+  @override
+  String get profileLocalAiTitle => 'Local AI Autopilot';
+
+  @override
+  String get profileLocalAiDesc =>
+      '100% on-device AI engine dynamically adapts risk, cash reserve, and trades to live market conditions.';
+
+  @override
+  String get profileConservativeTitle => 'Conservative';
+
+  @override
+  String get profileConservativeDesc =>
+      'Low volatility, 20% cash buffer, and focus on steady dividend & value names.';
+
+  @override
+  String get profileBalancedTitle => 'Balanced';
+
+  @override
+  String get profileBalancedDesc =>
+      'Steady wealth compounding with a 10% cash reserve and broad diversification.';
+
+  @override
+  String get profileGrowthTitle => 'Growth & Momentum';
+
+  @override
+  String get profileGrowthDesc =>
+      'Higher upside focus tilting toward strong trend and revenue growth leaders.';
+
+  @override
+  String get profileSwingTitle => 'Active Swing';
+
+  @override
+  String get profileSwingDesc =>
+      'Short-term focus on RSI bounces, EMA crossovers, and live news catalysts.';
+
+  @override
+  String get localAiCardTitle => 'Local AI Engine (On-device)';
+
+  @override
+  String get localAiPostureDefensive => 'Defensive shield mode';
+
+  @override
+  String get localAiPostureBalanced => 'Balanced compounder mode';
+
+  @override
+  String get localAiPostureGrowth => 'Opportunistic growth mode';
+
+  @override
+  String get localAiRunCta => 'Let Local AI optimize my wealth';
+
+  @override
+  String get cashBufferLabel => 'Cash buffer';
+
+  @override
+  String get maxPositionLabel => 'Max per stock';
+
+  @override
+  String get breadthLabel => 'Market breadth';
 }

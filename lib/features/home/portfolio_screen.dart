@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:kit_ui/kit_ui.dart';
 
 import '../../core/domain/currency.dart';
+import '../../core/domain/investment_profile.dart';
 import '../../core/domain/paper_portfolio.dart';
 import '../../core/services/stokko_controller.dart';
 import '../../core/theme/stokko_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../../shared/widgets/fintech_visuals.dart';
+import '../../shared/widgets/profile_selector_sheet.dart';
 import '../../shared/widgets/signal_widgets.dart';
 import '../../shared/widgets/sparkline_chart.dart';
 import '../../shared/widgets/stokko_formatters.dart';
@@ -287,6 +289,16 @@ class PortfolioScreen extends StatelessWidget {
               selected: portfolio.horizon,
               onSelected: controller.setHorizon,
             ),
+            const SizedBox(height: 10),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: ActiveProfilePill(controller: controller),
+            ),
+            if (portfolio.profileType ==
+                InvestmentProfileType.localAiDynamic) ...[
+              const SizedBox(height: 12),
+              LocalAiAutopilotCard(controller: controller),
+            ],
             const SizedBox(height: 4),
             FreshnessChip(
               providerName: controller.dominantProviderName,

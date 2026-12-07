@@ -877,6 +877,126 @@ abstract class AppLocalizations {
   /// In da, this message translates to:
   /// **'Asien'**
   String get filterAsia;
+
+  /// No description provided for @profileSectionTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Investeringsprofil'**
+  String get profileSectionTitle;
+
+  /// No description provided for @profilePickerSubtitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Vælg din investeringstilgang — eller lad vores lokale AI-motor tilpasse strategien automatisk på din enhed.'**
+  String get profilePickerSubtitle;
+
+  /// No description provided for @profileLocalAiTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Lokal AI Autopilot'**
+  String get profileLocalAiTitle;
+
+  /// No description provided for @profileLocalAiDesc.
+  ///
+  /// In da, this message translates to:
+  /// **'100% lokal AI-motor tilpasser risiko, kontantbuffer og handler automatisk efter markedet.'**
+  String get profileLocalAiDesc;
+
+  /// No description provided for @profileConservativeTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Forsigtig'**
+  String get profileConservativeTitle;
+
+  /// No description provided for @profileConservativeDesc.
+  ///
+  /// In da, this message translates to:
+  /// **'Lav risiko, 20% kontantbuffer og fokus på stabile selskaber og udbytte.'**
+  String get profileConservativeDesc;
+
+  /// No description provided for @profileBalancedTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Balanceret'**
+  String get profileBalancedTitle;
+
+  /// No description provided for @profileBalancedDesc.
+  ///
+  /// In da, this message translates to:
+  /// **'Stabil formueopbygning med 10% kontantbuffer og bred spredning.'**
+  String get profileBalancedDesc;
+
+  /// No description provided for @profileGrowthTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Vækst & Momentum'**
+  String get profileGrowthTitle;
+
+  /// No description provided for @profileGrowthDesc.
+  ///
+  /// In da, this message translates to:
+  /// **'Højere afkastpotentiale med fokus på stærk trend og omsætningsvækst.'**
+  String get profileGrowthDesc;
+
+  /// No description provided for @profileSwingTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Aktiv Swing'**
+  String get profileSwingTitle;
+
+  /// No description provided for @profileSwingDesc.
+  ///
+  /// In da, this message translates to:
+  /// **'Kort sigt med fokus på RSI-udsving, EMA-kryds og nyhedskatalysatorer.'**
+  String get profileSwingDesc;
+
+  /// No description provided for @localAiCardTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Lokal AI-motor (On-device)'**
+  String get localAiCardTitle;
+
+  /// No description provided for @localAiPostureDefensive.
+  ///
+  /// In da, this message translates to:
+  /// **'Defensiv skjold-tilstand'**
+  String get localAiPostureDefensive;
+
+  /// No description provided for @localAiPostureBalanced.
+  ///
+  /// In da, this message translates to:
+  /// **'Balanceret vækst-tilstand'**
+  String get localAiPostureBalanced;
+
+  /// No description provided for @localAiPostureGrowth.
+  ///
+  /// In da, this message translates to:
+  /// **'Offensiv muligheds-tilstand'**
+  String get localAiPostureGrowth;
+
+  /// No description provided for @localAiRunCta.
+  ///
+  /// In da, this message translates to:
+  /// **'Lad Lokal AI optimere min formue'**
+  String get localAiRunCta;
+
+  /// No description provided for @cashBufferLabel.
+  ///
+  /// In da, this message translates to:
+  /// **'Kontantbuffer'**
+  String get cashBufferLabel;
+
+  /// No description provided for @maxPositionLabel.
+  ///
+  /// In da, this message translates to:
+  /// **'Maks. pr. aktie'**
+  String get maxPositionLabel;
+
+  /// No description provided for @breadthLabel.
+  ///
+  /// In da, this message translates to:
+  /// **'Markedsbredde'**
+  String get breadthLabel;
 }
 
 class _AppLocalizationsDelegate

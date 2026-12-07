@@ -8,6 +8,7 @@ import '../../core/services/stokko_controller.dart';
 import '../../core/theme/stokko_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../../shared/widgets/fintech_visuals.dart';
+import '../../shared/widgets/profile_selector_sheet.dart';
 import '../../shared/widgets/signal_widgets.dart';
 import '../../shared/widgets/stokko_formatters.dart';
 import '../trade/stock_detail_sheet.dart';
@@ -64,6 +65,11 @@ class SignalsScreen extends StatelessWidget {
               color: scheme.primary,
               fontWeight: FontWeight.w600,
             ),
+          ),
+          const SizedBox(height: 10),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: ActiveProfilePill(controller: controller),
           ),
           const SizedBox(height: 12),
           Card(

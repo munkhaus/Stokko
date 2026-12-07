@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../data/local_portfolio_store.dart';
 import '../data/seed_market_catalog.dart';
 import '../domain/currency.dart';
+import '../domain/investment_profile.dart';
 import '../domain/market_intelligence.dart';
 import '../domain/paper_portfolio.dart';
 import '../domain/signal_engine.dart';
@@ -11,8 +12,8 @@ import 'live_market_client.dart';
 import 'market_intelligence_client.dart';
 
 /// Central reactive controller for Stokko's live market feed, free intelligence
-/// feeds (FRED, SEC EDGAR, RSS News), horizon-aware quantitative signal engine,
-/// wealth optimizer, and paper trading simulator.
+/// feeds (FRED, SEC EDGAR, RSS News), on-device Local AI Engine, investment profiles,
+/// horizon-aware quantitative signal engine, wealth optimizer, and paper trading simulator.
 class StokkoController extends ChangeNotifier {
   StokkoController({
     LocalPortfolioStore? store,
@@ -49,6 +50,7 @@ class StokkoController extends ChangeNotifier {
   Map<String, StockSignalAssessment> _assessments =
       const <String, StockSignalAssessment>{};
   List<WealthActionSuggestion> _wealthPlan = const <WealthActionSuggestion>[];
+  late LocalAiDecision _localAiDecision;
 
   Locale _locale;
   ThemeMode _themeMode;
@@ -59,6 +61,11 @@ class StokkoController extends ChangeNotifier {
   PaperPortfolioState get portfolio => _portfolio;
   FxRates get fxRates => _fxRates;
   MacroContext get macroContext => _macroContext;
+  LocalAiDecision get localAiDecision => _localAiDecision;
+  InvestmentProfileConfig get activeProfileConfig =>
+      _portfolio.profileType == InvestmentProfileType.localAiDynamic
+          ? _localAiDecision.effectiveConfig
+          : InvestmentProfileConfig.forStatic(_portfolio.profileType);
   MarketApiConfig get apiConfig => _apiConfig;
   Map<String, StockQuote> get quotes => _quotes;
   Map<String, CompanyFundamentals> get fundamentals => _fundamentals;
@@ -127,20 +134,31 @@ class StokkoController extends ChangeNotifier {
     }
   }
 
-  /// Completes onboarding with user's custom fictional wealth, currency, and horizon.
+  /// Completes onboarding with user's custom fictional wealth, currency, horizon, and profile.
   Future<void> completeOnboarding({
     required int startingCapitalMinor,
     required PortfolioCurrency currency,
     required InvestmentHorizon horizon,
+    InvestmentProfileType profileType = InvestmentProfileType.localAiDynamic,
   }) async {
     final clamped = startingCapitalMinor.clamp(100000, 10000000000);
     _portfolio = PaperPortfolioState.initial(
       currency: currency,
       startingCapitalMinor: clamped,
       horizon: horizon,
+      profileType: profileType,
       onboardingCompleted: true,
     );
     _undoSnapshot = null;
+    _recomputeSignals();
+    notifyListeners();
+    await _persist();
+  }
+
+  /// Switches investment profile (Conservative, Balanced, Growth, Swing, or Local AI Autopilot).
+  Future<void> setProfile(InvestmentProfileType profileType) async {
+    if (_portfolio.profileType == profileType) return;
+    _portfolio = _portfolio.copyWith(profileType: profileType);
     _recomputeSignals();
     notifyListeners();
     await _persist();
@@ -429,6 +447,12 @@ class StokkoController extends ChangeNotifier {
       _fxRates.convertMinor(quote.priceMinor, quote.currency, _portfolio.baseCurrency);
 
   void _recomputeSignals() {
+    _localAiDecision = LocalAiEngine.analyze(
+      quotes: _quotes,
+      macro: _macroContext,
+      userHorizon: _portfolio.horizon,
+    );
+    final profileCfg = activeProfileConfig;
     final nextAssessments = <String, StockSignalAssessment>{};
     for (final q in _quotes.values) {
       nextAssessments[q.symbol] = QuantitativeSignalEngine.evaluate(
@@ -437,6 +461,7 @@ class StokkoController extends ChangeNotifier {
         macro: _macroContext,
         fundamentals: _fundamentals[q.symbol],
         newsSentiment: _newsSentiment[q.symbol],
+        profileConfig: profileCfg,
       );
     }
     _assessments = nextAssessments;
@@ -445,6 +470,7 @@ class StokkoController extends ChangeNotifier {
       quotes: _quotes,
       assessments: _assessments,
       fx: _fxRates,
+      profileConfig: profileCfg,
     );
   }
 
