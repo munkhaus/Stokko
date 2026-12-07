@@ -126,5 +126,8 @@
   "sourcesUsedLabel": "Data sources in score",
   "executeFullPlanCta": "Execute full wealth plan",
   "planExecutedNotice": "Wealth optimization plan executed",
-  "projectedHorizonWealth": "Est. wealth over horizon"
+  "projectedHorizonWealth": "Est. wealth over horizon",
+  "filterNordic": "Nordic",
+  "filterEurope": "Europe",
+  "filterAsia": "Asia"
 }

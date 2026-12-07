@@ -50,14 +50,14 @@ class LiveMarketClient {
   final Duration _timeout;
 
   static const Map<String, String> _headers = <String, String>{
-    'User-Agent': 'Stokko/1.0 (+https://stokko.app)',
+    'User-Agent': 'Mozilla/5.0 (compatible; Stokko/1.0; +https://stokko.app)',
     'Accept': 'application/json,text/csv,*/*',
   };
 
-  /// Fetches live ECB reference FX rates from Frankfurter (zero API key).
+  /// Fetches live ECB reference FX rates (DKK, EUR, GBP, SEK, NOK) from Frankfurter (zero key).
   Future<FxRates?> fetchFxRates() async {
     final uri = Uri.parse(
-      'https://api.frankfurter.app/latest?from=USD&to=DKK,EUR',
+      'https://api.frankfurter.app/latest?from=USD&to=DKK,EUR,GBP,SEK,NOK',
     );
     try {
       final resp = await _http.get(uri, headers: _headers).timeout(_timeout);
@@ -71,12 +71,34 @@ class LiveMarketClient {
       return FxRates(
         usdToDkk: dkk,
         usdToEur: eur,
+        usdToGbp: (rates['GBP'] as num?)?.toDouble() ?? FxRates.fallback.usdToGbp,
+        usdToSek: (rates['SEK'] as num?)?.toDouble() ?? FxRates.fallback.usdToSek,
+        usdToNok: (rates['NOK'] as num?)?.toDouble() ?? FxRates.fallback.usdToNok,
         updatedAtUtc: DateTime.now().toUtc(),
         source: 'ECB / Frankfurter',
       );
     } on Exception {
       return null;
     }
+  }
+
+  static MarketCategory inferCategory(String symbol) {
+    final upper = symbol.toUpperCase();
+    if (upper.endsWith('.CO')) return MarketCategory.danishC25;
+    if (upper.endsWith('.ST') || upper.endsWith('.OL') || upper.endsWith('.HE')) {
+      return MarketCategory.nordic;
+    }
+    if (upper.endsWith('.DE') ||
+        upper.endsWith('.AS') ||
+        upper.endsWith('.PA') ||
+        upper.endsWith('.L') ||
+        upper.endsWith('.SW')) {
+      return MarketCategory.europe;
+    }
+    if (upper.endsWith('.T') || upper.endsWith('.HK') || upper.endsWith('.KS')) {
+      return MarketCategory.asiaGlobal;
+    }
+    return MarketCategory.usTech;
   }
 
   /// Fetches live quote + daily OHLCV candles for [symbol] using the free
@@ -142,6 +164,11 @@ class LiveMarketClient {
           ? quotesList.first as Map<String, dynamic>
           : const <String, dynamic>{};
 
+      // London Stock Exchange quotes arrive in GBp/GBX (pence = 0.01 GBP).
+      final rawCurrency = meta['currency'] as String? ?? 'USD';
+      final isPence = rawCurrency == 'GBp' || rawCurrency.toUpperCase() == 'GBX';
+      final scale = isPence ? 0.01 : 1.0;
+
       final opens = (qObj['open'] as List<dynamic>? ?? const []);
       final highs = (qObj['high'] as List<dynamic>? ?? const []);
       final lows = (qObj['low'] as List<dynamic>? ?? const []);
@@ -168,25 +195,28 @@ class LiveMarketClient {
               timestamps[i].toInt() * 1000,
               isUtc: true,
             ),
-            openMinor: (openVal * 100).round(),
-            highMinor: (highVal * 100).round(),
-            lowMinor: (lowVal * 100).round(),
-            closeMinor: (closeVal * 100).round(),
+            openMinor: (openVal * scale * 100).round(),
+            highMinor: (highVal * scale * 100).round(),
+            lowMinor: (lowVal * scale * 100).round(),
+            closeMinor: (closeVal * scale * 100).round(),
             volume: volVal,
           ),
         );
       }
 
-      final marketPrice = (meta['regularMarketPrice'] as num?)?.toDouble() ??
-          (candles.isNotEmpty ? candles.last.closeMajor : null);
+      final rawMarketPrice = (meta['regularMarketPrice'] as num?)?.toDouble();
+      final marketPrice = rawMarketPrice != null
+          ? rawMarketPrice * scale
+          : (candles.isNotEmpty ? candles.last.closeMajor : null);
       if (marketPrice == null || marketPrice <= 0) return null;
 
-      final prevClose = (meta['chartPreviousClose'] as num?)?.toDouble() ??
-          (candles.length >= 2
+      final rawPrevClose = (meta['chartPreviousClose'] as num?)?.toDouble();
+      final prevClose = rawPrevClose != null
+          ? rawPrevClose * scale
+          : (candles.length >= 2
               ? candles[candles.length - 2].closeMajor
               : marketPrice);
-      final currencyCode = meta['currency'] as String? ?? 'USD';
-      final currency = PortfolioCurrency.fromIso(currencyCode);
+      final currency = PortfolioCurrency.fromIso(rawCurrency);
       final exchange =
           meta['exchangeName'] as String? ?? existing?.exchange ?? 'MARKET';
       final longName =
@@ -198,10 +228,7 @@ class LiveMarketClient {
         name: longName,
         exchange: exchange,
         currency: currency,
-        category: existing?.category ??
-            (symbol.endsWith('.CO')
-                ? MarketCategory.danishC25
-                : MarketCategory.globalBlueChip),
+        category: existing?.category ?? inferCategory(symbol),
         priceMinor: (marketPrice * 100).round(),
         previousCloseMinor: (prevClose * 100).round(),
         peRatio: existing?.peRatio ?? 22.0,
@@ -249,7 +276,7 @@ class LiveMarketClient {
         name: symbol,
         exchange: 'US',
         currency: PortfolioCurrency.usd,
-        category: MarketCategory.globalBlueChip,
+        category: inferCategory(symbol),
         priceMinor: (current * 100).round(),
         previousCloseMinor:
             ((prevClose != null && prevClose > 0 ? prevClose : current) * 100)
@@ -315,7 +342,7 @@ class LiveMarketClient {
         name: existing?.name ?? symbol,
         exchange: meta['exchange'] as String? ?? existing?.exchange ?? 'GLOBAL',
         currency: currency,
-        category: existing?.category ?? MarketCategory.globalBlueChip,
+        category: existing?.category ?? inferCategory(symbol),
         priceMinor: latest.closeMinor,
         previousCloseMinor: prev.closeMinor,
         peRatio: existing?.peRatio ?? 22.0,
@@ -376,7 +403,7 @@ class LiveMarketClient {
         name: existing?.name ?? symbol,
         exchange: existing?.exchange ?? 'STOOQ',
         currency: existing?.currency ?? PortfolioCurrency.usd,
-        category: existing?.category ?? MarketCategory.globalBlueChip,
+        category: existing?.category ?? inferCategory(symbol),
         priceMinor: latest.closeMinor,
         previousCloseMinor: prev.closeMinor,
         peRatio: existing?.peRatio ?? 22.0,

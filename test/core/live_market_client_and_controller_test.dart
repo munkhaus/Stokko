@@ -112,6 +112,48 @@ void main() {
       expect(quote.providerName, 'Stooq EOD');
       expect(quote.freshness, DataFreshness.endOfDay);
     });
+
+    test('scales London Stock Exchange GBp pence quotes into GBP accurately', () async {
+      final mockHttp = MockClient((request) async {
+        return http.Response(
+          jsonEncode({
+            'chart': {
+              'result': [
+                {
+                  'meta': {
+                    'regularMarketPrice': 10850.0, // 10850 pence = £108.50
+                    'chartPreviousClose': 10700.0,
+                    'currency': 'GBp',
+                    'exchangeName': 'LSE',
+                    'longName': 'AstraZeneca PLC',
+                  },
+                  'timestamp': [1733086400, 1733172800],
+                  'indicators': {
+                    'quote': [
+                      {
+                        'open': [10700.0, 10800.0],
+                        'high': [10820.0, 10900.0],
+                        'low': [10650.0, 10750.0],
+                        'close': [10700.0, 10850.0],
+                        'volume': [500000, 600000],
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          }),
+          200,
+        );
+      });
+
+      final client = LiveMarketClient(httpClient: mockHttp);
+      final quote = await client.fetchQuote('AZN.L');
+      expect(quote, isNotNull);
+      expect(quote!.currency, PortfolioCurrency.gbp);
+      expect(quote.category, MarketCategory.europe);
+      expect(quote.priceMinor, 10850); // £108.50 in minor units!
+    });
   });
 
   group('StokkoController lifecycle & persistence', () {

@@ -401,4 +401,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get projectedHorizonWealth => 'Est. wealth over horizon';
+
+  @override
+  String get filterNordic => 'Nordic';
+
+  @override
+  String get filterEurope => 'Europe';
+
+  @override
+  String get filterAsia => 'Asia';
 }

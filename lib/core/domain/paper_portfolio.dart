@@ -371,6 +371,9 @@ abstract final class PaperTradingEngine {
         PortfolioCurrency.dkk => 2900, // 29.00 kr.
         PortfolioCurrency.usd => 100, // $1.00
         PortfolioCurrency.eur => 100, // €1.00
+        PortfolioCurrency.gbp => 100, // £1.00
+        PortfolioCurrency.sek => 3900, // 39.00 kr
+        PortfolioCurrency.nok => 3900, // 39.00 kr
       };
 
   static OrderPreview previewOrder({

@@ -83,17 +83,25 @@ class TickerAvatar extends StatelessWidget {
           Color(0xFF0F766E),
           Color(0xFF14B8A6),
         ],
+      MarketCategory.nordic => const <Color>[
+          Color(0xFF0369A1),
+          Color(0xFF0EA5E9),
+        ],
+      MarketCategory.europe => const <Color>[
+          Color(0xFF1E3A8A),
+          Color(0xFF3B82F6),
+        ],
       MarketCategory.usTech => const <Color>[
           Color(0xFF4338CA),
           Color(0xFF6366F1),
         ],
+      MarketCategory.asiaGlobal => const <Color>[
+          Color(0xFF9D174D),
+          Color(0xFFEC4899),
+        ],
       MarketCategory.etf => const <Color>[
           Color(0xFF92400E),
           Color(0xFFD97706),
-        ],
-      MarketCategory.globalBlueChip => const <Color>[
-          Color(0xFF0E7490),
-          Color(0xFF06B6D4),
         ],
     };
   }

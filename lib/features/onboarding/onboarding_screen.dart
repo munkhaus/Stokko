@@ -141,7 +141,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
-                children: PortfolioCurrency.values.map((c) {
+                children: PortfolioCurrency.baseOptions.map((c) {
                   return ChoiceChip(
                     key: Key('onboarding_currency_${c.isoCode}'),
                     label: Text('${c.isoCode} (${c.symbol})'),

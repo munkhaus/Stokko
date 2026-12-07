@@ -126,5 +126,8 @@
   "sourcesUsedLabel": "Datakilder i vurderingen",
   "executeFullPlanCta": "Udfør hele optimeringsplanen",
   "planExecutedNotice": "Optimeringsplan gennemført",
-  "projectedHorizonWealth": "Est. formue på valgt sigt"
+  "projectedHorizonWealth": "Est. formue på valgt sigt",
+  "filterNordic": "Norden",
+  "filterEurope": "Europa",
+  "filterAsia": "Asien"
 }

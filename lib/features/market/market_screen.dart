@@ -11,9 +11,18 @@ import '../../shared/widgets/signal_widgets.dart';
 import '../../shared/widgets/sparkline_chart.dart';
 import '../trade/stock_detail_sheet.dart';
 
-enum _MarketFilter { all, danish, usTech, etf, buySignals }
+enum _MarketFilter {
+  all,
+  danish,
+  nordic,
+  europe,
+  usTech,
+  asia,
+  etf,
+  buySignals,
+}
 
-/// Tab 2: Live Market Quotes, category filtering, and custom live ticker lookup.
+/// Tab 2: Live Market Quotes, global market filtering, and custom live ticker lookup.
 class MarketScreen extends StatefulWidget {
   const MarketScreen({super.key, required this.controller});
 
@@ -64,7 +73,10 @@ class _MarketScreenState extends State<MarketScreen> {
       final matchesFilter = switch (_filter) {
         _MarketFilter.all => true,
         _MarketFilter.danish => q.category == MarketCategory.danishC25,
+        _MarketFilter.nordic => q.category == MarketCategory.nordic,
+        _MarketFilter.europe => q.category == MarketCategory.europe,
         _MarketFilter.usTech => q.category == MarketCategory.usTech,
+        _MarketFilter.asia => q.category == MarketCategory.asiaGlobal,
         _MarketFilter.etf => q.category == MarketCategory.etf,
         _MarketFilter.buySignals =>
           assessment != null &&
@@ -136,16 +148,27 @@ class _MarketScreenState extends State<MarketScreen> {
             ),
           ],
           const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              _filterChip(_MarketFilter.all, l10n.filterAll),
-              _filterChip(_MarketFilter.danish, l10n.filterDanish),
-              _filterChip(_MarketFilter.usTech, l10n.filterUsTech),
-              _filterChip(_MarketFilter.etf, l10n.filterEtf),
-              _filterChip(_MarketFilter.buySignals, l10n.filterBuySignals),
-            ],
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                _filterChip(_MarketFilter.all, l10n.filterAll),
+                const SizedBox(width: 8),
+                _filterChip(_MarketFilter.danish, l10n.filterDanish),
+                const SizedBox(width: 8),
+                _filterChip(_MarketFilter.nordic, l10n.filterNordic),
+                const SizedBox(width: 8),
+                _filterChip(_MarketFilter.europe, l10n.filterEurope),
+                const SizedBox(width: 8),
+                _filterChip(_MarketFilter.usTech, l10n.filterUsTech),
+                const SizedBox(width: 8),
+                _filterChip(_MarketFilter.asia, l10n.filterAsia),
+                const SizedBox(width: 8),
+                _filterChip(_MarketFilter.etf, l10n.filterEtf),
+                const SizedBox(width: 8),
+                _filterChip(_MarketFilter.buySignals, l10n.filterBuySignals),
+              ],
+            ),
           ),
           const SizedBox(height: 12),
           ...quotes.map((quote) {
