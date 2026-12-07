@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:kit_ui/kit_ui.dart';
 
 import '../../core/domain/currency.dart';
 import '../../core/domain/investment_profile.dart';
 import '../../core/domain/paper_portfolio.dart';
+import '../../core/domain/signal_engine.dart';
+import '../../core/domain/stock_quote.dart';
 import '../../core/services/stokko_controller.dart';
 import '../../core/theme/stokko_theme.dart';
 import '../../l10n/app_localizations.dart';
@@ -11,12 +14,13 @@ import '../../shared/widgets/fintech_visuals.dart';
 import '../../shared/widgets/profile_selector_sheet.dart';
 import '../../shared/widgets/signal_widgets.dart';
 import '../../shared/widgets/sparkline_chart.dart';
-import '../../shared/widgets/stokko_formatters.dart';
 import '../trade/stock_detail_sheet.dart';
 
-/// Tab 1: Scandinavian Editorial Wealth Desk — open paper canvas hero balance,
-/// architectural hairline metrics, 1-tap quick actions, and clean holdings ledger.
-class PortfolioScreen extends StatelessWidget {
+enum _AdviceBucket { buy, hold, sell }
+
+/// Tab 1 (Start Screen): Editorial Wealth Desk + Immediate Buy/Hold/Sell Strategy Radar
+/// so users see clear Buy/Sell/Hold recommendations the instant they open Stokko.
+class PortfolioScreen extends StatefulWidget {
   const PortfolioScreen({
     super.key,
     required this.controller,
@@ -26,10 +30,17 @@ class PortfolioScreen extends StatelessWidget {
   final StokkoController controller;
   final VoidCallback onExploreMarket;
 
+  @override
+  State<PortfolioScreen> createState() => _PortfolioScreenState();
+}
+
+class _PortfolioScreenState extends State<PortfolioScreen> {
+  _AdviceBucket _selectedBucket = _AdviceBucket.buy;
+
   Future<void> _refresh(BuildContext context) async {
     final l10n = AppLocalizations.of(context)!;
     final messenger = ScaffoldMessenger.of(context);
-    final updated = await controller.refreshLiveQuotes();
+    final updated = await widget.controller.refreshLiveQuotes();
     if (!context.mounted) return;
     messenger.showSnackBar(
       SnackBar(
@@ -40,8 +51,18 @@ class PortfolioScreen extends StatelessWidget {
     );
   }
 
+  bool _matchesBucket(SignalStance stance, _AdviceBucket bucket) =>
+      switch (bucket) {
+        _AdviceBucket.buy =>
+          stance == SignalStance.strongBuy || stance == SignalStance.buy,
+        _AdviceBucket.hold => stance == SignalStance.hold,
+        _AdviceBucket.sell =>
+          stance == SignalStance.trim || stance == SignalStance.sell,
+      };
+
   @override
   Widget build(BuildContext context) {
+    final controller = widget.controller;
     final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
@@ -54,10 +75,42 @@ class PortfolioScreen extends StatelessWidget {
     final totalReturnPct = controller.totalReturnPct;
     final investedPct = (100.0 - controller.cashAllocationPct).clamp(0.0, 100.0);
 
-    final topSuggestion =
-        controller.wealthPlan.isNotEmpty ? controller.wealthPlan.first : null;
-    final topOpportunities =
-        controller.quotesSortedByScore.take(5).toList(growable: false);
+    final sortedQuotes = controller.quotesSortedByScore;
+    final buyList = sortedQuotes
+        .where(
+          (q) => _matchesBucket(
+            controller.assessments[q.symbol]!.stance,
+            _AdviceBucket.buy,
+          ),
+        )
+        .toList(growable: false);
+    final holdList = sortedQuotes
+        .where(
+          (q) => _matchesBucket(
+            controller.assessments[q.symbol]!.stance,
+            _AdviceBucket.hold,
+          ),
+        )
+        .toList(growable: false);
+    final sellList = sortedQuotes
+        .where(
+          (q) => _matchesBucket(
+            controller.assessments[q.symbol]!.stance,
+            _AdviceBucket.sell,
+          ),
+        )
+        .toList(growable: false)
+      ..sort(
+        (a, c) => (controller.assessments[a.symbol]?.score ?? 50)
+            .compareTo(controller.assessments[c.symbol]?.score ?? 50),
+      );
+
+    final activeAdviceList = switch (_selectedBucket) {
+      _AdviceBucket.buy => buyList,
+      _AdviceBucket.hold => holdList,
+      _AdviceBucket.sell => sellList,
+    };
+
     final holdings = portfolio.positions.values.toList(growable: false);
 
     return Scaffold(
@@ -104,7 +157,7 @@ class PortfolioScreen extends StatelessWidget {
         child: ListView(
           padding: const EdgeInsetsDirectional.fromSTEB(20, 6, 20, 32),
           children: [
-            // Editorial Open-Canvas Balance Header (no heavy gradient box).
+            // 1. Open-Canvas Editorial Balance Header
             Text(
               l10n.totalWealth.toUpperCase(),
               style: theme.textTheme.labelMedium?.copyWith(
@@ -112,7 +165,7 @@ class PortfolioScreen extends StatelessWidget {
                 letterSpacing: 1.1,
               ),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 4),
             Text(
               MoneyFormatter.format(totalWealth, currency),
               key: const Key('portfolio_total_wealth'),
@@ -120,7 +173,7 @@ class PortfolioScreen extends StatelessWidget {
                 color: StokkoColors.ink(b),
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 6),
             Wrap(
               spacing: 10,
               runSpacing: 6,
@@ -135,8 +188,7 @@ class PortfolioScreen extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 16),
-            // Razor-thin two-tone allocation bar.
+            const SizedBox(height: 12),
             ClipRRect(
               borderRadius: BorderRadius.circular(4),
               child: LinearProgressIndicator(
@@ -146,10 +198,9 @@ class PortfolioScreen extends StatelessWidget {
                 backgroundColor: StokkoColors.subtleTrack(b),
               ),
             ),
-            const SizedBox(height: 14),
-            // Clean architectural hairline metric grid.
+            const SizedBox(height: 10),
             Container(
-              padding: const EdgeInsetsDirectional.symmetric(vertical: 12),
+              padding: const EdgeInsetsDirectional.symmetric(vertical: 10),
               decoration: BoxDecoration(
                 border: Border(
                   top: BorderSide(color: StokkoColors.hairline(b)),
@@ -169,7 +220,7 @@ class PortfolioScreen extends StatelessWidget {
                   ),
                   Container(
                     width: 1,
-                    height: 34,
+                    height: 32,
                     margin: const EdgeInsetsDirectional.symmetric(horizontal: 12),
                     color: StokkoColors.hairline(b),
                   ),
@@ -188,115 +239,106 @@ class PortfolioScreen extends StatelessWidget {
             const SizedBox(height: 10),
             Wrap(
               spacing: 8,
-              runSpacing: 4,
+              runSpacing: 8,
               alignment: WrapAlignment.spaceBetween,
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
+                ActiveProfilePill(controller: controller),
                 Text(
-                  '${l10n.projectedHorizonWealth} (${StokkoLabels.horizonTitle(l10n, portfolio.horizon)})',
+                  '${l10n.projectedHorizonWealth}: ${MoneyFormatter.format(controller.projectedHorizonWealthMinor, currency)}',
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-                Text(
-                  MoneyFormatter.format(
-                    controller.projectedHorizonWealthMinor,
-                    currency,
-                  ),
-                  style: theme.textTheme.labelLarge?.copyWith(
                     color: scheme.primary,
+                    fontWeight: FontWeight.w600,
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 14),
-            // Ultra user-friendly 1-tap thumb action strip (reflows cleanly at 2.0x).
-            if (MediaQuery.textScalerOf(context).scale(1.0) >= 1.6)
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  FilledButton.icon(
-                    key: const Key('hero_trade_action'),
-                    onPressed: onExploreMarket,
-                    icon: const Icon(Icons.add_rounded, size: 18),
-                    label: Text(l10n.navMarket),
-                  ),
-                  if (topSuggestion != null) ...[
-                    const SizedBox(height: 8),
-                    OutlinedButton.icon(
-                      key: Key('optimizer_cta_${topSuggestion.symbol}'),
-                      onPressed: () => showStockDetailSheet(
-                        context,
-                        controller: controller,
-                        symbol: topSuggestion.symbol,
-                        initialSide: topSuggestion.side,
-                        initialShares: topSuggestion.suggestedShares,
-                      ),
-                      icon: Icon(
-                        Icons.auto_graph_rounded,
-                        size: 18,
-                        color: scheme.primary,
-                      ),
-                      label: Text(
-                        topSuggestion.symbol,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ],
-              )
-            else
-              Row(
-                children: [
-                  Expanded(
-                    child: FilledButton.icon(
-                      key: const Key('hero_trade_action'),
-                      onPressed: onExploreMarket,
-                      icon: const Icon(Icons.add_rounded, size: 18),
-                      label: Text(l10n.navMarket),
-                    ),
-                  ),
-                  if (topSuggestion != null) ...[
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        key: Key('optimizer_cta_${topSuggestion.symbol}'),
-                        onPressed: () => showStockDetailSheet(
-                          context,
-                          controller: controller,
-                          symbol: topSuggestion.symbol,
-                          initialSide: topSuggestion.side,
-                          initialShares: topSuggestion.suggestedShares,
-                        ),
-                        icon: Icon(
-                          Icons.auto_graph_rounded,
-                          size: 18,
-                          color: scheme.primary,
-                        ),
-                        label: Text(
-                          topSuggestion.symbol,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 10),
             HorizonSelectorBar(
               selected: portfolio.horizon,
               onSelected: controller.setHorizon,
             ),
-            const SizedBox(height: 10),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: ActiveProfilePill(controller: controller),
+
+            // 2. IMMEDIATE BUY / HOLD / SELL STRATEGY RADAR (Above the Fold!)
+            AppSectionHeader(
+              title: l10n.adviceRadarTitle,
+              trailing: TextButton(
+                onPressed: widget.onExploreMarket,
+                child: Text(l10n.navMarket),
+              ),
             ),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _adviceBucketPill(
+                  bucket: _AdviceBucket.buy,
+                  label: '${l10n.adviceCountBuy} (${buyList.length})',
+                  accent: StokkoColors.positive(b),
+                ),
+                _adviceBucketPill(
+                  bucket: _AdviceBucket.hold,
+                  label: '${l10n.adviceCountHold} (${holdList.length})',
+                  accent: scheme.primary,
+                ),
+                _adviceBucketPill(
+                  bucket: _AdviceBucket.sell,
+                  label: '${l10n.adviceCountSell} (${sellList.length})',
+                  accent: StokkoColors.negative(b),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Container(
+              key: const Key('home_advice_radar_list'),
+              decoration: BoxDecoration(
+                color: StokkoColors.cardSurface(b),
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: StokkoColors.hairline(b)),
+              ),
+              child: activeAdviceList.isEmpty
+                  ? Padding(
+                      padding: const EdgeInsetsDirectional.all(16),
+                      child: Text(
+                        l10n.adviceEmptyFilter,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    )
+                  : Column(
+                      children: [
+                        for (var i = 0;
+                            i < activeAdviceList.take(4).length;
+                            i++) ...[
+                          if (i > 0)
+                            Divider(
+                              height: 1,
+                              indent: 16,
+                              endIndent: 16,
+                              color: StokkoColors.hairline(b),
+                            ),
+                          _AdviceActionRow(
+                            quote: activeAdviceList[i],
+                            controller: controller,
+                            bucket: _selectedBucket,
+                          ),
+                        ],
+                      ],
+                    ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              l10n.disclaimerShort,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+
+            // 3. On-Device Local AI Autopilot Card (1-Tap Optimization)
             if (portfolio.profileType ==
                 InvestmentProfileType.localAiDynamic) ...[
-              const SizedBox(height: 12),
+              const SizedBox(height: 14),
               LocalAiAutopilotCard(controller: controller),
             ],
             const SizedBox(height: 4),
@@ -306,89 +348,8 @@ class PortfolioScreen extends StatelessWidget {
               isRefreshing: controller.isRefreshing,
               onRefresh: () => _refresh(context),
             ),
-            // Clean horizontal Top Signals strip.
-            AppSectionHeader(title: l10n.signalEngineTitle),
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: topOpportunities.map((q) {
-                  final a = controller.assessments[q.symbol]!;
-                  final up = q.changeMinor >= 0;
-                  final lineColor = up
-                      ? StokkoColors.positive(b)
-                      : StokkoColors.negative(b);
-                  return Padding(
-                    padding: const EdgeInsetsDirectional.only(end: 10),
-                    child: SizedBox(
-                      width: 184,
-                      child: Card(
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(16),
-                          onTap: () => showStockDetailSheet(
-                            context,
-                            controller: controller,
-                            symbol: q.symbol,
-                          ),
-                          child: Padding(
-                            padding: const EdgeInsetsDirectional.all(14),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    TickerAvatar(
-                                      symbol: q.symbol,
-                                      category: q.category,
-                                      size: 34,
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Align(
-                                        alignment: AlignmentDirectional.centerEnd,
-                                        child: SignalBadge(
-                                          assessment: a,
-                                          compact: true,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 10),
-                                Text(
-                                  q.symbol,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.titleMedium,
-                                ),
-                                Text(
-                                  MoneyFormatter.format(
-                                    q.priceMinor,
-                                    q.currency,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: theme.textTheme.bodyMedium?.copyWith(
-                                    color: scheme.onSurfaceVariant,
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                SparklineChart(
-                                  values: q.closeSeries,
-                                  color: lineColor,
-                                  width: 152,
-                                  height: 26,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  );
-                }).toList(growable: false),
-              ),
-            ),
-            // Architectural Hairline Holdings Ledger (zero boxy clutter).
+
+            // 4. Clean Hairline Holdings Ledger
             AppSectionHeader(title: l10n.myHoldings),
             if (holdings.isEmpty)
               Container(
@@ -415,7 +376,7 @@ class PortfolioScreen extends StatelessWidget {
                     const SizedBox(height: 14),
                     OutlinedButton.icon(
                       key: const Key('empty_explore_market_button'),
-                      onPressed: onExploreMarket,
+                      onPressed: widget.onExploreMarket,
                       icon: const Icon(Icons.explore_outlined),
                       label: Text(l10n.exploreMarketCta),
                     ),
@@ -447,6 +408,169 @@ class PortfolioScreen extends StatelessWidget {
                   ],
                 ),
               ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _adviceBucketPill({
+    required _AdviceBucket bucket,
+    required String label,
+    required Color accent,
+  }) {
+    final b = Theme.of(context).brightness;
+    final active = _selectedBucket == bucket;
+
+    return InkWell(
+      key: Key('advice_bucket_${bucket.name}'),
+      borderRadius: BorderRadius.circular(12),
+      onTap: () {
+        HapticFeedback.selectionClick();
+        setState(() => _selectedBucket = bucket);
+      },
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        constraints: const BoxConstraints(minHeight: 44),
+        padding: const EdgeInsetsDirectional.symmetric(
+          horizontal: 14,
+          vertical: 8,
+        ),
+        decoration: BoxDecoration(
+          color: active ? accent : StokkoColors.subtleTrack(b),
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 7,
+              height: 7,
+              decoration: BoxDecoration(
+                color: active ? Colors.white : accent,
+                shape: BoxShape.circle,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              label,
+              style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                    color: active ? Colors.white : StokkoColors.ink(b),
+                  ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AdviceActionRow extends StatelessWidget {
+  const _AdviceActionRow({
+    required this.quote,
+    required this.controller,
+    required this.bucket,
+  });
+
+  final StockQuote quote;
+  final StokkoController controller;
+  final _AdviceBucket bucket;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final b = theme.brightness;
+    final assessment = controller.assessments[quote.symbol]!;
+    final actionColor = switch (bucket) {
+      _AdviceBucket.buy => StokkoColors.positive(b),
+      _AdviceBucket.hold => scheme.primary,
+      _AdviceBucket.sell => StokkoColors.negative(b),
+    };
+    final actionVerb = switch (bucket) {
+      _AdviceBucket.buy => l10n.adviceCountBuy.toUpperCase(),
+      _AdviceBucket.hold => l10n.adviceCountHold.toUpperCase(),
+      _AdviceBucket.sell => l10n.adviceCountSell.toUpperCase(),
+    };
+    final defaultSide =
+        bucket == _AdviceBucket.sell ? TradeSide.sell : TradeSide.buy;
+
+    return InkWell(
+      key: Key('advice_row_${quote.symbol}'),
+      onTap: () => showStockDetailSheet(
+        context,
+        controller: controller,
+        symbol: quote.symbol,
+        initialSide: defaultSide,
+      ),
+      child: Padding(
+        padding: const EdgeInsetsDirectional.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                TickerAvatar(
+                  symbol: quote.symbol,
+                  category: quote.category,
+                  size: 36,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(quote.symbol, style: theme.textTheme.titleMedium),
+                      Text(
+                        '${quote.name} · ${quote.exchange}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsetsDirectional.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: actionColor.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    '$actionVerb · ${assessment.score}',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: actionColor,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 10,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text(
+                  MoneyFormatter.format(quote.priceMinor, quote.currency),
+                  style: theme.textTheme.labelLarge,
+                ),
+                ChangePill(changePct: quote.changePct),
+                Text(
+                  '${l10n.targetWeightLabel} ${assessment.targetAllocationPct}%',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
           ],
         ),
       ),

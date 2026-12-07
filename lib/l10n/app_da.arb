@@ -149,5 +149,10 @@
   "localAiRunCta": "Lad Lokal AI optimere min formue",
   "cashBufferLabel": "Kontantbuffer",
   "maxPositionLabel": "Maks. pr. aktie",
-  "breadthLabel": "Markedsbredde"
+  "breadthLabel": "Markedsbredde",
+  "adviceRadarTitle": "Dagens strategiråd",
+  "adviceCountBuy": "Køb",
+  "adviceCountHold": "Hold",
+  "adviceCountSell": "Sælg",
+  "adviceEmptyFilter": "Ingen aktier i denne kategori lige nu."
 }

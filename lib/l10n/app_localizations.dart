@@ -997,6 +997,36 @@ abstract class AppLocalizations {
   /// In da, this message translates to:
   /// **'Markedsbredde'**
   String get breadthLabel;
+
+  /// No description provided for @adviceRadarTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Dagens strategiråd'**
+  String get adviceRadarTitle;
+
+  /// No description provided for @adviceCountBuy.
+  ///
+  /// In da, this message translates to:
+  /// **'Køb'**
+  String get adviceCountBuy;
+
+  /// No description provided for @adviceCountHold.
+  ///
+  /// In da, this message translates to:
+  /// **'Hold'**
+  String get adviceCountHold;
+
+  /// No description provided for @adviceCountSell.
+  ///
+  /// In da, this message translates to:
+  /// **'Sælg'**
+  String get adviceCountSell;
+
+  /// No description provided for @adviceEmptyFilter.
+  ///
+  /// In da, this message translates to:
+  /// **'Ingen aktier i denne kategori lige nu.'**
+  String get adviceEmptyFilter;
 }
 
 class _AppLocalizationsDelegate
