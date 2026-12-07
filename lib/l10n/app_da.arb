@@ -161,5 +161,10 @@
   "guardrailsOff": "Fra",
   "guardrailsBalanced": "-8% / +18%",
   "guardrailsWide": "-12% / +25%",
-  "guardrailsActiveLabel": "Beskyttelse aktiv"
+  "guardrailsActiveLabel": "Beskyttelse aktiv",
+  "portfolioTrendingUp": "På vej op",
+  "portfolioTrendingDown": "På vej ned",
+  "portfolioTrendingFlat": "Stabil",
+  "todayChangeLabel": "I dag",
+  "startBaselineLabel": "Start"
 }

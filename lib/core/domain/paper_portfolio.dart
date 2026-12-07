@@ -352,6 +352,77 @@ class PaperPortfolioState {
     return totalReturnPct(quotes, fx) - spyReturnPct;
   }
 
+  /// Today's portfolio P&L in base-currency minor units across all open holdings.
+  int todayChangeMinor(Map<String, StockQuote> quotes, FxRates fx) {
+    var delta = 0;
+    for (final pos in positions.values) {
+      final q = quotes[pos.symbol];
+      if (q == null) continue;
+      final liveBase = fx.convertMinor(q.priceMinor, q.currency, baseCurrency);
+      final prevBase =
+          fx.convertMinor(q.previousCloseMinor, q.currency, baseCurrency);
+      delta += ((liveBase - prevBase) * pos.shares).round();
+    }
+    return delta;
+  }
+
+  /// Today's percentage change relative to yesterday's total portfolio wealth.
+  double todayChangePct(Map<String, StockQuote> quotes, FxRates fx) {
+    final todayDelta = todayChangeMinor(quotes, fx);
+    final yesterdayWealth = totalWealthMinor(quotes, fx) - todayDelta;
+    if (yesterdayWealth <= 0) return 0.0;
+    return (todayDelta / yesterdayWealth) * 100.0;
+  }
+
+  /// Deterministic N-day wealth trajectory in major base-currency units using
+  /// real historical closes of current holdings, ending at live total wealth.
+  List<double> portfolioTrendSeriesMajor(
+    Map<String, StockQuote> quotes,
+    FxRates fx, {
+    int points = 24,
+  }) {
+    final liveTotal = totalWealthMinor(quotes, fx) / 100.0;
+    final startMajor = startingCapitalMinor / 100.0;
+    if (positions.isEmpty) {
+      return List<double>.filled(points, liveTotal, growable: false);
+    }
+
+    final cashMajor = cashMinor / 100.0;
+    final series = <double>[];
+    for (var step = 0; step < points; step++) {
+      if (step == points - 1) {
+        series.add(liveTotal);
+        continue;
+      }
+      var holdingsSum = 0.0;
+      for (final pos in positions.values) {
+        final q = quotes[pos.symbol];
+        if (q == null) {
+          holdingsSum += pos.totalCostBaseMinor / 100.0;
+          continue;
+        }
+        final closes = q.closeSeries;
+        double nativeMajor;
+        if (closes.length >= 2) {
+          final offsetFromEnd = (points - 1) - step;
+          final idx = math.max(0, closes.length - 1 - offsetFromEnd);
+          nativeMajor = closes[idx];
+        } else {
+          nativeMajor = q.priceMinor / 100.0;
+        }
+        final baseMinor = fx.convertMinor(
+          (nativeMajor * 100).round(),
+          q.currency,
+          baseCurrency,
+        );
+        holdingsSum += (baseMinor * pos.shares) / 100.0;
+      }
+      final val = cashMajor + holdingsSum;
+      series.add(val > 0 ? val : startMajor);
+    }
+    return series;
+  }
+
   double cashAllocationPct(Map<String, StockQuote> quotes, FxRates fx) {
     final total = totalWealthMinor(quotes, fx);
     if (total <= 0) return 100.0;

@@ -1069,6 +1069,36 @@ abstract class AppLocalizations {
   /// In da, this message translates to:
   /// **'Beskyttelse aktiv'**
   String get guardrailsActiveLabel;
+
+  /// No description provided for @portfolioTrendingUp.
+  ///
+  /// In da, this message translates to:
+  /// **'På vej op'**
+  String get portfolioTrendingUp;
+
+  /// No description provided for @portfolioTrendingDown.
+  ///
+  /// In da, this message translates to:
+  /// **'På vej ned'**
+  String get portfolioTrendingDown;
+
+  /// No description provided for @portfolioTrendingFlat.
+  ///
+  /// In da, this message translates to:
+  /// **'Stabil'**
+  String get portfolioTrendingFlat;
+
+  /// No description provided for @todayChangeLabel.
+  ///
+  /// In da, this message translates to:
+  /// **'I dag'**
+  String get todayChangeLabel;
+
+  /// No description provided for @startBaselineLabel.
+  ///
+  /// In da, this message translates to:
+  /// **'Start'**
+  String get startBaselineLabel;
 }
 
 class _AppLocalizationsDelegate
