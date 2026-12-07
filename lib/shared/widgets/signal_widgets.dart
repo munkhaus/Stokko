@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/domain/signal_engine.dart';
 import '../../core/domain/stock_quote.dart';
@@ -6,7 +7,7 @@ import '../../core/theme/stokko_theme.dart';
 import '../../l10n/app_localizations.dart';
 import 'stokko_formatters.dart';
 
-/// Compact accessible pill displaying the 0-100 score and quantitative stance.
+/// Compact editorial signal badge with score dot + stance label.
 class SignalBadge extends StatelessWidget {
   const SignalBadge({
     super.key,
@@ -29,21 +30,37 @@ class SignalBadge extends StatelessWidget {
         vertical: 5,
       ),
       decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.14),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: color.withValues(alpha: 0.35)),
+        color: color.withValues(alpha: 0.11),
+        borderRadius: BorderRadius.circular(8),
       ),
-      child: Text(
-        '${assessment.score} · $label',
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
-        style: Theme.of(context).textTheme.labelMedium?.copyWith(color: color),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              '${assessment.score} · $label',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context)
+                  .textTheme
+                  .labelMedium
+                  ?.copyWith(color: color),
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-/// Reflow-safe (>= 44 dp touch target) time horizon selector for Short/Medium/Long.
+/// Bespoke tactile segmented track for Short / Medium / Long time horizon
+/// (zero default Material ChoiceChip boilerplate, >= 44 dp touch targets, reflow-safe).
 class HorizonSelectorBar extends StatelessWidget {
   const HorizonSelectorBar({
     super.key,
@@ -57,23 +74,102 @@ class HorizonSelectorBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
-      children: InvestmentHorizon.values.map((h) {
-        final isSelected = h == selected;
-        return ChoiceChip(
-          key: Key('horizon_chip_${h.name}'),
-          label: Text(StokkoLabels.horizonTitle(l10n, h)),
-          selected: isSelected,
-          onSelected: (_) => onSelected(h),
-        );
-      }).toList(growable: false),
+    final b = Theme.of(context).brightness;
+    final isDark = b == Brightness.dark;
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+
+    // At very large accessibility scales (>= 1.6x), wrap cleanly to avoid crowding.
+    if (textScale >= 1.6) {
+      return Wrap(
+        spacing: 8,
+        runSpacing: 8,
+        children: InvestmentHorizon.values.map((h) {
+          final active = h == selected;
+          return InkWell(
+            key: Key('horizon_chip_${h.name}'),
+            borderRadius: BorderRadius.circular(12),
+            onTap: () {
+              HapticFeedback.selectionClick();
+              onSelected(h);
+            },
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 44),
+              padding: const EdgeInsetsDirectional.symmetric(
+                horizontal: 14,
+                vertical: 10,
+              ),
+              decoration: BoxDecoration(
+                color: active
+                    ? StokkoColors.ink(b)
+                    : StokkoColors.subtleTrack(b),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Text(
+                StokkoLabels.horizonTitle(l10n, h),
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                      color: active
+                          ? (isDark ? StokkoColors.inkPrimaryLight : Colors.white)
+                          : StokkoColors.ink(b),
+                    ),
+              ),
+            ),
+          );
+        }).toList(growable: false),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsetsDirectional.all(4),
+      decoration: BoxDecoration(
+        color: StokkoColors.subtleTrack(b),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: InvestmentHorizon.values.map((h) {
+          final active = h == selected;
+          return Expanded(
+            child: InkWell(
+              key: Key('horizon_chip_${h.name}'),
+              borderRadius: BorderRadius.circular(10),
+              onTap: () {
+                HapticFeedback.selectionClick();
+                onSelected(h);
+              },
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOutCubic,
+                constraints: const BoxConstraints(minHeight: 44),
+                alignment: Alignment.center,
+                padding: const EdgeInsetsDirectional.symmetric(
+                  horizontal: 8,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: active ? StokkoColors.ink(b) : Colors.transparent,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  StokkoLabels.horizonTitle(l10n, h),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                        color: active
+                            ? (isDark
+                                ? StokkoColors.inkPrimaryLight
+                                : Colors.white)
+                            : Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
+                ),
+              ),
+            ),
+          );
+        }).toList(growable: false),
+      ),
     );
   }
 }
 
-/// Mandatory provider & data freshness attribution badge (pack-investing-signals).
+/// Minimal inline provider & freshness status strip (pack-investing-signals).
 class FreshnessChip extends StatelessWidget {
   const FreshnessChip({
     super.key,
@@ -104,20 +200,20 @@ class FreshnessChip extends StatelessWidget {
 
     return InkWell(
       onTap: isRefreshing ? null : onRefresh,
-      borderRadius: BorderRadius.circular(20),
+      borderRadius: BorderRadius.circular(10),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 44),
         child: Padding(
           padding: const EdgeInsetsDirectional.symmetric(
-            horizontal: 10,
+            horizontal: 4,
             vertical: 6,
           ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
               Container(
-                width: 8,
-                height: 8,
+                width: 7,
+                height: 7,
                 decoration: BoxDecoration(
                   color: dotColor,
                   shape: BoxShape.circle,
@@ -129,14 +225,16 @@ class FreshnessChip extends StatelessWidget {
                   isRefreshing ? l10n.refreshing : label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.bodySmall,
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: Theme.of(context).colorScheme.onSurfaceVariant,
+                      ),
                 ),
               ),
               if (onRefresh != null) ...[
                 const SizedBox(width: 6),
                 Icon(
-                  Icons.refresh,
-                  size: 16,
+                  Icons.refresh_rounded,
+                  size: 15,
                   color: Theme.of(context).colorScheme.primary,
                 ),
               ],
