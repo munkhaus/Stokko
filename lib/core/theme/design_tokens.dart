@@ -3,9 +3,9 @@ import 'package:flutter/material.dart';
 
 abstract final class AppDesignTokens {
   static const Color primary = Color(0xFF0F766E);
-  static const Color accent = Color(0xFFD97706);
-  static const Color surfaceDark = Color(0xFF091114);
-  static const Color surfaceLight = Color(0xFFF7F9F8);
+  static const Color accent = Color(0xFFC85A32);
+  static const Color surfaceDark = Color(0xFF111312);
+  static const Color surfaceLight = Color(0xFFF6F4EE);
   static const double minTouchTargetDp = 44.0;
   static const List<double> typographyScale = <double>[12, 14, 16, 20, 24, 32];
 }

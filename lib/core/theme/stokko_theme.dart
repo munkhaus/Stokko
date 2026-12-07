@@ -2,26 +2,26 @@ import 'package:flutter/material.dart';
 
 import 'design_tokens.dart';
 
-/// Semantic finance colors meeting WCAG 2.2 AA contrast in Light & Dark modes.
+/// Semantic finance colors tuned for Stokko's Warm Alabaster Paper (Light)
+/// and Warm Obsidian Ink (Dark) editorial palette (WCAG 2.2 AA verified).
 abstract final class StokkoColors {
-  static const Color positiveLight = Color(0xFF0B7A52);
-  static const Color positiveDark = Color(0xFF34D399);
-  static const Color negativeLight = Color(0xFFC81E1E);
+  static const Color positiveLight = Color(0xFF0E6F52);
+  static const Color positiveDark = Color(0xFF4ADEA7);
+  static const Color negativeLight = Color(0xFFB83227);
   static const Color negativeDark = Color(0xFFF87171);
   static const Color warningLight = Color(0xFFB45309);
   static const Color warningDark = Color(0xFFFBBF24);
 
-  /// Signature Nordic Emerald Hero Card gradient (inspired by Lunar / Revolut).
-  static const List<Color> heroGradientLight = <Color>[
-    Color(0xFF0B4F54),
-    Color(0xFF0F766E),
-    Color(0xFF138D83),
-  ];
-  static const List<Color> heroGradientDark = <Color>[
-    Color(0xFF102A2E),
-    Color(0xFF133B3E),
-    Color(0xFF164A4B),
-  ];
+  /// Warm editorial surface & hairline tokens (anti-AI-slop Scandinavian craft).
+  static const Color paperCardLight = Color(0xFFFFFEFA);
+  static const Color paperSubtleLight = Color(0xFFEDE9DF);
+  static const Color hairlineLight = Color(0xFFE2DDD1);
+  static const Color inkPrimaryLight = Color(0xFF141817);
+
+  static const Color obsidianCardDark = Color(0xFF191D1B);
+  static const Color obsidianSubtleDark = Color(0xFF222825);
+  static const Color hairlineDark = Color(0xFF2C3330);
+  static const Color inkPrimaryDark = Color(0xFFF4F1EA);
 
   static Color positive(Brightness b) =>
       b == Brightness.dark ? positiveDark : positiveLight;
@@ -32,12 +32,21 @@ abstract final class StokkoColors {
   static Color warning(Brightness b) =>
       b == Brightness.dark ? warningDark : warningLight;
 
-  static List<Color> heroGradient(Brightness b) =>
-      b == Brightness.dark ? heroGradientDark : heroGradientLight;
+  static Color cardSurface(Brightness b) =>
+      b == Brightness.dark ? obsidianCardDark : paperCardLight;
+
+  static Color subtleTrack(Brightness b) =>
+      b == Brightness.dark ? obsidianSubtleDark : paperSubtleLight;
+
+  static Color hairline(Brightness b) =>
+      b == Brightness.dark ? hairlineDark : hairlineLight;
+
+  static Color ink(Brightness b) =>
+      b == Brightness.dark ? inkPrimaryDark : inkPrimaryLight;
 }
 
-/// Canonical Material 3 theme enforcing app_factory.yaml's 6-step typography scale:
-/// {12, 14, 16, 20, 24, 32}, tabular financial numerals, and >= 48 dp touch targets.
+/// Editorial Nordic Material 3 theme enforcing app_factory.yaml's 6-step
+/// typography scale {12, 14, 16, 20, 24, 32}, tabular figures, and >= 48 dp touch targets.
 abstract final class StokkoTheme {
   static ThemeData light() => _build(Brightness.light);
   static ThemeData dark() => _build(Brightness.dark);
@@ -60,28 +69,29 @@ abstract final class StokkoTheme {
       displaySmall: TextStyle(
         fontSize: 32,
         fontWeight: FontWeight.w800,
-        height: 1.12,
-        letterSpacing: -0.6,
+        height: 1.08,
+        letterSpacing: -0.9,
         fontFeatures: _tabular,
       ),
       headlineSmall: TextStyle(
         fontSize: 24,
         fontWeight: FontWeight.w700,
-        height: 1.18,
-        letterSpacing: -0.3,
+        height: 1.15,
+        letterSpacing: -0.5,
         fontFeatures: _tabular,
       ),
       titleLarge: TextStyle(
         fontSize: 20,
         fontWeight: FontWeight.w700,
-        height: 1.25,
-        letterSpacing: -0.2,
+        height: 1.22,
+        letterSpacing: -0.3,
         fontFeatures: _tabular,
       ),
       titleMedium: TextStyle(
         fontSize: 16,
         fontWeight: FontWeight.w600,
-        height: 1.3,
+        height: 1.28,
+        letterSpacing: -0.1,
         fontFeatures: _tabular,
       ),
       bodyLarge: TextStyle(
@@ -121,47 +131,40 @@ abstract final class StokkoTheme {
       colorScheme: scheme,
       scaffoldBackgroundColor: scheme.surface,
       textTheme: textTheme,
+      dividerColor: StokkoColors.hairline(brightness),
       appBarTheme: AppBarTheme(
         backgroundColor: scheme.surface,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         centerTitle: false,
         titleTextStyle: textTheme.titleLarge?.copyWith(
-          color: scheme.onSurface,
+          color: StokkoColors.ink(brightness),
           fontFamily: 'Roboto',
         ),
       ),
       cardTheme: CardThemeData(
         elevation: 0,
-        color: isDark ? const Color(0xFF121E24) : Colors.white,
+        color: StokkoColors.cardSurface(brightness),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
-          side: BorderSide(
-            color: isDark
-                ? const Color(0xFF22353E)
-                : scheme.outlineVariant.withValues(alpha: 0.4),
-          ),
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: StokkoColors.hairline(brightness)),
         ),
         margin: EdgeInsets.zero,
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: isDark ? const Color(0xFF121E24) : Colors.white,
+        fillColor: StokkoColors.cardSurface(brightness),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(
-            color: scheme.outlineVariant.withValues(alpha: 0.6),
-          ),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: StokkoColors.hairline(brightness)),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(
-            color: scheme.outlineVariant.withValues(alpha: 0.45),
-          ),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: StokkoColors.hairline(brightness)),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(color: scheme.primary, width: 1.8),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: scheme.primary, width: 1.6),
         ),
         contentPadding: const EdgeInsetsDirectional.symmetric(
           horizontal: 16,
@@ -169,32 +172,41 @@ abstract final class StokkoTheme {
         ),
       ),
       chipTheme: ChipThemeData(
+        backgroundColor: StokkoColors.cardSurface(brightness),
+        selectedColor: StokkoColors.ink(brightness),
+        labelStyle: textTheme.labelLarge,
         padding: const EdgeInsetsDirectional.symmetric(
           horizontal: 12,
           vertical: 8,
         ),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        side: BorderSide(
-          color: scheme.outlineVariant.withValues(alpha: 0.45),
-        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        side: BorderSide(color: StokkoColors.hairline(brightness)),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           minimumSize: const Size(48, 48),
-          shape: const StadiumBorder(),
+          backgroundColor: StokkoColors.ink(brightness),
+          foregroundColor:
+              isDark ? StokkoColors.inkPrimaryLight : Colors.white,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(48, 48),
-          shape: const StadiumBorder(),
+          side: BorderSide(color: StokkoColors.hairline(brightness)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+          ),
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(
-        height: 74,
-        backgroundColor: isDark ? const Color(0xFF0D171C) : Colors.white,
+        height: 70,
+        backgroundColor: scheme.surface,
         surfaceTintColor: Colors.transparent,
-        indicatorColor: scheme.primaryContainer,
+        indicatorColor: StokkoColors.subtleTrack(brightness),
         labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
       ),
     );
