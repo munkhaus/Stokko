@@ -214,5 +214,20 @@
   "newsLlmStatusUnsupported": "Kun Android-enhed",
   "newsLlmDownloadCta": "Hent MediaPipe-model (~521 MB)",
   "newsLlmDeleteCta": "Slet model",
-  "newsLlmInsightTitle": "MediaPipe Nyheds-tolkning"
+  "newsLlmInsightTitle": "MediaPipe Nyheds-tolkning",
+  "newsLlmAnalyzeNowCta": "Analyser nyheder nu",
+  "newsLlmAnalyzingNow": "Analyserer nyheder...",
+  "newsLlmResultsTitle": "Systematisk nyhedstolkning",
+  "newsLlmResultsEmpty": "Ingen nyheder analyseret endnu. Tryk 'Analyser nyheder nu' eller åbn en aktie for at se gruppering og konklusion.",
+  "newsLlmDriversLabel": "Vigtigste drivere",
+  "newsLlmGroupedByThemeLabel": "Grupperet efter tema",
+  "newsStanceBullish": "Positiv",
+  "newsStanceNeutral": "Neutral",
+  "newsStanceBearish": "Negativ",
+  "newsCatEarnings": "Regnskab & Guidance",
+  "newsCatAnalyst": "Analytikere & Kursmål",
+  "newsCatProduct": "Produkt & Kontrakter",
+  "newsCatMacro": "Makro & Renter",
+  "newsCatRisk": "Risiko & Regulering",
+  "newsCatGeneral": "Øvrige nyheder"
 }

@@ -113,6 +113,7 @@ class MediaPipeNewsLlmService {
       final parsed = NewsLlmInterpreter.parseResponse(
         raw,
         fallbackScore: baseSummary.score,
+        headlines: baseSummary.headlines,
       );
       if (parsed == null) return null;
       return NewsLlmInterpreter.blendWithSummary(baseSummary, parsed);

@@ -3,6 +3,8 @@
 /// Google/Yahoo financial news RSS sentiment.
 library;
 
+import 'news_llm_interpreter.dart';
+
 /// Broad market macro regime derived from official FRED series (VIX, 10Y yield, 10Y-2Y).
 enum MacroRegime {
   riskOn,
@@ -119,6 +121,7 @@ class NewsSentimentSummary {
     required this.updatedAtUtc,
     this.aiSummary,
     this.analyzedByLlm = false,
+    this.structuredAnalysis,
   });
 
   final String symbol;
@@ -135,11 +138,15 @@ class NewsSentimentSummary {
   final String? aiSummary;
   final bool analyzedByLlm;
 
+  /// Full systematic breakdown (stance, primary theme, key drivers, per-headline groups).
+  final NewsLlmAnalysis? structuredAnalysis;
+
   NewsSentimentSummary copyWith({
     int? score,
     String? source,
     String? aiSummary,
     bool? analyzedByLlm,
+    NewsLlmAnalysis? structuredAnalysis,
   }) {
     return NewsSentimentSummary(
       symbol: symbol,
@@ -151,6 +158,7 @@ class NewsSentimentSummary {
       updatedAtUtc: updatedAtUtc,
       aiSummary: aiSummary ?? this.aiSummary,
       analyzedByLlm: analyzedByLlm ?? this.analyzedByLlm,
+      structuredAnalysis: structuredAnalysis ?? this.structuredAnalysis,
     );
   }
 }

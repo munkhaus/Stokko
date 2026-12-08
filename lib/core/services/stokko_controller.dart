@@ -8,6 +8,7 @@ import '../domain/ai_learning_loop.dart';
 import '../domain/currency.dart';
 import '../domain/investment_profile.dart';
 import '../domain/market_intelligence.dart';
+import '../domain/news_llm_interpreter.dart';
 import '../domain/paper_portfolio.dart';
 import '../domain/signal_engine.dart';
 import '../domain/stock_quote.dart';
@@ -633,6 +634,35 @@ class StokkoController extends ChangeNotifier {
     await refreshNewsLlmStatus();
   }
 
+  bool _isAnalyzingNews = false;
+  bool get isAnalyzingNews => _isAnalyzingNews;
+
+  /// Fetches and systematically analyzes news for up to [limit] priority stocks
+  /// (open holdings first, then watchlist, then top-ranked symbols).
+  Future<int> analyzeTopStocksNews({int limit = 4}) async {
+    if (_isAnalyzingNews) return 0;
+    _isAnalyzingNews = true;
+    notifyListeners();
+    var analyzed = 0;
+    try {
+      final targets = <String>{
+        ..._portfolio.positions.keys,
+        ..._portfolio.watchlist,
+        ...quotesSortedByScore.map((q) => q.symbol),
+      }.take(limit).toList(growable: false);
+      for (final sym in targets) {
+        await refreshStockIntelligence(sym);
+        if (_newsSentiment[sym] != null) {
+          analyzed++;
+        }
+      }
+    } finally {
+      _isAnalyzingNews = false;
+      notifyListeners();
+    }
+    return analyzed;
+  }
+
   /// Fetches live SEC EDGAR XBRL fundamentals, Yahoo/Google News RSS sentiment,
   /// optional Finnhub analyst consensus, and (when downloaded) runs the on-device
   /// MediaPipe LLM to interpret financial news nuance.
@@ -651,7 +681,12 @@ class StokkoController extends ChangeNotifier {
       changed = true;
     }
     if (news != null) {
-      _newsSentiment[symbol] = news;
+      _newsSentiment[symbol] = news.copyWith(
+        structuredAnalysis: NewsLlmInterpreter.buildDeterministicAnalysis(
+          news,
+          isDanish: _locale.languageCode == 'da',
+        ),
+      );
       changed = true;
     }
     if (changed) {
@@ -672,9 +707,9 @@ class StokkoController extends ChangeNotifier {
         _appendReasoning(
           category: 'analysis',
           messageDa:
-              'MediaPipe-AI tolkede nyheder for $symbol (score ${enriched.score}/100): ${enriched.aiSummary}',
+              'Qwen2.5-0.5B tolkede nyheder for $symbol (score ${enriched.score}/100): ${enriched.aiSummary}',
           messageEn:
-              'MediaPipe AI interpreted $symbol news (score ${enriched.score}/100): ${enriched.aiSummary}',
+              'Qwen2.5-0.5B interpreted $symbol news (score ${enriched.score}/100): ${enriched.aiSummary}',
         );
         _recomputeSignals();
         notifyListeners();

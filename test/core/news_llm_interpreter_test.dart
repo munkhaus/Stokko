@@ -17,9 +17,15 @@ void main() {
         publishedAtUtc: DateTime.utc(2026, 12, 8, 7, 30),
         sentimentScore: 1,
       ),
+      NewsHeadline(
+        title: 'EU regulators open pricing review into obesity drugs',
+        publisher: 'Financial Times',
+        publishedAtUtc: DateTime.utc(2026, 12, 8, 7, 0),
+        sentimentScore: -1,
+      ),
     ];
 
-    test('buildPrompt requests Danish summary when languageCode is da', () {
+    test('buildPrompt requests structured Danish output with themes and groups', () {
       final prompt = NewsLlmInterpreter.buildPrompt(
         symbol: 'NOVO-B.CO',
         companyName: 'Novo Nordisk B',
@@ -29,19 +35,36 @@ void main() {
       expect(prompt, contains('Novo Nordisk B (NOVO-B.CO)'));
       expect(prompt, contains('Danish'));
       expect(prompt, contains('SCORE:'));
+      expect(prompt, contains('STANCE:'));
+      expect(prompt, contains('THEME:'));
+      expect(prompt, contains('DRIVERS:'));
+      expect(prompt, contains('GROUPS:'));
       expect(prompt, contains('SUMMARY:'));
     });
 
-    test('parseResponse extracts clamped score and sanitized summary', () {
+    test('parseResponse extracts clamped score, stance, theme, drivers, and grouped headlines', () {
       final parsed = NewsLlmInterpreter.parseResponse(
-        'SCORE: 108\nSUMMARY: **Stærk opjustering** fra Novo Nordisk løfter forventningerne.\n',
+        'SCORE: 108\n'
+        'STANCE: BULLISH\n'
+        'THEME: EARNINGS\n'
+        'DRIVERS: Opjusteret årsforventning | Højere kursmål fra analytikere\n'
+        'GROUPS: 1:EARNINGS:+, 2:ANALYST:+, 3:RISK:-\n'
+        'SUMMARY: **Stærk opjustering** fra Novo Nordisk opvejer regulatorisk støj.\n',
         fallbackScore: 60,
+        headlines: sampleHeadlines,
       );
       expect(parsed, isNotNull);
       expect(parsed!.score, 95); // clamped to [5, 95]
+      expect(parsed.stance, NewsStance.bullish);
+      expect(parsed.primaryCategory, NewsCategory.earnings);
+      expect(parsed.keyDrivers, hasLength(2));
+      expect(parsed.groupedItems, hasLength(3));
+      expect(parsed.byCategory[NewsCategory.earnings], hasLength(1));
+      expect(parsed.byCategory[NewsCategory.analyst], hasLength(1));
+      expect(parsed.byCategory[NewsCategory.risk], hasLength(1));
       expect(
         parsed.summary,
-        'Stærk opjustering fra Novo Nordisk løfter forventningerne.',
+        'Stærk opjustering fra Novo Nordisk opvejer regulatorisk støj.',
       );
     });
 
@@ -56,27 +79,55 @@ void main() {
       );
     });
 
-    test('blendWithSummary combines 60% LLM + 40% lexicon score and attaches aiSummary', () {
+    test('blendWithSummary combines 60% LLM + 40% lexicon score and preserves systematic groups', () {
       final base = NewsSentimentSummary(
         symbol: 'NOVO-B.CO',
         score: 70,
         bullishCount: 2,
-        bearishCount: 0,
+        bearishCount: 1,
         headlines: sampleHeadlines,
         source: 'Google News RSS',
         updatedAtUtc: DateTime.utc(2026, 12, 8, 8, 5),
       );
-      const llm = NewsLlmAnalysis(
-        score: 85,
-        summary: 'Opjustering og stærkt Wegovy-salg styrker casen på kort sigt.',
-      );
+      final llm = NewsLlmInterpreter.parseResponse(
+        'SCORE: 85\n'
+        'STANCE: BULLISH\n'
+        'THEME: EARNINGS\n'
+        'DRIVERS: Opjustering | Stærkt Wegovy-salg\n'
+        'GROUPS: 1:EARNINGS:+, 2:ANALYST:+, 3:RISK:-\n'
+        'SUMMARY: Opjustering og stærkt Wegovy-salg styrker casen på kort sigt.\n',
+        fallbackScore: 70,
+        headlines: sampleHeadlines,
+      )!;
 
       final blended = NewsLlmInterpreter.blendWithSummary(base, llm);
       // 85 * 0.60 + 70 * 0.40 = 51 + 28 = 79
       expect(blended.score, 79);
       expect(blended.analyzedByLlm, isTrue);
       expect(blended.aiSummary, llm.summary);
+      expect(blended.structuredAnalysis, isNotNull);
+      expect(blended.structuredAnalysis!.byCategory.keys, contains(NewsCategory.earnings));
       expect(blended.source, contains('MediaPipe LLM'));
+    });
+
+    test('buildDeterministicAnalysis groups headlines into themes cleanly without LLM', () {
+      final base = NewsSentimentSummary(
+        symbol: 'NOVO-B.CO',
+        score: 65,
+        bullishCount: 2,
+        bearishCount: 1,
+        headlines: sampleHeadlines,
+        source: 'Google News RSS',
+        updatedAtUtc: DateTime.utc(2026, 12, 8, 8, 5),
+      );
+      final det = NewsLlmInterpreter.buildDeterministicAnalysis(
+        base,
+        isDanish: true,
+      );
+      expect(det.usedOnDeviceLlm, isFalse);
+      expect(det.groupedItems, hasLength(3));
+      expect(det.byCategory[NewsCategory.earnings], hasLength(1));
+      expect(det.byCategory[NewsCategory.analyst], hasLength(1));
     });
   });
 }

@@ -15,6 +15,7 @@ import '../../shared/widgets/fintech_visuals.dart';
 import '../../shared/widgets/signal_widgets.dart';
 import '../../shared/widgets/sparkline_chart.dart';
 import '../../shared/widgets/stokko_formatters.dart';
+import '../../shared/widgets/systematic_news_analysis_card.dart';
 
 /// Opens the Stock Detail & 1-2 Tap Paper Trade modal sheet.
 Future<void> showStockDetailSheet(
@@ -610,108 +611,10 @@ class _StockDetailSheetState extends State<StockDetailSheet> {
                     style: theme.textTheme.titleMedium,
                   ),
                   const SizedBox(height: 8),
-                  if (widget.controller.newsSentiment[quote.symbol]!.aiSummary !=
-                      null) ...[
-                    Container(
-                      key: const Key('detail_mediapipe_news_summary'),
-                      margin: const EdgeInsetsDirectional.only(bottom: 8),
-                      padding: const EdgeInsetsDirectional.all(12),
-                      decoration: BoxDecoration(
-                        color: scheme.primary.withValues(alpha: 0.08),
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(
-                          color: scheme.primary.withValues(alpha: 0.28),
-                        ),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Icon(
-                                Icons.auto_awesome_rounded,
-                                size: 16,
-                                color: scheme.primary,
-                              ),
-                              const SizedBox(width: 6),
-                              Expanded(
-                                child: Text(
-                                  l10n.newsLlmInsightTitle,
-                                  style: theme.textTheme.labelMedium?.copyWith(
-                                    color: scheme.primary,
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            widget.controller.newsSentiment[quote.symbol]!
-                                .aiSummary!,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: StokkoColors.ink(b),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                  ...widget.controller.newsSentiment[quote.symbol]!.headlines
-                      .take(4)
-                      .map((h) {
-                    final dotColor = h.sentimentScore > 0
-                        ? StokkoColors.positive(b)
-                        : (h.sentimentScore < 0
-                            ? StokkoColors.negative(b)
-                            : scheme.outline);
-                    return Padding(
-                      padding: const EdgeInsetsDirectional.only(bottom: 8),
-                      child: Card(
-                        child: Padding(
-                          padding: const EdgeInsetsDirectional.all(12),
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Padding(
-                                padding: const EdgeInsetsDirectional.only(
-                                  top: 6,
-                                  end: 10,
-                                ),
-                                child: Container(
-                                  width: 8,
-                                  height: 8,
-                                  decoration: BoxDecoration(
-                                    color: dotColor,
-                                    shape: BoxShape.circle,
-                                  ),
-                                ),
-                              ),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      h.title,
-                                      style: theme.textTheme.bodyMedium,
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      h.publisher,
-                                      style:
-                                          theme.textTheme.bodySmall?.copyWith(
-                                        color: scheme.onSurfaceVariant,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    );
-                  }),
+                  SystematicNewsAnalysisCard(
+                    summary: widget.controller.newsSentiment[quote.symbol]!,
+                    isDanish: widget.controller.locale.languageCode == 'da',
+                  ),
                 ],
                 const SizedBox(height: 12),
                 AppDisclaimerBanner(message: l10n.disclaimerShort),

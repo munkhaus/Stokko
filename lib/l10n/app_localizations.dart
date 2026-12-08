@@ -1387,6 +1387,96 @@ abstract class AppLocalizations {
   /// In da, this message translates to:
   /// **'MediaPipe Nyheds-tolkning'**
   String get newsLlmInsightTitle;
+
+  /// No description provided for @newsLlmAnalyzeNowCta.
+  ///
+  /// In da, this message translates to:
+  /// **'Analyser nyheder nu'**
+  String get newsLlmAnalyzeNowCta;
+
+  /// No description provided for @newsLlmAnalyzingNow.
+  ///
+  /// In da, this message translates to:
+  /// **'Analyserer nyheder...'**
+  String get newsLlmAnalyzingNow;
+
+  /// No description provided for @newsLlmResultsTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Systematisk nyhedstolkning'**
+  String get newsLlmResultsTitle;
+
+  /// No description provided for @newsLlmResultsEmpty.
+  ///
+  /// In da, this message translates to:
+  /// **'Ingen nyheder analyseret endnu. Tryk \'Analyser nyheder nu\' eller åbn en aktie for at se gruppering og konklusion.'**
+  String get newsLlmResultsEmpty;
+
+  /// No description provided for @newsLlmDriversLabel.
+  ///
+  /// In da, this message translates to:
+  /// **'Vigtigste drivere'**
+  String get newsLlmDriversLabel;
+
+  /// No description provided for @newsLlmGroupedByThemeLabel.
+  ///
+  /// In da, this message translates to:
+  /// **'Grupperet efter tema'**
+  String get newsLlmGroupedByThemeLabel;
+
+  /// No description provided for @newsStanceBullish.
+  ///
+  /// In da, this message translates to:
+  /// **'Positiv'**
+  String get newsStanceBullish;
+
+  /// No description provided for @newsStanceNeutral.
+  ///
+  /// In da, this message translates to:
+  /// **'Neutral'**
+  String get newsStanceNeutral;
+
+  /// No description provided for @newsStanceBearish.
+  ///
+  /// In da, this message translates to:
+  /// **'Negativ'**
+  String get newsStanceBearish;
+
+  /// No description provided for @newsCatEarnings.
+  ///
+  /// In da, this message translates to:
+  /// **'Regnskab & Guidance'**
+  String get newsCatEarnings;
+
+  /// No description provided for @newsCatAnalyst.
+  ///
+  /// In da, this message translates to:
+  /// **'Analytikere & Kursmål'**
+  String get newsCatAnalyst;
+
+  /// No description provided for @newsCatProduct.
+  ///
+  /// In da, this message translates to:
+  /// **'Produkt & Kontrakter'**
+  String get newsCatProduct;
+
+  /// No description provided for @newsCatMacro.
+  ///
+  /// In da, this message translates to:
+  /// **'Makro & Renter'**
+  String get newsCatMacro;
+
+  /// No description provided for @newsCatRisk.
+  ///
+  /// In da, this message translates to:
+  /// **'Risiko & Regulering'**
+  String get newsCatRisk;
+
+  /// No description provided for @newsCatGeneral.
+  ///
+  /// In da, this message translates to:
+  /// **'Øvrige nyheder'**
+  String get newsCatGeneral;
 }
 
 class _AppLocalizationsDelegate

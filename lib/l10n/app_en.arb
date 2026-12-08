@@ -214,5 +214,20 @@
   "newsLlmStatusUnsupported": "Android device only",
   "newsLlmDownloadCta": "Download MediaPipe model (~521 MB)",
   "newsLlmDeleteCta": "Delete model",
-  "newsLlmInsightTitle": "MediaPipe News Interpretation"
+  "newsLlmInsightTitle": "MediaPipe News Interpretation",
+  "newsLlmAnalyzeNowCta": "Analyze news now",
+  "newsLlmAnalyzingNow": "Analyzing news...",
+  "newsLlmResultsTitle": "Systematic News Interpretation",
+  "newsLlmResultsEmpty": "No news analyzed yet. Tap 'Analyze news now' or open any stock to view theme grouping and conclusion.",
+  "newsLlmDriversLabel": "Key drivers",
+  "newsLlmGroupedByThemeLabel": "Grouped by theme",
+  "newsStanceBullish": "Bullish",
+  "newsStanceNeutral": "Neutral",
+  "newsStanceBearish": "Bearish",
+  "newsCatEarnings": "Earnings & Guidance",
+  "newsCatAnalyst": "Analysts & Targets",
+  "newsCatProduct": "Product & Deals",
+  "newsCatMacro": "Macro & Rates",
+  "newsCatRisk": "Risk & Regulation",
+  "newsCatGeneral": "General News"
 }
