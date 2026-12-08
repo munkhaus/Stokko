@@ -610,6 +610,53 @@ class _StockDetailSheetState extends State<StockDetailSheet> {
                     style: theme.textTheme.titleMedium,
                   ),
                   const SizedBox(height: 8),
+                  if (widget.controller.newsSentiment[quote.symbol]!.aiSummary !=
+                      null) ...[
+                    Container(
+                      key: const Key('detail_mediapipe_news_summary'),
+                      margin: const EdgeInsetsDirectional.only(bottom: 8),
+                      padding: const EdgeInsetsDirectional.all(12),
+                      decoration: BoxDecoration(
+                        color: scheme.primary.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: scheme.primary.withValues(alpha: 0.28),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.auto_awesome_rounded,
+                                size: 16,
+                                color: scheme.primary,
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  l10n.newsLlmInsightTitle,
+                                  style: theme.textTheme.labelMedium?.copyWith(
+                                    color: scheme.primary,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            widget.controller.newsSentiment[quote.symbol]!
+                                .aiSummary!,
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              color: StokkoColors.ink(b),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                   ...widget.controller.newsSentiment[quote.symbol]!.headlines
                       .take(4)
                       .map((h) {

@@ -14,6 +14,7 @@ import '../domain/stock_quote.dart';
 import 'android_widget_bridge.dart';
 import 'live_market_client.dart';
 import 'market_intelligence_client.dart';
+import 'mediapipe_news_llm_service.dart';
 
 /// Timestamped transparent step emitted by Stokko's on-device strategy engine.
 class AiReasoningEntry {
@@ -40,6 +41,7 @@ class StokkoController extends ChangeNotifier {
     LocalPortfolioStore? store,
     LiveMarketClient? marketClient,
     MarketIntelligenceClient? intelligenceClient,
+    MediaPipeNewsLlmService? newsLlm,
     PaperPortfolioState? initialPortfolio,
     Locale initialLocale = const Locale('da'),
     ThemeMode initialThemeMode = ThemeMode.light,
@@ -47,6 +49,7 @@ class StokkoController extends ChangeNotifier {
         _marketClient = marketClient ?? LiveMarketClient(),
         _intelligenceClient =
             intelligenceClient ?? MarketIntelligenceClient(),
+        _newsLlm = newsLlm ?? const MediaPipeNewsLlmService(),
         _portfolio = initialPortfolio ?? PaperPortfolioState.initial(),
         _locale = initialLocale,
         _themeMode = initialThemeMode {
@@ -57,12 +60,14 @@ class StokkoController extends ChangeNotifier {
   final LocalPortfolioStore _store;
   final LiveMarketClient _marketClient;
   final MarketIntelligenceClient _intelligenceClient;
+  final MediaPipeNewsLlmService _newsLlm;
 
   PaperPortfolioState _portfolio;
   PaperPortfolioState? _undoSnapshot;
   FxRates _fxRates = FxRates.fallback;
   MacroContext _macroContext = MacroContext.fallback;
   MarketApiConfig _apiConfig = const MarketApiConfig();
+  NewsLlmStatus _newsLlmStatus = const NewsLlmStatus();
   late Map<String, StockQuote> _quotes;
   final Map<String, CompanyFundamentals> _fundamentals =
       <String, CompanyFundamentals>{};
@@ -75,6 +80,7 @@ class StokkoController extends ChangeNotifier {
   DateTime _lastEvaluationUtc = DateTime.now().toUtc();
   late LocalAiDecision _localAiDecision;
   Timer? _autoRefreshTimer;
+  Timer? _newsLlmPollTimer;
 
   Locale _locale;
   ThemeMode _themeMode;
@@ -85,6 +91,7 @@ class StokkoController extends ChangeNotifier {
   PaperPortfolioState get portfolio => _portfolio;
   FxRates get fxRates => _fxRates;
   MacroContext get macroContext => _macroContext;
+  NewsLlmStatus get newsLlmStatus => _newsLlmStatus;
   LocalAiDecision get localAiDecision => _localAiDecision;
   List<AiReasoningEntry> get reasoningLog =>
       List<AiReasoningEntry>.unmodifiable(_reasoningLog);
@@ -167,6 +174,7 @@ class StokkoController extends ChangeNotifier {
       _recomputeSignals();
       notifyListeners();
     }
+    unawaited(refreshNewsLlmStatus());
   }
 
   /// Completes onboarding with user's custom fictional wealth, currency, horizon, and profile.
@@ -479,6 +487,7 @@ class StokkoController extends ChangeNotifier {
   @override
   void dispose() {
     _autoRefreshTimer?.cancel();
+    _newsLlmPollTimer?.cancel();
     super.dispose();
   }
 
@@ -594,8 +603,39 @@ class StokkoController extends ChangeNotifier {
     await _persist();
   }
 
+  /// Queries Android MediaPipe LLM download/installation status.
+  Future<void> refreshNewsLlmStatus() async {
+    _newsLlmStatus = await _newsLlm.getStatus();
+    if (!_newsLlmStatus.downloading) {
+      _newsLlmPollTimer?.cancel();
+      _newsLlmPollTimer = null;
+    }
+    notifyListeners();
+  }
+
+  /// Starts downloading the public Qwen2.5-0.5B MediaPipe .task bundle on Android.
+  Future<void> downloadNewsLlmModel() async {
+    final started = await _newsLlm.startDownload();
+    if (!started) return;
+    await refreshNewsLlmStatus();
+    _newsLlmPollTimer?.cancel();
+    _newsLlmPollTimer = Timer.periodic(
+      const Duration(seconds: 1),
+      (_) => unawaited(refreshNewsLlmStatus()),
+    );
+  }
+
+  /// Removes the downloaded on-device MediaPipe model to reclaim storage.
+  Future<void> deleteNewsLlmModel() async {
+    _newsLlmPollTimer?.cancel();
+    _newsLlmPollTimer = null;
+    await _newsLlm.deleteModel();
+    await refreshNewsLlmStatus();
+  }
+
   /// Fetches live SEC EDGAR XBRL fundamentals, Yahoo/Google News RSS sentiment,
-  /// and optional Finnhub analyst consensus for a specific stock on demand.
+  /// optional Finnhub analyst consensus, and (when downloaded) runs the on-device
+  /// MediaPipe LLM to interpret financial news nuance.
   Future<void> refreshStockIntelligence(String symbol) async {
     final quote = _quotes[symbol];
     if (quote == null) return;
@@ -617,6 +657,28 @@ class StokkoController extends ChangeNotifier {
     if (changed) {
       _recomputeSignals();
       notifyListeners();
+    }
+
+    // If on-device MediaPipe LLM is installed, enrich news with nuanced interpretation.
+    if (news != null && _newsLlmStatus.isReady) {
+      final enriched = await _newsLlm.interpretNews(
+        symbol: symbol,
+        companyName: quote.name,
+        baseSummary: news,
+        languageCode: _locale.languageCode,
+      );
+      if (enriched != null) {
+        _newsSentiment[symbol] = enriched;
+        _appendReasoning(
+          category: 'analysis',
+          messageDa:
+              'MediaPipe-AI tolkede nyheder for $symbol (score ${enriched.score}/100): ${enriched.aiSummary}',
+          messageEn:
+              'MediaPipe AI interpreted $symbol news (score ${enriched.score}/100): ${enriched.aiSummary}',
+        );
+        _recomputeSignals();
+        notifyListeners();
+      }
     }
   }
 

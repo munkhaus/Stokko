@@ -656,4 +656,29 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get dayTradingRulesNote =>
       'Day Trading guardrails: Open exchanges only, max 12% per stock, auto -2% SL / +4% TP (1:2 R:R), and auto-halt at -3% daily loss.';
+
+  @override
+  String get newsLlmTitle => 'On-Device News AI (MediaPipe)';
+
+  @override
+  String get newsLlmDesc =>
+      'Optional compact language model (Qwen2.5-0.5B · ~521 MB) running 100% offline on your phone to read and interpret financial news nuance. Works fine without it too.';
+
+  @override
+  String get newsLlmStatusReady => 'Ready on device';
+
+  @override
+  String get newsLlmStatusOptional => 'Optional download';
+
+  @override
+  String get newsLlmStatusUnsupported => 'Android device only';
+
+  @override
+  String get newsLlmDownloadCta => 'Download MediaPipe model (~521 MB)';
+
+  @override
+  String get newsLlmDeleteCta => 'Delete model';
+
+  @override
+  String get newsLlmInsightTitle => 'MediaPipe News Interpretation';
 }

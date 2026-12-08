@@ -206,5 +206,13 @@
   "aiLearningResetCta": "Reset learning",
   "profileDayTradingTitle": "Day Trading",
   "profileDayTradingDesc": "Open markets only · Auto -2% Stop-Loss / +4% Take-Profit (1:2) · -3% daily loss limit.",
-  "dayTradingRulesNote": "Day Trading guardrails: Open exchanges only, max 12% per stock, auto -2% SL / +4% TP (1:2 R:R), and auto-halt at -3% daily loss."
+  "dayTradingRulesNote": "Day Trading guardrails: Open exchanges only, max 12% per stock, auto -2% SL / +4% TP (1:2 R:R), and auto-halt at -3% daily loss.",
+  "newsLlmTitle": "On-Device News AI (MediaPipe)",
+  "newsLlmDesc": "Optional compact language model (Qwen2.5-0.5B · ~521 MB) running 100% offline on your phone to read and interpret financial news nuance. Works fine without it too.",
+  "newsLlmStatusReady": "Ready on device",
+  "newsLlmStatusOptional": "Optional download",
+  "newsLlmStatusUnsupported": "Android device only",
+  "newsLlmDownloadCta": "Download MediaPipe model (~521 MB)",
+  "newsLlmDeleteCta": "Delete model",
+  "newsLlmInsightTitle": "MediaPipe News Interpretation"
 }

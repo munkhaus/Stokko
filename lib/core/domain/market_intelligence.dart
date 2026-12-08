@@ -107,7 +107,7 @@ class NewsHeadline {
   final int sentimentScore;
 }
 
-/// Aggregated deterministic headline sentiment for a stock.
+/// Aggregated financial news sentiment (deterministic lexicon + optional on-device MediaPipe LLM).
 class NewsSentimentSummary {
   const NewsSentimentSummary({
     required this.symbol,
@@ -117,17 +117,42 @@ class NewsSentimentSummary {
     required this.headlines,
     required this.source,
     required this.updatedAtUtc,
+    this.aiSummary,
+    this.analyzedByLlm = false,
   });
 
   final String symbol;
 
-  /// Deterministic 0-100 news sentiment score (50 = neutral).
+  /// 0-100 news sentiment score (50 = neutral).
   final int score;
   final int bullishCount;
   final int bearishCount;
   final List<NewsHeadline> headlines;
   final String source;
   final DateTime updatedAtUtc;
+
+  /// Optional concise plain-language interpretation from on-device MediaPipe LLM.
+  final String? aiSummary;
+  final bool analyzedByLlm;
+
+  NewsSentimentSummary copyWith({
+    int? score,
+    String? source,
+    String? aiSummary,
+    bool? analyzedByLlm,
+  }) {
+    return NewsSentimentSummary(
+      symbol: symbol,
+      score: score ?? this.score,
+      bullishCount: bullishCount,
+      bearishCount: bearishCount,
+      headlines: headlines,
+      source: source ?? this.source,
+      updatedAtUtc: updatedAtUtc,
+      aiSummary: aiSummary ?? this.aiSummary,
+      analyzedByLlm: analyzedByLlm ?? this.analyzedByLlm,
+    );
+  }
 }
 
 /// 100% deterministic financial headline sentiment analyzer (zero LLM hallucination).

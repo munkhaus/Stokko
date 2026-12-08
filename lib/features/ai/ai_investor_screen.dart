@@ -290,6 +290,108 @@ class AiInvestorScreen extends StatelessWidget {
                 },
               ),
 
+              // 2.75 Optional On-Device MediaPipe News AI (Qwen2.5-0.5B)
+              AppSectionHeader(title: l10n.newsLlmTitle),
+              Builder(
+                builder: (context) {
+                  final llm = controller.newsLlmStatus;
+                  final badgeColor = llm.isReady
+                      ? StokkoColors.positive(b)
+                      : llm.downloading
+                          ? scheme.primary
+                          : scheme.onSurfaceVariant;
+                  final statusText = llm.isReady
+                      ? l10n.newsLlmStatusReady
+                      : llm.downloading
+                          ? '${llm.progressPct}%'
+                          : llm.supported
+                              ? l10n.newsLlmStatusOptional
+                              : l10n.newsLlmStatusUnsupported;
+                  return Container(
+                    key: const Key('mediapipe_news_llm_card'),
+                    padding: const EdgeInsetsDirectional.all(14),
+                    decoration: BoxDecoration(
+                      color: StokkoColors.cardSurface(b),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: StokkoColors.hairline(b)),
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 6,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            Icon(
+                              Icons.auto_stories_outlined,
+                              size: 18,
+                              color: scheme.primary,
+                            ),
+                            Text(
+                              llm.modelName,
+                              style: theme.textTheme.labelLarge,
+                            ),
+                            Container(
+                              padding: const EdgeInsetsDirectional.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: badgeColor.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                statusText,
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color: badgeColor,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          l10n.newsLlmDesc,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                        if (llm.downloading) ...[
+                          const SizedBox(height: 10),
+                          LinearProgressIndicator(
+                            value: (llm.progressPct / 100.0).clamp(0.02, 1.0),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                        ] else if (llm.supported) ...[
+                          const SizedBox(height: 10),
+                          if (llm.isReady)
+                            OutlinedButton.icon(
+                              key: const Key('mediapipe_delete_model_button'),
+                              onPressed: controller.deleteNewsLlmModel,
+                              icon: const Icon(
+                                Icons.delete_outline_rounded,
+                                size: 18,
+                              ),
+                              label: Text(l10n.newsLlmDeleteCta),
+                            )
+                          else
+                            FilledButton.icon(
+                              key: const Key('mediapipe_download_model_button'),
+                              onPressed: controller.downloadNewsLlmModel,
+                              icon: const Icon(
+                                Icons.download_rounded,
+                                size: 18,
+                              ),
+                              label: Text(l10n.newsLlmDownloadCta),
+                            ),
+                        ],
+                      ],
+                    ),
+                  );
+                },
+              ),
+
               // 3. Exact Numerical Buy / Sell / Pause Rules
               AppSectionHeader(title: l10n.aiRulesTitle),
               Container(

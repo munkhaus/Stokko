@@ -6,8 +6,14 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
+    private var newsLlmManager: MediaPipeNewsLlmManager? = null
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        val llmManager = MediaPipeNewsLlmManager(applicationContext).also {
+            newsLlmManager = it
+        }
+
         MethodChannel(
             flutterEngine.dartExecutor.binaryMessenger,
             "com.munkhaus.stokko/widget"
@@ -46,5 +52,32 @@ class MainActivity : FlutterActivity() {
                 result.notImplemented()
             }
         }
+
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "com.munkhaus.stokko/news_llm"
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "getStatus" -> result.success(llmManager.getStatusMap())
+                "downloadModel" -> result.success(llmManager.startDownload())
+                "deleteModel" -> result.success(llmManager.deleteModel())
+                "analyzeHeadlines" -> {
+                    val prompt = call.argument<String>("prompt") ?: ""
+                    if (prompt.isBlank()) {
+                        result.success(null)
+                    } else {
+                        llmManager.analyzePrompt(prompt) { response ->
+                            result.success(response)
+                        }
+                    }
+                }
+                else -> result.notImplemented()
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        newsLlmManager?.close()
+        super.onDestroy()
     }
 }
