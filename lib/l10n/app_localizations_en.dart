@@ -321,10 +321,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get resetWealthCta => 'Reset wealth';
 
   @override
-  String get feeToggleTitle => 'Realistic simulated brokerage fee';
+  String get feeToggleTitle => 'Realistic brokerage & FX fees';
 
   @override
-  String get feeToggleSubtitle => '0.10% (min. 29 kr. / \$1) + 0.05% spread';
+  String get feeToggleSubtitle =>
+      '0.10–0.15% commission (min. 29 kr. / \$2) + 0.25% FX + UK/FR duty';
 
   @override
   String get freeApisTitle => 'Free Live Quote APIs';

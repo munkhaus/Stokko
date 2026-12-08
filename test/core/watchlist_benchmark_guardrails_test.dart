@@ -304,5 +304,73 @@ void main() {
         isFalse,
       );
     });
+
+    test('calculateTradeFeeMinor models DK kurtage, 0.25% FX fee, and UK 0.50% Stamp Duty accurately', () {
+      final quotes = SeedMarketCatalog.buildDefaultQuotes();
+      final novo = quotes['NOVO-B.CO']!;
+      final nvda = quotes['NVDA']!;
+      final azn = quotes['AZN.L']!;
+
+      // 10,000 DKK domestic Danish buy: min 29 kr. kurtage, 0 kr. FX fee
+      final dkFee = PaperTradingEngine.calculateTradeFeeMinor(
+        grossBaseMinor: 1000000,
+        quote: novo,
+        baseCurrency: PortfolioCurrency.dkk,
+        side: TradeSide.buy,
+        feeEnabled: true,
+      );
+      expect(dkFee, 2900);
+
+      // 40,000 DKK US stock buy: 0.15% (60 kr.) + 0.25% FX (100 kr.) = 160 kr.
+      final usFee = PaperTradingEngine.calculateTradeFeeMinor(
+        grossBaseMinor: 4000000,
+        quote: nvda,
+        baseCurrency: PortfolioCurrency.dkk,
+        side: TradeSide.buy,
+        feeEnabled: true,
+      );
+      expect(usFee, 6000 + 10000);
+
+      // 40,000 DKK UK (.L) buy includes 0.50% UK Stamp Duty (200 kr.) on top
+      final ukBuyFee = PaperTradingEngine.calculateTradeFeeMinor(
+        grossBaseMinor: 4000000,
+        quote: azn,
+        baseCurrency: PortfolioCurrency.dkk,
+        side: TradeSide.buy,
+        feeEnabled: true,
+      );
+      final ukSellFee = PaperTradingEngine.calculateTradeFeeMinor(
+        grossBaseMinor: 4000000,
+        quote: azn,
+        baseCurrency: PortfolioCurrency.dkk,
+        side: TradeSide.sell,
+        feeEnabled: true,
+      );
+      expect(ukBuyFee, 6000 + 10000 + 20000);
+      expect(ukSellFee, 6000 + 10000);
+    });
+
+    test('buildWealthPlan rejects micro-trades where minimum kurtage exceeds 1.5% hurdle', () {
+      final quotes = SeedMarketCatalog.buildDefaultQuotes();
+      final assessments = <String, StockSignalAssessment>{
+        for (final q in quotes.values)
+          q.symbol: QuantitativeSignalEngine.evaluate(
+            q,
+            InvestmentHorizon.mediumTerm,
+          ),
+      };
+      // Tiny 1,500 DKK portfolio: 29 kr. min fee is >1.9% even on full balance -> blocked!
+      final tinyState = PaperPortfolioState.initial(
+        currency: PortfolioCurrency.dkk,
+        startingCapitalMinor: 150000,
+      );
+      final plan = PaperTradingEngine.buildWealthPlan(
+        state: tinyState,
+        quotes: quotes,
+        assessments: assessments,
+        fx: FxRates.fallback,
+      );
+      expect(plan, isEmpty);
+    });
   });
 }

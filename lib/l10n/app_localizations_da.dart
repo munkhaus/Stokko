@@ -320,10 +320,11 @@ class AppLocalizationsDa extends AppLocalizations {
   String get resetWealthCta => 'Nulstil formue';
 
   @override
-  String get feeToggleTitle => 'Realistisk simuleret kurtage';
+  String get feeToggleTitle => 'Realistisk kurtage & valutagebyr';
 
   @override
-  String get feeToggleSubtitle => '0,10% (min. 29 kr. / \$1) + 0,05% spread';
+  String get feeToggleSubtitle =>
+      '0,10–0,15% kurtage (min. 29 kr.) + 0,25% valuta + UK/FR børsskat';
 
   @override
   String get freeApisTitle => 'Gratis Live Kurs-API\'er';

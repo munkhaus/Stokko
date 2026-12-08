@@ -701,13 +701,13 @@ abstract class AppLocalizations {
   /// No description provided for @feeToggleTitle.
   ///
   /// In da, this message translates to:
-  /// **'Realistisk simuleret kurtage'**
+  /// **'Realistisk kurtage & valutagebyr'**
   String get feeToggleTitle;
 
   /// No description provided for @feeToggleSubtitle.
   ///
   /// In da, this message translates to:
-  /// **'0,10% (min. 29 kr. / \$1) + 0,05% spread'**
+  /// **'0,10–0,15% kurtage (min. 29 kr.) + 0,25% valuta + UK/FR børsskat'**
   String get feeToggleSubtitle;
 
   /// No description provided for @freeApisTitle.

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:kit_core_domain/kit_core_domain.dart';
 
+import 'broker_fee_model.dart';
 import 'currency.dart';
 import 'investment_profile.dart';
 import 'signal_engine.dart';
@@ -537,17 +538,38 @@ class PaperPortfolioState {
 
 /// Deterministic paper-trading execution engine & wealth optimizer.
 abstract final class PaperTradingEngine {
-  static const int defaultFeeBps = 10; // 0.10%
-  static const int defaultSlippageBps = 5; // 0.05%
+  static const int defaultSlippageBps = BrokerFeeModel.defaultSlippageBps;
 
-  static int minFeeMinorFor(PortfolioCurrency currency) => switch (currency) {
-        PortfolioCurrency.dkk => 2900, // 29.00 kr.
-        PortfolioCurrency.usd => 100, // $1.00
-        PortfolioCurrency.eur => 100, // €1.00
-        PortfolioCurrency.gbp => 100, // £1.00
-        PortfolioCurrency.sek => 3900, // 39.00 kr
-        PortfolioCurrency.nok => 3900, // 39.00 kr
-      };
+  static int minFeeMinorFor(PortfolioCurrency currency) =>
+      BrokerFeeModel.minFeeMinorFor(currency);
+
+  static int calculateTradeFeeMinor({
+    required int grossBaseMinor,
+    required StockQuote quote,
+    required PortfolioCurrency baseCurrency,
+    required TradeSide side,
+    required bool feeEnabled,
+  }) =>
+      BrokerFeeModel.calculateTradeFeeMinor(
+        grossBaseMinor: grossBaseMinor,
+        quote: quote,
+        baseCurrency: baseCurrency,
+        isBuy: side == TradeSide.buy,
+        feeEnabled: feeEnabled,
+      );
+
+  static double roundTripFeeDragPct({
+    required int tradeValueBaseMinor,
+    required StockQuote quote,
+    required PortfolioCurrency baseCurrency,
+    required bool feeEnabled,
+  }) =>
+      BrokerFeeModel.roundTripFeeDragPct(
+        tradeValueBaseMinor: tradeValueBaseMinor,
+        quote: quote,
+        baseCurrency: baseCurrency,
+        feeEnabled: feeEnabled,
+      );
 
   static OrderPreview previewOrder({
     required PaperPortfolioState state,
@@ -583,12 +605,13 @@ abstract final class PaperTradingEngine {
     }
 
     final grossBaseMinor = (cleanShares * fillBaseMinor).round();
-    final feeBaseMinor = state.feeEnabled
-        ? math.max(
-            minFeeMinorFor(state.baseCurrency),
-            (grossBaseMinor * defaultFeeBps / 10000.0).round(),
-          )
-        : 0;
+    final feeBaseMinor = calculateTradeFeeMinor(
+      grossBaseMinor: grossBaseMinor,
+      quote: quote,
+      baseCurrency: state.baseCurrency,
+      side: side,
+      feeEnabled: state.feeEnabled,
+    );
     final netBaseMinor = side == TradeSide.buy
         ? grossBaseMinor + feeBaseMinor
         : math.max(0, grossBaseMinor - feeBaseMinor);
@@ -787,11 +810,28 @@ abstract final class PaperTradingEngine {
             double.parse((excessMinor / liveBase).toStringAsFixed(2)),
           );
           if (sharesToSell > 0) {
+            final grossSellMinor = (sharesToSell * liveBase).round();
+            final sellFeeMinor = calculateTradeFeeMinor(
+              grossBaseMinor: grossSellMinor,
+              quote: q,
+              baseCurrency: state.baseCurrency,
+              side: TradeSide.sell,
+              feeEnabled: state.feeEnabled,
+            );
+            final sellFeePct = grossSellMinor > 0
+                ? (sellFeeMinor / grossSellMinor) * 100.0
+                : 0.0;
+            // Skip tiny non-urgent trims where fees eat > 2.0% of the trade.
+            if (a.stance != SignalStance.sell &&
+                state.feeEnabled &&
+                sellFeePct > 2.0) {
+              continue;
+            }
             suggestions.add(
               WealthActionSuggestion(
                 symbol: pos.symbol,
                 side: TradeSide.sell,
-                suggestedAmountBaseMinor: (sharesToSell * liveBase).round(),
+                suggestedAmountBaseMinor: grossSellMinor,
                 suggestedShares: sharesToSell,
                 signalScore: a.score,
                 stance: a.stance,
@@ -830,22 +870,53 @@ abstract final class PaperTradingEngine {
 
       final targetVal = (totalWealth * (a.targetAllocationPct / 100.0)).round();
       final gapMinor = math.max(0, targetVal - currentVal);
-      final feeBuffer = state.feeEnabled ? minFeeMinorFor(state.baseCurrency) : 0;
-      final budgetMinor = math.min(gapMinor, math.max(0, deployableCash - feeBuffer));
+      final estFeeMinor = calculateTradeFeeMinor(
+        grossBaseMinor: math.min(gapMinor, deployableCash),
+        quote: q,
+        baseCurrency: state.baseCurrency,
+        side: TradeSide.buy,
+        feeEnabled: state.feeEnabled,
+      );
+      final budgetMinor =
+          math.min(gapMinor, math.max(0, deployableCash - estFeeMinor));
       if (budgetMinor < liveBase * 0.25) continue;
 
       final sharesToBuy =
           double.parse((budgetMinor / liveBase).toStringAsFixed(2));
       if (sharesToBuy <= 0) continue;
 
-      final spent = (sharesToBuy * liveBase).round() + feeBuffer;
+      final grossBuyMinor = (sharesToBuy * liveBase).round();
+      final buyFeeMinor = calculateTradeFeeMinor(
+        grossBaseMinor: grossBuyMinor,
+        quote: q,
+        baseCurrency: state.baseCurrency,
+        side: TradeSide.buy,
+        feeEnabled: state.feeEnabled,
+      );
+      if (state.feeEnabled && grossBuyMinor > 0) {
+        final oneWayFeePct = (buyFeeMinor / grossBuyMinor) * 100.0;
+        final roundTripPct = roundTripFeeDragPct(
+          tradeValueBaseMinor: grossBuyMinor,
+          quote: q,
+          baseCurrency: state.baseCurrency,
+          feeEnabled: true,
+        );
+        // Fee-aware hurdle: skip micro-orders (>1.5% 1-way fee) or trades
+        // whose expected horizon upside does not clear round-trip fees + 1.0%.
+        if (oneWayFeePct > 1.5 ||
+            a.expectedHorizonReturnPct <= roundTripPct + 1.0) {
+          continue;
+        }
+      }
+
+      final spent = grossBuyMinor + buyFeeMinor;
       deployableCash = math.max(0, deployableCash - spent);
 
       suggestions.add(
         WealthActionSuggestion(
           symbol: a.symbol,
           side: TradeSide.buy,
-          suggestedAmountBaseMinor: (sharesToBuy * liveBase).round(),
+          suggestedAmountBaseMinor: grossBuyMinor,
           suggestedShares: sharesToBuy,
           signalScore: a.score,
           stance: a.stance,
