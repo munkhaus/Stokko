@@ -14,6 +14,7 @@ import '../../shared/widgets/fintech_visuals.dart';
 import '../../shared/widgets/profile_selector_sheet.dart';
 import '../../shared/widgets/signal_widgets.dart';
 import '../../shared/widgets/sparkline_chart.dart';
+import '../../shared/widgets/stokko_formatters.dart';
 import '../trade/stock_detail_sheet.dart';
 
 enum _AdviceBucket { buy, hold, sell }
@@ -705,6 +706,19 @@ class _AdviceActionRow extends StatelessWidget {
                   ),
                 ),
               ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              StokkoLabels.decisionExplanation(
+                l10n,
+                assessment,
+                isDanish: controller.locale.languageCode == 'da',
+              ),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
             ),
           ],
         ),

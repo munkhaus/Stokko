@@ -6,6 +6,7 @@ import 'package:kit_ui/kit_ui.dart';
 
 import '../../core/domain/currency.dart';
 import '../../core/domain/paper_portfolio.dart';
+import '../../core/domain/signal_engine.dart';
 import '../../core/domain/stock_quote.dart';
 import '../../core/theme/stokko_theme.dart';
 import '../../core/services/stokko_controller.dart';
@@ -269,6 +270,15 @@ class _StockDetailSheetState extends State<StockDetailSheet> {
                 FreshnessChip(
                   providerName: quote.providerName,
                   freshness: quote.freshness,
+                ),
+                const SizedBox(height: 12),
+                _buildDecisionExplanationCard(
+                  context: context,
+                  assessment: assessment,
+                  l10n: l10n,
+                  theme: theme,
+                  scheme: scheme,
+                  b: b,
                 ),
                 const SizedBox(height: 12),
                 Card(
@@ -652,6 +662,89 @@ class _StockDetailSheetState extends State<StockDetailSheet> {
           },
         );
       },
+    );
+  }
+
+  Widget _buildDecisionExplanationCard({
+    required BuildContext context,
+    required StockSignalAssessment assessment,
+    required AppLocalizations l10n,
+    required ThemeData theme,
+    required ColorScheme scheme,
+    required Brightness b,
+  }) {
+    final isDa = widget.controller.locale.languageCode == 'da';
+    final stanceColor = StokkoLabels.stanceColor(context, assessment.stance);
+    final stanceLabel = StokkoLabels.stanceLabel(l10n, assessment.stance);
+    final summary = StokkoLabels.decisionExplanation(
+      l10n,
+      assessment,
+      isDanish: isDa,
+    );
+    final sorted = List<SignalFactor>.from(assessment.factors)
+      ..sort((a, c) => c.score.compareTo(a.score));
+    final bullish = sorted.where((f) => f.isBullish).take(2).toList();
+    final watchout = sorted.isNotEmpty && !sorted.last.isBullish
+        ? sorted.last
+        : null;
+
+    return Container(
+      key: const Key('detail_decision_explanation_card'),
+      padding: const EdgeInsetsDirectional.all(14),
+      decoration: BoxDecoration(
+        color: stanceColor.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: stanceColor.withValues(alpha: 0.30)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.lightbulb_outline_rounded, size: 18, color: stanceColor),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  '${l10n.whyDecisionTitle} · $stanceLabel',
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: stanceColor,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            summary,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: StokkoColors.ink(b),
+            ),
+          ),
+          if (bullish.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text(
+              '${l10n.decisionDriversLabel}: '
+              '${bullish.map((f) => '${StokkoLabels.factorName(l10n, f.id)} (${f.metricValue})').join(' · ')}',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: StokkoColors.positive(b),
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+          if (watchout != null) ...[
+            const SizedBox(height: 4),
+            Text(
+              '${l10n.decisionWatchoutLabel}: '
+              '${StokkoLabels.factorName(l10n, watchout.id)} (${watchout.metricValue})',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: StokkoColors.warning(b),
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 

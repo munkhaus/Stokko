@@ -527,4 +527,13 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get startBaselineLabel => 'Start';
+
+  @override
+  String get whyDecisionTitle => 'Hvorfor denne vurdering?';
+
+  @override
+  String get decisionDriversLabel => 'Det trækker op';
+
+  @override
+  String get decisionWatchoutLabel => 'Vær opmærksom på';
 }
