@@ -180,6 +180,27 @@ class _MarketScreenState extends State<MarketScreen> {
               ],
             ),
           ),
+          if (_filter == _MarketFilter.watchlist) ...[
+            const SizedBox(height: 10),
+            OutlinedButton.icon(
+              key: const Key('market_ai_pick_favorites_button'),
+              onPressed: () async {
+                final messenger = ScaffoldMessenger.of(context);
+                final picked = await widget.controller.applyAiFavoritePicks();
+                if (!context.mounted || picked.isEmpty) return;
+                messenger.clearSnackBars();
+                messenger.showSnackBar(
+                  SnackBar(
+                    content: Text(
+                      '${l10n.aiPickedFavoritesNotice} (${picked.length})',
+                    ),
+                  ),
+                );
+              },
+              icon: const Icon(Icons.auto_awesome_rounded, size: 18),
+              label: Text(l10n.aiPickFavoritesCta),
+            ),
+          ],
           const SizedBox(height: 14),
           // Clean single-surface architectural stock ledger (zero boxy clutter).
           Container(
@@ -215,9 +236,11 @@ class _MarketScreenState extends State<MarketScreen> {
     ColorScheme scheme,
     Brightness b,
   ) {
+    final l10n = AppLocalizations.of(context)!;
     final assessment = widget.controller.assessments[quote.symbol]!;
     final isUp = quote.changeMinor >= 0;
     final color = isUp ? StokkoColors.positive(b) : StokkoColors.negative(b);
+    final isFav = widget.controller.isWatchlisted(quote.symbol);
 
     return InkWell(
       key: Key('market_tile_${quote.symbol}'),
@@ -255,8 +278,21 @@ class _MarketScreenState extends State<MarketScreen> {
                     ],
                   ),
                 ),
-                const SizedBox(width: 8),
                 SparklineChart(values: quote.closeSeries, color: color),
+                IconButton(
+                  key: Key('market_star_${quote.symbol}'),
+                  tooltip: l10n.filterWatchlist,
+                  icon: Icon(
+                    isFav ? Icons.star_rounded : Icons.star_border_rounded,
+                    color: isFav
+                        ? StokkoColors.warning(b)
+                        : scheme.onSurfaceVariant,
+                  ),
+                  onPressed: () {
+                    HapticFeedback.selectionClick();
+                    widget.controller.toggleWatchlist(quote.symbol);
+                  },
+                ),
               ],
             ),
             const SizedBox(height: 10),
