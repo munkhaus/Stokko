@@ -189,5 +189,10 @@
   "aiRuleBuyTitle": "Hvornår den køber",
   "aiRuleSellTitle": "Hvornår den sælger / reducerer",
   "aiRulePauseTitle": "Hvornår den holder pause",
-  "aiReasoningLogTitle": "Live tænkelog (seneste skridt)"
+  "aiReasoningLogTitle": "Live tænkelog (seneste skridt)",
+  "marketOpenLabel": "Åben",
+  "marketClosedLabel": "Lukket",
+  "marketOpenFullLabel": "Børs åben · Live kurser",
+  "marketClosedFullLabel": "Børs lukket · Seneste lukkekurs",
+  "filterOpenMarkets": "Åbne nu"
 }

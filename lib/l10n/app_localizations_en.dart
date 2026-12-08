@@ -601,4 +601,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiReasoningLogTitle => 'Live reasoning log (recent steps)';
+
+  @override
+  String get marketOpenLabel => 'Open';
+
+  @override
+  String get marketClosedLabel => 'Closed';
+
+  @override
+  String get marketOpenFullLabel => 'Market open · Live quotes';
+
+  @override
+  String get marketClosedFullLabel => 'Market closed · Last close';
+
+  @override
+  String get filterOpenMarkets => 'Open now';
 }

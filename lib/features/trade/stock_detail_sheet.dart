@@ -266,10 +266,21 @@ class _StockDetailSheetState extends State<StockDetailSheet> {
                     SignalBadge(assessment: assessment, compact: true),
                   ],
                 ),
-                const SizedBox(height: 4),
-                FreshnessChip(
-                  providerName: quote.providerName,
-                  freshness: quote.freshness,
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    MarketStatusPill(
+                      isOpen: quote.isMarketOpenNow,
+                      detailed: true,
+                    ),
+                    FreshnessChip(
+                      providerName: quote.providerName,
+                      freshness: quote.freshness,
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 12),
                 _buildDecisionExplanationCard(

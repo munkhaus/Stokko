@@ -601,4 +601,19 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get aiReasoningLogTitle => 'Live tænkelog (seneste skridt)';
+
+  @override
+  String get marketOpenLabel => 'Åben';
+
+  @override
+  String get marketClosedLabel => 'Lukket';
+
+  @override
+  String get marketOpenFullLabel => 'Børs åben · Live kurser';
+
+  @override
+  String get marketClosedFullLabel => 'Børs lukket · Seneste lukkekurs';
+
+  @override
+  String get filterOpenMarkets => 'Åbne nu';
 }

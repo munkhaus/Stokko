@@ -245,3 +245,64 @@ class FreshnessChip extends StatelessWidget {
     );
   }
 }
+
+/// Compact pill clearly indicating whether an asset's exchange is currently open
+/// (receiving live quotes) or closed (showing last close).
+class MarketStatusPill extends StatelessWidget {
+  const MarketStatusPill({
+    super.key,
+    required this.isOpen,
+    this.detailed = false,
+  });
+
+  final bool isOpen;
+  final bool detailed;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final b = theme.brightness;
+    final color = isOpen
+        ? StokkoColors.positive(b)
+        : theme.colorScheme.onSurfaceVariant;
+    final label = detailed
+        ? (isOpen ? l10n.marketOpenFullLabel : l10n.marketClosedFullLabel)
+        : (isOpen ? l10n.marketOpenLabel : l10n.marketClosedLabel);
+
+    return Container(
+      padding: const EdgeInsetsDirectional.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: isOpen
+            ? color.withValues(alpha: 0.14)
+            : StokkoColors.subtleTrack(b),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(
+              color: color,
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 5),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: color,
+                fontWeight: isOpen ? FontWeight.w700 : FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

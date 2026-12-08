@@ -14,6 +14,7 @@ import '../trade/stock_detail_sheet.dart';
 
 enum _MarketFilter {
   all,
+  openNow,
   watchlist,
   danish,
   nordic,
@@ -75,6 +76,7 @@ class _MarketScreenState extends State<MarketScreen> {
       final assessment = widget.controller.assessments[q.symbol];
       final matchesFilter = switch (_filter) {
         _MarketFilter.all => true,
+        _MarketFilter.openNow => q.isMarketOpenNow,
         _MarketFilter.watchlist => widget.controller.isWatchlisted(q.symbol),
         _MarketFilter.danish => q.category == MarketCategory.danishC25,
         _MarketFilter.nordic => q.category == MarketCategory.nordic,
@@ -157,6 +159,8 @@ class _MarketScreenState extends State<MarketScreen> {
             child: Row(
               children: [
                 _marketPill(_MarketFilter.all, l10n.filterAll),
+                const SizedBox(width: 8),
+                _marketPill(_MarketFilter.openNow, '● ${l10n.filterOpenMarkets}'),
                 const SizedBox(width: 8),
                 _marketPill(_MarketFilter.watchlist, '★ ${l10n.filterWatchlist}'),
                 const SizedBox(width: 8),
@@ -267,6 +271,7 @@ class _MarketScreenState extends State<MarketScreen> {
                 ),
                 ChangePill(changePct: quote.changePct),
                 SignalBadge(assessment: assessment, compact: true),
+                MarketStatusPill(isOpen: quote.isMarketOpenNow),
               ],
             ),
           ],

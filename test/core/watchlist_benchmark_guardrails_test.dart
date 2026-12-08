@@ -227,5 +227,82 @@ void main() {
         closeTo(state.totalWealthMinor(upQuotes, FxRates.fallback) / 100.0, 0.01),
       );
     });
+
+    test('MarketHoursEvaluator accurately identifies open vs closed global exchanges', () {
+      // Wednesday Dec 9, 2026 at 10:00 UTC (winter CET = 11:00, EST = 05:00, JST = 19:00)
+      final wedMorningUtc = DateTime.utc(2026, 12, 9, 10, 0);
+      expect(
+        MarketHoursEvaluator.isExchangeOpen(
+          symbol: 'NOVO-B.CO',
+          exchange: 'OMXC',
+          nowUtc: wedMorningUtc,
+        ),
+        isTrue,
+      );
+      expect(
+        MarketHoursEvaluator.isExchangeOpen(
+          symbol: 'AZN.L',
+          exchange: 'LSE',
+          nowUtc: wedMorningUtc,
+        ),
+        isTrue,
+      );
+      expect(
+        MarketHoursEvaluator.isExchangeOpen(
+          symbol: 'NVDA',
+          exchange: 'NASDAQ',
+          nowUtc: wedMorningUtc,
+        ),
+        isFalse,
+      );
+
+      // Wednesday Dec 9, 2026 at 17:00 UTC (US 12:00 EST open; Copenhagen 18:00 CET closed)
+      final wedAfternoonUtc = DateTime.utc(2026, 12, 9, 17, 0);
+      expect(
+        MarketHoursEvaluator.isExchangeOpen(
+          symbol: 'NVDA',
+          exchange: 'NASDAQ',
+          nowUtc: wedAfternoonUtc,
+        ),
+        isTrue,
+      );
+      expect(
+        MarketHoursEvaluator.isExchangeOpen(
+          symbol: 'NOVO-B.CO',
+          exchange: 'OMXC',
+          nowUtc: wedAfternoonUtc,
+        ),
+        isFalse,
+      );
+
+      // Wednesday Dec 9, 2026 at 02:00 UTC (Tokyo 11:00 JST open)
+      expect(
+        MarketHoursEvaluator.isExchangeOpen(
+          symbol: '7203.T',
+          exchange: 'TYO',
+          nowUtc: DateTime.utc(2026, 12, 9, 2, 0),
+        ),
+        isTrue,
+      );
+
+      // Saturday Dec 12, 2026 at 15:00 UTC (all closed on weekends)
+      final saturdayUtc = DateTime.utc(2026, 12, 12, 15, 0);
+      expect(
+        MarketHoursEvaluator.isExchangeOpen(
+          symbol: 'NOVO-B.CO',
+          exchange: 'OMXC',
+          nowUtc: saturdayUtc,
+        ),
+        isFalse,
+      );
+      expect(
+        MarketHoursEvaluator.isExchangeOpen(
+          symbol: 'NVDA',
+          exchange: 'NASDAQ',
+          nowUtc: saturdayUtc,
+        ),
+        isFalse,
+      );
+    });
   });
 }
