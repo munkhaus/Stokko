@@ -89,6 +89,27 @@ class EngineActivityBottomBar extends StatelessWidget {
                     ),
                   ),
                   const SizedBox(width: 8),
+                  if (controller.isRealtimeStreamActive) ...[
+                    Container(
+                      key: const Key('engine_live_stream_badge'),
+                      padding: const EdgeInsetsDirectional.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: liveColor.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        '⚡ LIVE',
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: liveColor,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                  ],
                   Text(
                     l10n.enginePopupOpenLabel,
                     style: theme.textTheme.labelMedium?.copyWith(
