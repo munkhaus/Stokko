@@ -161,10 +161,37 @@ class _TradesAndSettingsScreenState extends State<TradesAndSettingsScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
-                                '${isBuy ? l10n.buyTab : l10n.sellTab} · ${t.symbol}',
-                                style: theme.textTheme.titleMedium
-                                    ?.copyWith(color: sideColor),
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 4,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  Text(
+                                    '${isBuy ? l10n.buyTab : l10n.sellTab} · ${t.symbol}',
+                                    style: theme.textTheme.titleMedium
+                                        ?.copyWith(color: sideColor),
+                                  ),
+                                  if (t.executedByAi)
+                                    Container(
+                                      padding:
+                                          const EdgeInsetsDirectional.symmetric(
+                                        horizontal: 7,
+                                        vertical: 2,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: scheme.primary
+                                            .withValues(alpha: 0.14),
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      child: Text(
+                                        '✦ ${l10n.aiTradeBadgeLabel}',
+                                        style: theme.textTheme.labelMedium
+                                            ?.copyWith(
+                                          color: scheme.primary,
+                                        ),
+                                      ),
+                                    ),
+                                ],
                               ),
                               Text(
                                 '${t.shares.toStringAsFixed(2)} ${l10n.sharesUnit} @ ${MoneyFormatter.format(t.executionPriceNativeMinor, t.nativeCurrency)}',
@@ -172,6 +199,15 @@ class _TradesAndSettingsScreenState extends State<TradesAndSettingsScreen> {
                                   color: scheme.onSurfaceVariant,
                                 ),
                               ),
+                              if (t.decisionRationale.isNotEmpty) ...[
+                                const SizedBox(height: 3),
+                                Text(
+                                  t.decisionRationale,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
                             ],
                           ),
                         ),

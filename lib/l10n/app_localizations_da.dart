@@ -616,4 +616,7 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get filterOpenMarkets => 'Åbne nu';
+
+  @override
+  String get aiTradeBadgeLabel => 'AI-handel';
 }

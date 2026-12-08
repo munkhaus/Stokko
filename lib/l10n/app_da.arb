@@ -194,5 +194,6 @@
   "marketClosedLabel": "Lukket",
   "marketOpenFullLabel": "Børs åben · Live kurser",
   "marketClosedFullLabel": "Børs lukket · Seneste lukkekurs",
-  "filterOpenMarkets": "Åbne nu"
+  "filterOpenMarkets": "Åbne nu",
+  "aiTradeBadgeLabel": "AI-handel"
 }

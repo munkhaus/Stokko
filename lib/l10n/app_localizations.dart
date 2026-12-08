@@ -1267,6 +1267,12 @@ abstract class AppLocalizations {
   /// In da, this message translates to:
   /// **'Åbne nu'**
   String get filterOpenMarkets;
+
+  /// No description provided for @aiTradeBadgeLabel.
+  ///
+  /// In da, this message translates to:
+  /// **'AI-handel'**
+  String get aiTradeBadgeLabel;
 }
 
 class _AppLocalizationsDelegate
