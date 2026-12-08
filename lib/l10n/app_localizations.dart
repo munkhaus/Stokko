@@ -1273,6 +1273,18 @@ abstract class AppLocalizations {
   /// In da, this message translates to:
   /// **'AI-handel'**
   String get aiTradeBadgeLabel;
+
+  /// No description provided for @aiPickFavoritesCta.
+  ///
+  /// In da, this message translates to:
+  /// **'Lad AI markere top-favoritter'**
+  String get aiPickFavoritesCta;
+
+  /// No description provided for @aiPickedFavoritesNotice.
+  ///
+  /// In da, this message translates to:
+  /// **'AI tilføjede top-favoritter til din liste'**
+  String get aiPickedFavoritesNotice;
 }
 
 class _AppLocalizationsDelegate

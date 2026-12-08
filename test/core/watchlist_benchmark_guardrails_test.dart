@@ -372,5 +372,22 @@ void main() {
       );
       expect(plan, isEmpty);
     });
+
+    test('applyAiFavoritePicks stars top-scoring Buy stocks and logs AI reasoning', () async {
+      final offlineHttp = MockClient((_) async => http.Response('Offline', 503));
+      final ctrl = StokkoController(
+        store: InMemoryPortfolioStore(),
+        marketClient: LiveMarketClient(httpClient: offlineHttp),
+        intelligenceClient: MarketIntelligenceClient(httpClient: offlineHttp),
+      );
+
+      final picked = await ctrl.applyAiFavoritePicks(count: 4);
+      expect(picked.length, greaterThan(0));
+      for (final sym in picked) {
+        expect(ctrl.isWatchlisted(sym), isTrue);
+        expect(ctrl.isAiFavoritePick(sym), isTrue);
+      }
+      expect(ctrl.reasoningLog.first.messageDa, contains('top-favoritter'));
+    });
   });
 }

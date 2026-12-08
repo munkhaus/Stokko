@@ -195,5 +195,7 @@
   "marketOpenFullLabel": "Børs åben · Live kurser",
   "marketClosedFullLabel": "Børs lukket · Seneste lukkekurs",
   "filterOpenMarkets": "Åbne nu",
-  "aiTradeBadgeLabel": "AI-handel"
+  "aiTradeBadgeLabel": "AI-handel",
+  "aiPickFavoritesCta": "Lad AI markere top-favoritter",
+  "aiPickedFavoritesNotice": "AI tilføjede top-favoritter til din liste"
 }

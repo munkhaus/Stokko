@@ -194,10 +194,44 @@ class StokkoController extends ChangeNotifier {
     final next = Set<String>.from(_portfolio.watchlist);
     if (!next.add(symbol)) {
       next.remove(symbol);
+      _aiFavoritePicks.remove(symbol);
     }
     _portfolio = _portfolio.copyWith(watchlist: next);
     notifyListeners();
     await _persist();
+  }
+
+  final Set<String> _aiFavoritePicks = <String>{};
+
+  bool isAiFavoritePick(String symbol) => _aiFavoritePicks.contains(symbol);
+
+  /// Lets the on-device Local AI engine automatically star the top-scoring
+  /// Buy/Strong Buy stocks for the active horizon & profile into the Watchlist.
+  Future<List<String>> applyAiFavoritePicks({int count = 5}) async {
+    final cfg = activeProfileConfig;
+    final candidates = quotesSortedByScore.where((q) {
+      final a = _assessments[q.symbol];
+      if (a == null) return false;
+      return a.score >= cfg.minBuyScoreThreshold &&
+          (a.stance == SignalStance.strongBuy || a.stance == SignalStance.buy);
+    }).take(count);
+
+    final picked = candidates.map((q) => q.symbol).toList(growable: false);
+    if (picked.isEmpty) return const <String>[];
+
+    final next = Set<String>.from(_portfolio.watchlist)..addAll(picked);
+    _aiFavoritePicks
+      ..clear()
+      ..addAll(picked);
+    _portfolio = _portfolio.copyWith(watchlist: next);
+    _appendReasoning(
+      category: 'analysis',
+      messageDa: 'AI markerede ${picked.length} top-favoritter: ${picked.join(', ')}.',
+      messageEn: 'AI starred ${picked.length} top picks: ${picked.join(', ')}.',
+    );
+    notifyListeners();
+    await _persist();
+    return picked;
   }
 
   /// Sets or clears automatic simulated Stop-Loss / Take-Profit guardrails on an open holding.

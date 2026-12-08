@@ -620,4 +620,11 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get aiTradeBadgeLabel => 'AI-handel';
+
+  @override
+  String get aiPickFavoritesCta => 'Lad AI markere top-favoritter';
+
+  @override
+  String get aiPickedFavoritesNotice =>
+      'AI tilføjede top-favoritter til din liste';
 }

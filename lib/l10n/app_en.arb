@@ -195,5 +195,7 @@
   "marketOpenFullLabel": "Market open · Live quotes",
   "marketClosedFullLabel": "Market closed · Last close",
   "filterOpenMarkets": "Open now",
-  "aiTradeBadgeLabel": "AI trade"
+  "aiTradeBadgeLabel": "AI trade",
+  "aiPickFavoritesCta": "Let AI star top picks",
+  "aiPickedFavoritesNotice": "AI added top picks to your watchlist"
 }
