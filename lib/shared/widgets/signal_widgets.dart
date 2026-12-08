@@ -246,8 +246,8 @@ class FreshnessChip extends StatelessWidget {
   }
 }
 
-/// Compact pill clearly indicating whether an asset's exchange is currently open
-/// (receiving live quotes) or closed (showing last close).
+/// High-visibility pill clearly indicating whether an asset's exchange is
+/// currently open (live green halo + border) or closed (muted moon badge).
 class MarketStatusPill extends StatelessWidget {
   const MarketStatusPill({
     super.key,
@@ -271,24 +271,45 @@ class MarketStatusPill extends StatelessWidget {
         : (isOpen ? l10n.marketOpenLabel : l10n.marketClosedLabel);
 
     return Container(
-      padding: const EdgeInsetsDirectional.symmetric(horizontal: 8, vertical: 3),
+      padding: const EdgeInsetsDirectional.symmetric(horizontal: 9, vertical: 4),
       decoration: BoxDecoration(
         color: isOpen
-            ? color.withValues(alpha: 0.14)
+            ? color.withValues(alpha: 0.16)
             : StokkoColors.subtleTrack(b),
         borderRadius: BorderRadius.circular(999),
+        border: Border.all(
+          color: isOpen
+              ? color.withValues(alpha: 0.55)
+              : StokkoColors.hairline(b),
+        ),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 6,
-            height: 6,
-            decoration: BoxDecoration(
+          if (isOpen)
+            Container(
+              width: 12,
+              height: 12,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.28),
+                shape: BoxShape.circle,
+              ),
+              child: Container(
+                width: 6,
+                height: 6,
+                decoration: BoxDecoration(
+                  color: color,
+                  shape: BoxShape.circle,
+                ),
+              ),
+            )
+          else
+            Icon(
+              Icons.bedtime_outlined,
+              size: 12,
               color: color,
-              shape: BoxShape.circle,
             ),
-          ),
           const SizedBox(width: 5),
           Flexible(
             child: Text(
@@ -302,6 +323,147 @@ class MarketStatusPill extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Visual live exchange board showing which major global markets are open now
+/// (Denmark/Nordic, Europe, USA, Asia) with 1-tap region filtering.
+class GlobalExchangeStatusStrip extends StatelessWidget {
+  const GlobalExchangeStatusStrip({
+    super.key,
+    required this.onSelectRegion,
+    this.activeRegionId,
+    this.nowUtc,
+  });
+
+  final void Function(String regionId) onSelectRegion;
+  final String? activeRegionId;
+  final DateTime? nowUtc;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
+    final theme = Theme.of(context);
+    final b = theme.brightness;
+    final now = nowUtc ?? DateTime.now().toUtc();
+
+    final regions = <({String id, String flag, String name, String ex, String sym})>[
+      (id: 'danish', flag: '🇩🇰', name: 'DK', ex: 'CPH', sym: 'NOVO-B.CO'),
+      (id: 'europe', flag: '🇪🇺', name: 'EU', ex: 'XETRA', sym: 'SAP.DE'),
+      (id: 'usTech', flag: '🇺🇸', name: 'USA', ex: 'NASDAQ', sym: 'AAPL'),
+      (id: 'asia', flag: '🇯🇵', name: 'ASIA', ex: 'TSE', sym: '7203.T'),
+    ];
+
+    return SingleChildScrollView(
+      key: const Key('global_exchange_status_strip'),
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: regions.map((r) {
+          final isOpen = MarketHoursEvaluator.isExchangeOpen(
+            exchange: r.ex,
+            symbol: r.sym,
+            nowUtc: now,
+          );
+          final selected = activeRegionId == r.id;
+          final liveColor = StokkoColors.positive(b);
+          final closedColor = theme.colorScheme.onSurfaceVariant;
+          final accent = isOpen ? liveColor : closedColor;
+
+          return Padding(
+            padding: const EdgeInsetsDirectional.only(end: 8),
+            child: InkWell(
+              key: Key('exchange_tile_${r.id}'),
+              borderRadius: BorderRadius.circular(14),
+              onTap: () => onSelectRegion(r.id),
+              child: Container(
+                constraints: const BoxConstraints(minHeight: 52, minWidth: 96),
+                padding: const EdgeInsetsDirectional.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: isOpen
+                      ? liveColor.withValues(alpha: selected ? 0.20 : 0.10)
+                      : (selected
+                          ? StokkoColors.subtleTrack(b)
+                          : StokkoColors.cardSurface(b)),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    width: selected ? 1.6 : 1.0,
+                    color: isOpen
+                        ? liveColor.withValues(alpha: selected ? 0.9 : 0.45)
+                        : (selected
+                            ? StokkoColors.ink(b)
+                            : StokkoColors.hairline(b)),
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(r.flag, style: const TextStyle(fontSize: 14)),
+                        const SizedBox(width: 5),
+                        Text(
+                          r.name,
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            color: StokkoColors.ink(b),
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        if (isOpen)
+                          Container(
+                            width: 10,
+                            height: 10,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: liveColor.withValues(alpha: 0.30),
+                              shape: BoxShape.circle,
+                            ),
+                            child: Container(
+                              width: 5,
+                              height: 5,
+                              decoration: BoxDecoration(
+                                color: liveColor,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                          )
+                        else
+                          Icon(
+                            Icons.bedtime_outlined,
+                            size: 11,
+                            color: closedColor,
+                          ),
+                        const SizedBox(width: 4),
+                        Text(
+                          isOpen
+                              ? l10n.marketOpenLabel
+                              : l10n.marketClosedLabel,
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: accent,
+                            fontWeight:
+                                isOpen ? FontWeight.w700 : FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        }).toList(growable: false),
       ),
     );
   }
