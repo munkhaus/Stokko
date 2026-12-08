@@ -9,6 +9,7 @@ import '../../core/theme/stokko_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../../shared/widgets/profile_selector_sheet.dart';
 import '../../shared/widgets/stokko_formatters.dart';
+import '../../shared/widgets/systematic_news_analysis_card.dart';
 import '../trade/stock_detail_sheet.dart';
 
 /// Dedicated transparent "AI Investor & Reasoning" screen showing:
@@ -363,31 +364,97 @@ class AiInvestorScreen extends StatelessWidget {
                             value: (llm.progressPct / 100.0).clamp(0.02, 1.0),
                             borderRadius: BorderRadius.circular(6),
                           ),
-                        ] else if (llm.supported) ...[
+                        ] else ...[
                           const SizedBox(height: 10),
-                          if (llm.isReady)
-                            OutlinedButton.icon(
-                              key: const Key('mediapipe_delete_model_button'),
-                              onPressed: controller.deleteNewsLlmModel,
-                              icon: const Icon(
-                                Icons.delete_outline_rounded,
-                                size: 18,
+                          Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              if (llm.supported && llm.isReady)
+                                OutlinedButton.icon(
+                                  key: const Key(
+                                    'mediapipe_delete_model_button',
+                                  ),
+                                  onPressed: controller.deleteNewsLlmModel,
+                                  icon: const Icon(
+                                    Icons.delete_outline_rounded,
+                                    size: 18,
+                                  ),
+                                  label: Text(l10n.newsLlmDeleteCta),
+                                )
+                              else if (llm.supported)
+                                FilledButton.icon(
+                                  key: const Key(
+                                    'mediapipe_download_model_button',
+                                  ),
+                                  onPressed: controller.downloadNewsLlmModel,
+                                  icon: const Icon(
+                                    Icons.download_rounded,
+                                    size: 18,
+                                  ),
+                                  label: Text(l10n.newsLlmDownloadCta),
+                                ),
+                              OutlinedButton.icon(
+                                key: const Key('mediapipe_analyze_news_button'),
+                                onPressed: controller.isAnalyzingNews
+                                    ? null
+                                    : () => controller.analyzeTopStocksNews(),
+                                icon: Icon(
+                                  controller.isAnalyzingNews
+                                      ? Icons.hourglass_top_rounded
+                                      : Icons.manage_search_rounded,
+                                  size: 18,
+                                ),
+                                label: Text(
+                                  controller.isAnalyzingNews
+                                      ? l10n.newsLlmAnalyzingNow
+                                      : l10n.newsLlmAnalyzeNowCta,
+                                ),
                               ),
-                              label: Text(l10n.newsLlmDeleteCta),
-                            )
-                          else
-                            FilledButton.icon(
-                              key: const Key('mediapipe_download_model_button'),
-                              onPressed: controller.downloadNewsLlmModel,
-                              icon: const Icon(
-                                Icons.download_rounded,
-                                size: 18,
-                              ),
-                              label: Text(l10n.newsLlmDownloadCta),
-                            ),
+                            ],
+                          ),
                         ],
                       ],
                     ),
+                  );
+                },
+              ),
+
+              // 2.8 Systematic News Interpretation Results (grouped by theme & stance)
+              AppSectionHeader(title: l10n.newsLlmResultsTitle),
+              Builder(
+                builder: (context) {
+                  final entries = controller.newsSentiment.entries.toList()
+                    ..sort((a, c) => c.value.score.compareTo(a.value.score));
+                  if (entries.isEmpty) {
+                    return Container(
+                      key: const Key('mediapipe_news_results_empty'),
+                      padding: const EdgeInsetsDirectional.all(14),
+                      decoration: BoxDecoration(
+                        color: StokkoColors.cardSurface(b),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: StokkoColors.hairline(b)),
+                      ),
+                      child: Text(
+                        l10n.newsLlmResultsEmpty,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    );
+                  }
+                  return Column(
+                    children: entries.take(5).map((entry) {
+                      return Padding(
+                        padding: const EdgeInsetsDirectional.only(bottom: 10),
+                        child: SystematicNewsAnalysisCard(
+                          summary: entry.value,
+                          isDanish: isDa,
+                          symbolHeader: entry.key,
+                          compact: true,
+                        ),
+                      );
+                    }).toList(growable: false),
                   );
                 },
               ),

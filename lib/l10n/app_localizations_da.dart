@@ -682,4 +682,50 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get newsLlmInsightTitle => 'MediaPipe Nyheds-tolkning';
+
+  @override
+  String get newsLlmAnalyzeNowCta => 'Analyser nyheder nu';
+
+  @override
+  String get newsLlmAnalyzingNow => 'Analyserer nyheder...';
+
+  @override
+  String get newsLlmResultsTitle => 'Systematisk nyhedstolkning';
+
+  @override
+  String get newsLlmResultsEmpty =>
+      'Ingen nyheder analyseret endnu. Tryk \'Analyser nyheder nu\' eller åbn en aktie for at se gruppering og konklusion.';
+
+  @override
+  String get newsLlmDriversLabel => 'Vigtigste drivere';
+
+  @override
+  String get newsLlmGroupedByThemeLabel => 'Grupperet efter tema';
+
+  @override
+  String get newsStanceBullish => 'Positiv';
+
+  @override
+  String get newsStanceNeutral => 'Neutral';
+
+  @override
+  String get newsStanceBearish => 'Negativ';
+
+  @override
+  String get newsCatEarnings => 'Regnskab & Guidance';
+
+  @override
+  String get newsCatAnalyst => 'Analytikere & Kursmål';
+
+  @override
+  String get newsCatProduct => 'Produkt & Kontrakter';
+
+  @override
+  String get newsCatMacro => 'Makro & Renter';
+
+  @override
+  String get newsCatRisk => 'Risiko & Regulering';
+
+  @override
+  String get newsCatGeneral => 'Øvrige nyheder';
 }

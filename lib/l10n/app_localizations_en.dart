@@ -681,4 +681,50 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get newsLlmInsightTitle => 'MediaPipe News Interpretation';
+
+  @override
+  String get newsLlmAnalyzeNowCta => 'Analyze news now';
+
+  @override
+  String get newsLlmAnalyzingNow => 'Analyzing news...';
+
+  @override
+  String get newsLlmResultsTitle => 'Systematic News Interpretation';
+
+  @override
+  String get newsLlmResultsEmpty =>
+      'No news analyzed yet. Tap \'Analyze news now\' or open any stock to view theme grouping and conclusion.';
+
+  @override
+  String get newsLlmDriversLabel => 'Key drivers';
+
+  @override
+  String get newsLlmGroupedByThemeLabel => 'Grouped by theme';
+
+  @override
+  String get newsStanceBullish => 'Bullish';
+
+  @override
+  String get newsStanceNeutral => 'Neutral';
+
+  @override
+  String get newsStanceBearish => 'Bearish';
+
+  @override
+  String get newsCatEarnings => 'Earnings & Guidance';
+
+  @override
+  String get newsCatAnalyst => 'Analysts & Targets';
+
+  @override
+  String get newsCatProduct => 'Product & Deals';
+
+  @override
+  String get newsCatMacro => 'Macro & Rates';
+
+  @override
+  String get newsCatRisk => 'Risk & Regulation';
+
+  @override
+  String get newsCatGeneral => 'General News';
 }
