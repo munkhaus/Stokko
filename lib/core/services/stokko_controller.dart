@@ -258,10 +258,15 @@ class StokkoController extends ChangeNotifier {
     await _persist();
   }
 
-  /// Switches investment profile (Conservative, Balanced, Growth, Swing, or Local AI Autopilot).
+  /// Switches investment profile (Conservative, Balanced, Growth, Swing, Day Trading, or Local AI Autopilot).
   Future<void> setProfile(InvestmentProfileType profileType) async {
     if (_portfolio.profileType == profileType) return;
-    _portfolio = _portfolio.copyWith(profileType: profileType);
+    _portfolio = _portfolio.copyWith(
+      profileType: profileType,
+      horizon: profileType == InvestmentProfileType.dayTrading
+          ? InvestmentHorizon.shortTerm
+          : _portfolio.horizon,
+    );
     _recomputeSignals();
     notifyListeners();
     await _persist();

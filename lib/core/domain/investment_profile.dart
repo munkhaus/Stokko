@@ -11,6 +11,7 @@ import 'stock_quote.dart';
 /// User-selectable investment strategy profiles.
 enum InvestmentProfileType {
   localAiDynamic,
+  dayTrading,
   conservative,
   balanced,
   growthMomentum,
@@ -45,6 +46,15 @@ class InvestmentProfileConfig {
 
   static InvestmentProfileConfig forStatic(InvestmentProfileType type) =>
       switch (type) {
+        InvestmentProfileType.dayTrading => const InvestmentProfileConfig(
+            type: InvestmentProfileType.dayTrading,
+            maxSinglePositionPct: 12.0,
+            minCashReservePct: 25.0,
+            volatilityPenaltyWeight: 0.90,
+            momentumTilt: 11.0,
+            valuationTilt: -8.0,
+            minBuyScoreThreshold: 64,
+          ),
         InvestmentProfileType.conservative => const InvestmentProfileConfig(
             type: InvestmentProfileType.conservative,
             maxSinglePositionPct: 15.0,

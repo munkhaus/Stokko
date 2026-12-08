@@ -645,4 +645,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiLearningResetCta => 'Reset learning';
+
+  @override
+  String get profileDayTradingTitle => 'Day Trading';
+
+  @override
+  String get profileDayTradingDesc =>
+      'Open markets only · Auto -2% Stop-Loss / +4% Take-Profit (1:2) · -3% daily loss limit.';
+
+  @override
+  String get dayTradingRulesNote =>
+      'Day Trading guardrails: Open exchanges only, max 12% per stock, auto -2% SL / +4% TP (1:2 R:R), and auto-halt at -3% daily loss.';
 }

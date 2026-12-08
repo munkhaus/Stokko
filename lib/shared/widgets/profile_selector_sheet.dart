@@ -19,6 +19,7 @@ abstract final class ProfileUiHelper {
         InvestmentProfileType.balanced => l10n.profileBalancedTitle,
         InvestmentProfileType.growthMomentum => l10n.profileGrowthTitle,
         InvestmentProfileType.activeSwing => l10n.profileSwingTitle,
+        InvestmentProfileType.dayTrading => l10n.profileDayTradingTitle,
       };
 
   static String description(AppLocalizations l10n, InvestmentProfileType t) =>
@@ -28,6 +29,7 @@ abstract final class ProfileUiHelper {
         InvestmentProfileType.balanced => l10n.profileBalancedDesc,
         InvestmentProfileType.growthMomentum => l10n.profileGrowthDesc,
         InvestmentProfileType.activeSwing => l10n.profileSwingDesc,
+        InvestmentProfileType.dayTrading => l10n.profileDayTradingDesc,
       };
 
   static IconData icon(InvestmentProfileType t) => switch (t) {
@@ -36,6 +38,7 @@ abstract final class ProfileUiHelper {
         InvestmentProfileType.balanced => Icons.balance_rounded,
         InvestmentProfileType.growthMomentum => Icons.rocket_launch_outlined,
         InvestmentProfileType.activeSwing => Icons.bolt_rounded,
+        InvestmentProfileType.dayTrading => Icons.speed_rounded,
       };
 
   static String postureLabel(AppLocalizations l10n, LocalAiPosture p) =>

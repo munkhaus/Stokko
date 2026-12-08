@@ -1321,6 +1321,24 @@ abstract class AppLocalizations {
   /// In da, this message translates to:
   /// **'Nulstil læring'**
   String get aiLearningResetCta;
+
+  /// No description provided for @profileDayTradingTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Day Trading'**
+  String get profileDayTradingTitle;
+
+  /// No description provided for @profileDayTradingDesc.
+  ///
+  /// In da, this message translates to:
+  /// **'Kun åbne børser · Auto -2% Stop-Loss / +4% Take-Profit (1:2) · Dagligt tabsstop på -3%.'**
+  String get profileDayTradingDesc;
+
+  /// No description provided for @dayTradingRulesNote.
+  ///
+  /// In da, this message translates to:
+  /// **'Day Trading-beskyttelse: Kun åbne markeder, maks. 12% pr. aktie, auto -2% SL / +4% TP (1:2) og automatisk pause ved -3% dagstab.'**
+  String get dayTradingRulesNote;
 }
 
 class _AppLocalizationsDelegate
