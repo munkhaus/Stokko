@@ -1477,6 +1477,48 @@ abstract class AppLocalizations {
   /// In da, this message translates to:
   /// **'Øvrige nyheder'**
   String get newsCatGeneral;
+
+  /// No description provided for @enginePopupOpenLabel.
+  ///
+  /// In da, this message translates to:
+  /// **'Motor'**
+  String get enginePopupOpenLabel;
+
+  /// No description provided for @enginePopupTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Hvad motoren laver lige nu'**
+  String get enginePopupTitle;
+
+  /// No description provided for @enginePopupNowLabel.
+  ///
+  /// In da, this message translates to:
+  /// **'Aktiv status'**
+  String get enginePopupNowLabel;
+
+  /// No description provided for @enginePopupConsideringTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Overvejer nu'**
+  String get enginePopupConsideringTitle;
+
+  /// No description provided for @enginePopupConsideringEmpty.
+  ///
+  /// In da, this message translates to:
+  /// **'Ingen handler nødvendige lige nu — afventer stærkere signal eller ledig kontantbuffer.'**
+  String get enginePopupConsideringEmpty;
+
+  /// No description provided for @enginePopupTimelineTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Live motor-tidslinje'**
+  String get enginePopupTimelineTitle;
+
+  /// No description provided for @enginePopupTimelineEmpty.
+  ///
+  /// In da, this message translates to:
+  /// **'Tryk \'Opdater kurser\' eller \'Analyser nyheder nu\' for at følge motoren trin for trin.'**
+  String get enginePopupTimelineEmpty;
 }
 
 class _AppLocalizationsDelegate

@@ -229,5 +229,12 @@
   "newsCatProduct": "Produkt & Kontrakter",
   "newsCatMacro": "Makro & Renter",
   "newsCatRisk": "Risiko & Regulering",
-  "newsCatGeneral": "Øvrige nyheder"
+  "newsCatGeneral": "Øvrige nyheder",
+  "enginePopupOpenLabel": "Motor",
+  "enginePopupTitle": "Hvad motoren laver lige nu",
+  "enginePopupNowLabel": "Aktiv status",
+  "enginePopupConsideringTitle": "Overvejer nu",
+  "enginePopupConsideringEmpty": "Ingen handler nødvendige lige nu — afventer stærkere signal eller ledig kontantbuffer.",
+  "enginePopupTimelineTitle": "Live motor-tidslinje",
+  "enginePopupTimelineEmpty": "Tryk 'Opdater kurser' eller 'Analyser nyheder nu' for at følge motoren trin for trin."
 }

@@ -728,4 +728,27 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get newsCatGeneral => 'Øvrige nyheder';
+
+  @override
+  String get enginePopupOpenLabel => 'Motor';
+
+  @override
+  String get enginePopupTitle => 'Hvad motoren laver lige nu';
+
+  @override
+  String get enginePopupNowLabel => 'Aktiv status';
+
+  @override
+  String get enginePopupConsideringTitle => 'Overvejer nu';
+
+  @override
+  String get enginePopupConsideringEmpty =>
+      'Ingen handler nødvendige lige nu — afventer stærkere signal eller ledig kontantbuffer.';
+
+  @override
+  String get enginePopupTimelineTitle => 'Live motor-tidslinje';
+
+  @override
+  String get enginePopupTimelineEmpty =>
+      'Tryk \'Opdater kurser\' eller \'Analyser nyheder nu\' for at følge motoren trin for trin.';
 }
