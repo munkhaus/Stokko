@@ -10,6 +10,7 @@ import '../domain/market_intelligence.dart';
 import '../domain/paper_portfolio.dart';
 import '../domain/signal_engine.dart';
 import '../domain/stock_quote.dart';
+import 'android_widget_bridge.dart';
 import 'live_market_client.dart';
 import 'market_intelligence_client.dart';
 
@@ -712,6 +713,15 @@ class StokkoController extends ChangeNotifier {
         apiConfig: _apiConfig,
         localeCode: _locale.languageCode,
         darkMode: _themeMode == ThemeMode.dark,
+      ),
+    );
+    unawaited(
+      AndroidWidgetBridge.syncSnapshot(
+        portfolio: _portfolio,
+        quotes: _quotes,
+        assessments: _assessments,
+        fx: _fxRates,
+        isDanish: _locale.languageCode == 'da',
       ),
     );
   }
