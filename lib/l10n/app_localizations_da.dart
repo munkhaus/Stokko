@@ -536,4 +536,24 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get decisionWatchoutLabel => 'Vær opmærksom på';
+
+  @override
+  String get strategyNextActionsTitle => 'Hvad strategien vil gøre næste gang';
+
+  @override
+  String get strategyRecentActionsTitle => 'Hvad der allerede er udført';
+
+  @override
+  String get strategyNothingPlanned =>
+      'Porteføljen er i balance — ingen nye handler planlagt lige nu.';
+
+  @override
+  String get strategyNoHistoryYet =>
+      'Ingen udførte handler endnu. Brug knappen ovenfor eller tryk på en aktie.';
+
+  @override
+  String get strategyRunCta => 'Udfør planlagte handler';
+
+  @override
+  String get strategySwitchModeCta => 'Skift profil';
 }

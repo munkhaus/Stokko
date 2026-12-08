@@ -536,4 +536,24 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get decisionWatchoutLabel => 'Watch out for';
+
+  @override
+  String get strategyNextActionsTitle => 'What this mode will do next';
+
+  @override
+  String get strategyRecentActionsTitle => 'What has already been done';
+
+  @override
+  String get strategyNothingPlanned =>
+      'Your portfolio is aligned — no new trades planned right now.';
+
+  @override
+  String get strategyNoHistoryYet =>
+      'No executed trades yet. Use the button above or tap any stock.';
+
+  @override
+  String get strategyRunCta => 'Execute planned trades';
+
+  @override
+  String get strategySwitchModeCta => 'Switch mode';
 }

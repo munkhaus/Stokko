@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:kit_ui/kit_ui.dart';
 
 import '../../core/domain/currency.dart';
-import '../../core/domain/investment_profile.dart';
 import '../../core/domain/paper_portfolio.dart';
 import '../../core/domain/signal_engine.dart';
 import '../../core/domain/stock_quote.dart';
@@ -471,12 +470,9 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
               ),
             ),
 
-            // 3. On-Device Local AI Autopilot Card (1-Tap Optimization)
-            if (portfolio.profileType ==
-                InvestmentProfileType.localAiDynamic) ...[
-              const SizedBox(height: 14),
-              LocalAiAutopilotCard(controller: controller),
-            ],
+            // 3. Transparent Strategy Activity & Next Actions Card (ALL 5 Modes!)
+            const SizedBox(height: 14),
+            LocalAiAutopilotCard(controller: controller),
             const SizedBox(height: 4),
             FreshnessChip(
               providerName: controller.dominantProviderName,

@@ -1117,6 +1117,42 @@ abstract class AppLocalizations {
   /// In da, this message translates to:
   /// **'Vær opmærksom på'**
   String get decisionWatchoutLabel;
+
+  /// No description provided for @strategyNextActionsTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Hvad strategien vil gøre næste gang'**
+  String get strategyNextActionsTitle;
+
+  /// No description provided for @strategyRecentActionsTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Hvad der allerede er udført'**
+  String get strategyRecentActionsTitle;
+
+  /// No description provided for @strategyNothingPlanned.
+  ///
+  /// In da, this message translates to:
+  /// **'Porteføljen er i balance — ingen nye handler planlagt lige nu.'**
+  String get strategyNothingPlanned;
+
+  /// No description provided for @strategyNoHistoryYet.
+  ///
+  /// In da, this message translates to:
+  /// **'Ingen udførte handler endnu. Brug knappen ovenfor eller tryk på en aktie.'**
+  String get strategyNoHistoryYet;
+
+  /// No description provided for @strategyRunCta.
+  ///
+  /// In da, this message translates to:
+  /// **'Udfør planlagte handler'**
+  String get strategyRunCta;
+
+  /// No description provided for @strategySwitchModeCta.
+  ///
+  /// In da, this message translates to:
+  /// **'Skift profil'**
+  String get strategySwitchModeCta;
 }
 
 class _AppLocalizationsDelegate

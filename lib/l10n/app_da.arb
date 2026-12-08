@@ -169,5 +169,11 @@
   "startBaselineLabel": "Start",
   "whyDecisionTitle": "Hvorfor denne vurdering?",
   "decisionDriversLabel": "Det trækker op",
-  "decisionWatchoutLabel": "Vær opmærksom på"
+  "decisionWatchoutLabel": "Vær opmærksom på",
+  "strategyNextActionsTitle": "Hvad strategien vil gøre næste gang",
+  "strategyRecentActionsTitle": "Hvad der allerede er udført",
+  "strategyNothingPlanned": "Porteføljen er i balance — ingen nye handler planlagt lige nu.",
+  "strategyNoHistoryYet": "Ingen udførte handler endnu. Brug knappen ovenfor eller tryk på en aktie.",
+  "strategyRunCta": "Udfør planlagte handler",
+  "strategySwitchModeCta": "Skift profil"
 }

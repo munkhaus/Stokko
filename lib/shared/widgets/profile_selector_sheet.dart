@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:kit_ui/kit_ui.dart';
 
+import '../../core/domain/currency.dart';
 import '../../core/domain/investment_profile.dart';
+import '../../core/domain/paper_portfolio.dart';
 import '../../core/services/stokko_controller.dart';
 import '../../core/theme/stokko_theme.dart';
 import '../../l10n/app_localizations.dart';
@@ -116,7 +118,10 @@ class ActiveProfilePill extends StatelessWidget {
   }
 }
 
-/// Interactive on-device Local AI Autopilot summary card with 1-tap execution.
+/// Interactive transparent strategy card for ALL 5 investment modes
+/// (Local AI Autopilot + Conservative / Balanced / Growth / Active Swing).
+/// Clearly shows: (1) active mode & rules, (2) exact next planned trades,
+/// and (3) recent executed trades with 1-tap Undo.
 class LocalAiAutopilotCard extends StatelessWidget {
   const LocalAiAutopilotCard({
     super.key,
@@ -131,9 +136,13 @@ class LocalAiAutopilotCard extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final b = theme.brightness;
+    final profileType = controller.portfolio.profileType;
+    final isAi = profileType == InvestmentProfileType.localAiDynamic;
     final decision = controller.localAiDecision;
-    final cfg = decision.effectiveConfig;
-    final planCount = controller.wealthPlan.length;
+    final cfg = controller.activeProfileConfig;
+    final plan = controller.wealthPlan;
+    final recentTrades = controller.portfolio.trades.take(3).toList();
+    final currency = controller.portfolio.baseCurrency;
 
     return Container(
       key: const Key('local_ai_autopilot_card'),
@@ -141,47 +150,61 @@ class LocalAiAutopilotCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: StokkoColors.cardSurface(b),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: scheme.primary.withValues(alpha: 0.45)),
+        border: Border.all(
+          color: isAi
+              ? scheme.primary.withValues(alpha: 0.45)
+              : StokkoColors.hairline(b),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(Icons.auto_awesome_rounded, size: 18, color: scheme.primary),
+              Icon(
+                ProfileUiHelper.icon(profileType),
+                size: 18,
+                color: isAi ? scheme.primary : StokkoColors.ink(b),
+              ),
               const SizedBox(width: 8),
               Expanded(
                 child: Text(
-                  l10n.localAiCardTitle,
+                  isAi
+                      ? l10n.localAiCardTitle
+                      : ProfileUiHelper.title(l10n, profileType),
                   style: theme.textTheme.labelLarge?.copyWith(
-                    color: scheme.primary,
+                    color: isAi ? scheme.primary : StokkoColors.ink(b),
                   ),
                 ),
               ),
-              Text(
-                '${decision.confidencePct}%',
-                style: theme.textTheme.labelMedium?.copyWith(
-                  color: scheme.onSurfaceVariant,
+              TextButton(
+                key: const Key('strategy_card_switch_mode'),
+                onPressed: () => showProfileSelectorSheet(
+                  context,
+                  controller: controller,
                 ),
+                child: Text(l10n.strategySwitchModeCta),
               ),
             ],
           ),
-          const SizedBox(height: 6),
           Text(
-            ProfileUiHelper.postureLabel(l10n, decision.posture),
+            isAi
+                ? '${ProfileUiHelper.postureLabel(l10n, decision.posture)} (${decision.confidencePct}%)'
+                : ProfileUiHelper.description(l10n, profileType),
             style: theme.textTheme.titleMedium,
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Wrap(
             spacing: 12,
-            runSpacing: 6,
+            runSpacing: 4,
             children: [
-              Text(
-                '${l10n.breadthLabel}: ${decision.marketBreadthPct}%',
-                style: theme.textTheme.bodySmall?.copyWith(
-                  color: scheme.onSurfaceVariant,
+              if (isAi)
+                Text(
+                  '${l10n.breadthLabel}: ${decision.marketBreadthPct}% · VIX ${controller.macroContext.vixLevel.toStringAsFixed(1)}',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
                 ),
-              ),
               Text(
                 '${l10n.cashBufferLabel}: ${cfg.minCashReservePct.toStringAsFixed(0)}%',
                 style: theme.textTheme.bodySmall?.copyWith(
@@ -196,11 +219,75 @@ class LocalAiAutopilotCard extends StatelessWidget {
               ),
             ],
           ),
-          if (planCount > 0) ...[
-            const SizedBox(height: 12),
+          const SizedBox(height: 12),
+          Divider(height: 1, color: StokkoColors.hairline(b)),
+          const SizedBox(height: 10),
+          // 1. WHAT THIS MODE WILL DO NEXT
+          Text(
+            l10n.strategyNextActionsTitle,
+            key: const Key('strategy_next_actions_header'),
+            style: theme.textTheme.labelLarge?.copyWith(
+              color: StokkoColors.ink(b),
+            ),
+          ),
+          const SizedBox(height: 6),
+          if (plan.isEmpty)
+            Text(
+              l10n.strategyNothingPlanned,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            )
+          else ...[
+            ...plan.take(3).map((action) {
+              final isBuy = action.side == TradeSide.buy;
+              final actionColor =
+                  isBuy ? StokkoColors.positive(b) : StokkoColors.negative(b);
+              return Padding(
+                padding: const EdgeInsetsDirectional.only(bottom: 6),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 2,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Container(
+                      padding: const EdgeInsetsDirectional.symmetric(
+                        horizontal: 7,
+                        vertical: 2,
+                      ),
+                      decoration: BoxDecoration(
+                        color: actionColor.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        (isBuy ? l10n.buyTab : l10n.sellTab).toUpperCase(),
+                        style: theme.textTheme.labelMedium?.copyWith(
+                          color: actionColor,
+                        ),
+                      ),
+                    ),
+                    Text(
+                      '${action.symbol} · ${action.suggestedShares.toStringAsFixed(1)} ${l10n.sharesUnit}',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: StokkoColors.ink(b),
+                      ),
+                    ),
+                    Text(
+                      '(~${MoneyFormatter.format(action.suggestedAmountBaseMinor, currency)} · ${l10n.scoreLabel} ${action.signalScore})',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }),
+            const SizedBox(height: 8),
             AppPrimaryButton(
               key: const Key('local_ai_run_button'),
-              label: '${l10n.localAiRunCta} ($planCount)',
+              label:
+                  '${isAi ? l10n.localAiRunCta : l10n.strategyRunCta} (${plan.length})',
               onPressed: () async {
                 final messenger = ScaffoldMessenger.of(context);
                 final executed = await controller.executeWealthPlan();
@@ -220,6 +307,72 @@ class LocalAiAutopilotCard extends StatelessWidget {
               },
             ),
           ],
+          const SizedBox(height: 12),
+          Divider(height: 1, color: StokkoColors.hairline(b)),
+          const SizedBox(height: 10),
+          // 2. WHAT HAS ALREADY BEEN DONE
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  l10n.strategyRecentActionsTitle,
+                  key: const Key('strategy_recent_actions_header'),
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: StokkoColors.ink(b),
+                  ),
+                ),
+              ),
+              if (controller.canUndoLastTrade)
+                TextButton(
+                  key: const Key('strategy_undo_recent_button'),
+                  onPressed: controller.undoLastTrade,
+                  child: Text(l10n.undoAction),
+                ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          if (recentTrades.isEmpty)
+            Text(
+              l10n.strategyNoHistoryYet,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            )
+          else
+            ...recentTrades.map((t) {
+              final isBuy = t.side == TradeSide.buy;
+              final actionColor =
+                  isBuy ? StokkoColors.positive(b) : StokkoColors.negative(b);
+              return Padding(
+                padding: const EdgeInsetsDirectional.only(bottom: 5),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 2,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(
+                      (isBuy ? l10n.buyTab : l10n.sellTab).toUpperCase(),
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: actionColor,
+                      ),
+                    ),
+                    Text(
+                      '${t.symbol} · ${t.shares.toStringAsFixed(1)} ${l10n.sharesUnit}',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                        color: StokkoColors.ink(b),
+                      ),
+                    ),
+                    Text(
+                      MoneyFormatter.format(t.netBaseMinor, currency),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }),
         ],
       ),
     );

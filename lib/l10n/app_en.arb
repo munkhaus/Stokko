@@ -169,5 +169,11 @@
   "startBaselineLabel": "Start",
   "whyDecisionTitle": "Why this signal?",
   "decisionDriversLabel": "Key drivers",
-  "decisionWatchoutLabel": "Watch out for"
+  "decisionWatchoutLabel": "Watch out for",
+  "strategyNextActionsTitle": "What this mode will do next",
+  "strategyRecentActionsTitle": "What has already been done",
+  "strategyNothingPlanned": "Your portfolio is aligned — no new trades planned right now.",
+  "strategyNoHistoryYet": "No executed trades yet. Use the button above or tap any stock.",
+  "strategyRunCta": "Execute planned trades",
+  "strategySwitchModeCta": "Switch mode"
 }
