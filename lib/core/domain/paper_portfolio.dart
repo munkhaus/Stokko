@@ -26,6 +26,8 @@ class TradeRecord {
     required this.realizedPnlBaseMinor,
     required this.horizonAtTrade,
     required this.signalScoreAtTrade,
+    this.executedByAi = false,
+    this.decisionRationale = '',
   });
 
   final String id;
@@ -42,6 +44,8 @@ class TradeRecord {
   final int realizedPnlBaseMinor;
   final InvestmentHorizon horizonAtTrade;
   final int signalScoreAtTrade;
+  final bool executedByAi;
+  final String decisionRationale;
 
   String toCsvRow() {
     String fmt(int minor) => (minor / 100.0).toStringAsFixed(2);
@@ -78,6 +82,8 @@ class TradeRecord {
         'realizedPnlBaseMinor': realizedPnlBaseMinor,
         'horizonAtTrade': horizonAtTrade.name,
         'signalScoreAtTrade': signalScoreAtTrade,
+        'executedByAi': executedByAi,
+        if (decisionRationale.isNotEmpty) 'decisionRationale': decisionRationale,
       };
 
   factory TradeRecord.fromJson(Map<String, dynamic> json) {
@@ -104,6 +110,8 @@ class TradeRecord {
         orElse: () => InvestmentHorizon.mediumTerm,
       ),
       signalScoreAtTrade: (json['signalScoreAtTrade'] as num?)?.toInt() ?? 50,
+      executedByAi: json['executedByAi'] as bool? ?? false,
+      decisionRationale: json['decisionRationale'] as String? ?? '',
     );
   }
 }
@@ -633,6 +641,8 @@ abstract final class PaperTradingEngine {
     required Map<String, StockQuote> allQuotes,
     required StockSignalAssessment assessment,
     required DateTime nowUtc,
+    bool executedByAi = false,
+    String? decisionRationale,
   }) {
     final preview = previewOrder(
       state: state,
@@ -689,6 +699,11 @@ abstract final class PaperTradingEngine {
       }
     }
 
+    final resolvedRationale = (decisionRationale != null &&
+            decisionRationale.trim().isNotEmpty)
+        ? decisionRationale.trim()
+        : _buildDefaultRationale(assessment, side);
+
     final record = TradeRecord(
       id: 'TRD-${nowUtc.millisecondsSinceEpoch}-${quote.symbol}',
       timestampUtc: nowUtc,
@@ -704,6 +719,8 @@ abstract final class PaperTradingEngine {
       realizedPnlBaseMinor: realizedPnlMinor,
       horizonAtTrade: assessment.horizon,
       signalScoreAtTrade: assessment.score,
+      executedByAi: executedByAi,
+      decisionRationale: resolvedRationale,
     );
 
     return state.copyWith(
@@ -711,6 +728,21 @@ abstract final class PaperTradingEngine {
       positions: nextPositions,
       trades: <TradeRecord>[record, ...state.trades],
     );
+  }
+
+  static String _buildDefaultRationale(
+    StockSignalAssessment assessment,
+    TradeSide side,
+  ) {
+    final sorted = List<SignalFactor>.from(assessment.factors)
+      ..sort(
+        (a, b) => side == TradeSide.buy
+            ? b.score.compareTo(a.score)
+            : a.score.compareTo(b.score),
+      );
+    final topMetrics =
+        sorted.take(2).map((f) => f.metricValue).join(' · ');
+    return 'Score ${assessment.score}/100 · $topMetrics';
   }
 
   /// Generates ranked simulated Buy/Sell suggestions to maximize expected wealth
@@ -866,6 +898,10 @@ abstract final class PaperTradingEngine {
         allQuotes: quotes,
         assessment: assessment,
         nowUtc: nowUtc.add(Duration(milliseconds: triggered.length)),
+        executedByAi: true,
+        decisionRationale: hitStop
+            ? 'Auto Stop-Loss · Score ${assessment.score}/100'
+            : 'Auto Take-Profit · Score ${assessment.score}/100',
       );
       triggered.add(pos.symbol);
     }

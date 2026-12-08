@@ -390,6 +390,17 @@ class StokkoController extends ChangeNotifier {
         allQuotes: _quotes,
         assessment: assessment,
         nowUtc: now.add(Duration(milliseconds: executed)),
+        executedByAi: true,
+      );
+      final latestTrade = state.trades.first;
+      final verbDa = action.side == TradeSide.buy ? 'Købte' : 'Solgte';
+      final verbEn = action.side == TradeSide.buy ? 'Bought' : 'Sold';
+      _appendReasoning(
+        category: 'trade',
+        messageDa:
+            'AI $verbDa ${action.symbol} (${action.suggestedShares.toStringAsFixed(1)} stk.) · ${latestTrade.decisionRationale}',
+        messageEn:
+            'AI $verbEn ${action.symbol} (${action.suggestedShares.toStringAsFixed(1)} sh.) · ${latestTrade.decisionRationale}',
       );
       executed++;
     }

@@ -389,31 +389,62 @@ class LocalAiAutopilotCard extends StatelessWidget {
               final actionColor =
                   isBuy ? StokkoColors.positive(b) : StokkoColors.negative(b);
               return Padding(
-                padding: const EdgeInsetsDirectional.only(bottom: 5),
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 2,
-                  crossAxisAlignment: WrapCrossAlignment.center,
+                padding: const EdgeInsetsDirectional.only(bottom: 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      (isBuy ? l10n.buyTab : l10n.sellTab).toUpperCase(),
-                      style: theme.textTheme.labelMedium?.copyWith(
-                        color: actionColor,
-                      ),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 2,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          (isBuy ? l10n.buyTab : l10n.sellTab).toUpperCase(),
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: actionColor,
+                          ),
+                        ),
+                        Text(
+                          '${t.symbol} · ${t.shares.toStringAsFixed(1)} ${l10n.sharesUnit}',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            fontWeight: FontWeight.w600,
+                            color: StokkoColors.ink(b),
+                          ),
+                        ),
+                        Text(
+                          MoneyFormatter.format(t.netBaseMinor, currency),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                        if (t.executedByAi)
+                          Container(
+                            padding: const EdgeInsetsDirectional.symmetric(
+                              horizontal: 6,
+                              vertical: 1,
+                            ),
+                            decoration: BoxDecoration(
+                              color: scheme.primary.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(5),
+                            ),
+                            child: Text(
+                              '✦ ${l10n.aiTradeBadgeLabel}',
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                color: scheme.primary,
+                              ),
+                            ),
+                          ),
+                      ],
                     ),
-                    Text(
-                      '${t.symbol} · ${t.shares.toStringAsFixed(1)} ${l10n.sharesUnit}',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        fontWeight: FontWeight.w600,
-                        color: StokkoColors.ink(b),
+                    if (t.decisionRationale.isNotEmpty) ...[
+                      const SizedBox(height: 2),
+                      Text(
+                        t.decisionRationale,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
                       ),
-                    ),
-                    Text(
-                      MoneyFormatter.format(t.netBaseMinor, currency),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: scheme.onSurfaceVariant,
-                      ),
-                    ),
+                    ],
                   ],
                 ),
               );
