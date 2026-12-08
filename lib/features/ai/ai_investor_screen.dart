@@ -202,11 +202,11 @@ class AiInvestorScreen extends StatelessWidget {
                       title: l10n.aiRuleBuyTitle,
                       body: isDa
                           ? 'Køber når en aktie har score >= ${cfg.minBuyScoreThreshold}/100 (Køb / Stærkt køb), '
-                              'du har fri kapital over ${cfg.minCashReservePct.toStringAsFixed(0)}% kontantbuffer, '
-                              'og aktien fylder under maks. ${cfg.maxSinglePositionPct.toStringAsFixed(0)}% af formuen.'
+                              'forventet afkast overstiger samlet kurtage (0,10–0,15%, min. 29 kr.) + 0,25% valutaveksling + 1,0% margin, '
+                              'og aktien fylder under maks. ${cfg.maxSinglePositionPct.toStringAsFixed(0)}%.'
                           : 'Buys when a stock scores >= ${cfg.minBuyScoreThreshold}/100 (Buy / Strong Buy), '
-                              'available cash exceeds your ${cfg.minCashReservePct.toStringAsFixed(0)}% cash buffer, '
-                              'and position size stays under ${cfg.maxSinglePositionPct.toStringAsFixed(0)}% of wealth.',
+                              'expected return clears round-trip commission (0.10–0.15%, min. 29 kr./\$2) + 0.25% FX + 1.0% margin, '
+                              'and position stays under ${cfg.maxSinglePositionPct.toStringAsFixed(0)}% of wealth.',
                     ),
                     Divider(height: 20, color: StokkoColors.hairline(b)),
                     _RuleItem(
@@ -214,10 +214,10 @@ class AiInvestorScreen extends StatelessWidget {
                       color: StokkoColors.negative(b),
                       title: l10n.aiRuleSellTitle,
                       body: isDa
-                          ? 'Sælger eller reducerer når en ejet aktie falder under score 45 (Reducer/Sælg), '
-                              'ELLER hvis en aktiv Auto Stop-Loss / Take-Profit grænse rammes ved live-opdatering.'
-                          : 'Sells or trims when an owned stock drops below score 45 (Trim/Sell), '
-                              'OR when an active Auto Stop-Loss / Take-Profit guardrail is breached on live refresh.',
+                          ? 'Sælger eller reducerer når en ejet aktie falder under score 45 (Reducer/Sælg) — undgår dog småtrim hvor gebyrer udgør > 2% — '
+                              'ELLER hvis en aktiv Auto Stop-Loss / Take-Profit rammes.'
+                          : 'Sells or trims when an owned stock drops below score 45 (Trim/Sell) — skipping tiny trims where fees exceed 2% — '
+                              'OR when an active Auto Stop-Loss / Take-Profit guardrail triggers.',
                     ),
                     Divider(height: 20, color: StokkoColors.hairline(b)),
                     _RuleItem(
