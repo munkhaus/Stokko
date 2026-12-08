@@ -1153,6 +1153,90 @@ abstract class AppLocalizations {
   /// In da, this message translates to:
   /// **'Skift profil'**
   String get strategySwitchModeCta;
+
+  /// No description provided for @aiBrainScreenTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'AI Investor & Ræsonnement'**
+  String get aiBrainScreenTitle;
+
+  /// No description provided for @aiBrainOpenCta.
+  ///
+  /// In da, this message translates to:
+  /// **'Se ræsonnement & regler'**
+  String get aiBrainOpenCta;
+
+  /// No description provided for @aiStatusRunning.
+  ///
+  /// In da, this message translates to:
+  /// **'Auto-pilot KØRER'**
+  String get aiStatusRunning;
+
+  /// No description provided for @aiStatusPaused.
+  ///
+  /// In da, this message translates to:
+  /// **'På pause (manuel godkendelse)'**
+  String get aiStatusPaused;
+
+  /// No description provided for @aiToggleAutoTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Automatisk papirhandel ved live-opdatering'**
+  String get aiToggleAutoTitle;
+
+  /// No description provided for @aiToggleAutoOnDesc.
+  ///
+  /// In da, this message translates to:
+  /// **'Kører hvert 60. sek. og udfører planlagte køb/salg automatisk efter reglerne nedenfor.'**
+  String get aiToggleAutoOnDesc;
+
+  /// No description provided for @aiToggleAutoOffDesc.
+  ///
+  /// In da, this message translates to:
+  /// **'Analyserer live hvert 60. sek., men handler IKKE før du selv trykker på knappen.'**
+  String get aiToggleAutoOffDesc;
+
+  /// No description provided for @aiWhatIsEngineTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Hvad er vores lokale AI-motor?'**
+  String get aiWhatIsEngineTitle;
+
+  /// No description provided for @aiWhatIsEngineBody.
+  ///
+  /// In da, this message translates to:
+  /// **'Stokko bruger en 100 % lokal, deterministisk beslutningsmotor på din telefon (ikke en sky-LLM som ChatGPT). Den måler live markedsbredde, VIX-uro, trend (SMA20/50), RSI, momentum, nøgletal og nyheder — helt gratis, privat og uden gætterier.'**
+  String get aiWhatIsEngineBody;
+
+  /// No description provided for @aiRulesTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Eksakte regler for køb, salg & pause'**
+  String get aiRulesTitle;
+
+  /// No description provided for @aiRuleBuyTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Hvornår den køber'**
+  String get aiRuleBuyTitle;
+
+  /// No description provided for @aiRuleSellTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Hvornår den sælger / reducerer'**
+  String get aiRuleSellTitle;
+
+  /// No description provided for @aiRulePauseTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Hvornår den holder pause'**
+  String get aiRulePauseTitle;
+
+  /// No description provided for @aiReasoningLogTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Live tænkelog (seneste skridt)'**
+  String get aiReasoningLogTitle;
 }
 
 class _AppLocalizationsDelegate

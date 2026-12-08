@@ -175,5 +175,19 @@
   "strategyNothingPlanned": "Porteføljen er i balance — ingen nye handler planlagt lige nu.",
   "strategyNoHistoryYet": "Ingen udførte handler endnu. Brug knappen ovenfor eller tryk på en aktie.",
   "strategyRunCta": "Udfør planlagte handler",
-  "strategySwitchModeCta": "Skift profil"
+  "strategySwitchModeCta": "Skift profil",
+  "aiBrainScreenTitle": "AI Investor & Ræsonnement",
+  "aiBrainOpenCta": "Se ræsonnement & regler",
+  "aiStatusRunning": "Auto-pilot KØRER",
+  "aiStatusPaused": "På pause (manuel godkendelse)",
+  "aiToggleAutoTitle": "Automatisk papirhandel ved live-opdatering",
+  "aiToggleAutoOnDesc": "Kører hvert 60. sek. og udfører planlagte køb/salg automatisk efter reglerne nedenfor.",
+  "aiToggleAutoOffDesc": "Analyserer live hvert 60. sek., men handler IKKE før du selv trykker på knappen.",
+  "aiWhatIsEngineTitle": "Hvad er vores lokale AI-motor?",
+  "aiWhatIsEngineBody": "Stokko bruger en 100 % lokal, deterministisk beslutningsmotor på din telefon (ikke en sky-LLM som ChatGPT). Den måler live markedsbredde, VIX-uro, trend (SMA20/50), RSI, momentum, nøgletal og nyheder — helt gratis, privat og uden gætterier.",
+  "aiRulesTitle": "Eksakte regler for køb, salg & pause",
+  "aiRuleBuyTitle": "Hvornår den køber",
+  "aiRuleSellTitle": "Hvornår den sælger / reducerer",
+  "aiRulePauseTitle": "Hvornår den holder pause",
+  "aiReasoningLogTitle": "Live tænkelog (seneste skridt)"
 }

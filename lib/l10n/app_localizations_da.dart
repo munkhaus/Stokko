@@ -556,4 +556,49 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get strategySwitchModeCta => 'Skift profil';
+
+  @override
+  String get aiBrainScreenTitle => 'AI Investor & Ræsonnement';
+
+  @override
+  String get aiBrainOpenCta => 'Se ræsonnement & regler';
+
+  @override
+  String get aiStatusRunning => 'Auto-pilot KØRER';
+
+  @override
+  String get aiStatusPaused => 'På pause (manuel godkendelse)';
+
+  @override
+  String get aiToggleAutoTitle => 'Automatisk papirhandel ved live-opdatering';
+
+  @override
+  String get aiToggleAutoOnDesc =>
+      'Kører hvert 60. sek. og udfører planlagte køb/salg automatisk efter reglerne nedenfor.';
+
+  @override
+  String get aiToggleAutoOffDesc =>
+      'Analyserer live hvert 60. sek., men handler IKKE før du selv trykker på knappen.';
+
+  @override
+  String get aiWhatIsEngineTitle => 'Hvad er vores lokale AI-motor?';
+
+  @override
+  String get aiWhatIsEngineBody =>
+      'Stokko bruger en 100 % lokal, deterministisk beslutningsmotor på din telefon (ikke en sky-LLM som ChatGPT). Den måler live markedsbredde, VIX-uro, trend (SMA20/50), RSI, momentum, nøgletal og nyheder — helt gratis, privat og uden gætterier.';
+
+  @override
+  String get aiRulesTitle => 'Eksakte regler for køb, salg & pause';
+
+  @override
+  String get aiRuleBuyTitle => 'Hvornår den køber';
+
+  @override
+  String get aiRuleSellTitle => 'Hvornår den sælger / reducerer';
+
+  @override
+  String get aiRulePauseTitle => 'Hvornår den holder pause';
+
+  @override
+  String get aiReasoningLogTitle => 'Live tænkelog (seneste skridt)';
 }

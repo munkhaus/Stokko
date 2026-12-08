@@ -13,6 +13,23 @@ import '../domain/stock_quote.dart';
 import 'live_market_client.dart';
 import 'market_intelligence_client.dart';
 
+/// Timestamped transparent step emitted by Stokko's on-device strategy engine.
+class AiReasoningEntry {
+  const AiReasoningEntry({
+    required this.timestampUtc,
+    required this.category,
+    required this.messageDa,
+    required this.messageEn,
+  });
+
+  final DateTime timestampUtc;
+
+  /// 'analysis', 'trade', 'guardrail', or 'pause'
+  final String category;
+  final String messageDa;
+  final String messageEn;
+}
+
 /// Central reactive controller for Stokko's live market feed, free intelligence
 /// feeds (FRED, SEC EDGAR, RSS News), on-device Local AI Engine, investment profiles,
 /// horizon-aware quantitative signal engine, wealth optimizer, and paper trading simulator.
@@ -52,6 +69,8 @@ class StokkoController extends ChangeNotifier {
   Map<String, StockSignalAssessment> _assessments =
       const <String, StockSignalAssessment>{};
   List<WealthActionSuggestion> _wealthPlan = const <WealthActionSuggestion>[];
+  final List<AiReasoningEntry> _reasoningLog = <AiReasoningEntry>[];
+  DateTime _lastEvaluationUtc = DateTime.now().toUtc();
   late LocalAiDecision _localAiDecision;
   Timer? _autoRefreshTimer;
 
@@ -65,6 +84,10 @@ class StokkoController extends ChangeNotifier {
   FxRates get fxRates => _fxRates;
   MacroContext get macroContext => _macroContext;
   LocalAiDecision get localAiDecision => _localAiDecision;
+  List<AiReasoningEntry> get reasoningLog =>
+      List<AiReasoningEntry>.unmodifiable(_reasoningLog);
+  DateTime get lastEvaluationUtc => _lastEvaluationUtc;
+  bool get isAiAutoTradeEnabled => _portfolio.aiAutoTradeEnabled;
   InvestmentProfileConfig get activeProfileConfig =>
       _portfolio.profileType == InvestmentProfileType.localAiDynamic
           ? _localAiDecision.effectiveConfig
@@ -465,7 +488,34 @@ class StokkoController extends ChangeNotifier {
       );
       if (guardResult.triggeredSymbols.isNotEmpty) {
         _portfolio = guardResult.state;
+        _appendReasoning(
+          category: 'guardrail',
+          messageDa:
+              'Auto Stop-Loss / Take-Profit udløst på: ${guardResult.triggeredSymbols.join(', ')}.',
+          messageEn:
+              'Auto Stop-Loss / Take-Profit triggered for: ${guardResult.triggeredSymbols.join(', ')}.',
+        );
         _recomputeSignals();
+      }
+      if (_portfolio.aiAutoTradeEnabled && _wealthPlan.isNotEmpty) {
+        final count = await executeWealthPlan();
+        if (count > 0) {
+          _appendReasoning(
+            category: 'trade',
+            messageDa:
+                'Auto-pilot gennemførte $count planlagte handler efter live-opdatering.',
+            messageEn:
+                'Auto-pilot executed $count planned trades after live refresh.',
+          );
+        }
+      } else if (!_portfolio.aiAutoTradeEnabled && _wealthPlan.isNotEmpty) {
+        _appendReasoning(
+          category: 'pause',
+          messageDa:
+              'På pause: ${_wealthPlan.length} forslag klar, men venter på din godkendelse.',
+          messageEn:
+              'Paused: ${_wealthPlan.length} suggestions ready, waiting for your approval.',
+        );
       }
     } finally {
       _isRefreshing = false;
@@ -473,6 +523,23 @@ class StokkoController extends ChangeNotifier {
       await _persist();
     }
     return updated;
+  }
+
+  /// Toggles automatic execution on live refresh cycles (Running vs. Paused).
+  Future<void> setAiAutoTradeEnabled(bool enabled) async {
+    if (_portfolio.aiAutoTradeEnabled == enabled) return;
+    _portfolio = _portfolio.copyWith(aiAutoTradeEnabled: enabled);
+    _appendReasoning(
+      category: enabled ? 'analysis' : 'pause',
+      messageDa: enabled
+          ? 'Auto-pilot startet: Udfører automatisk godkendte regler ved hver 60s live-opdatering.'
+          : 'Auto-pilot sat på pause: Analyserer fortsat live, men handler kun ved manuelt tryk.',
+      messageEn: enabled
+          ? 'Auto-pilot started: Automatically executes rules on every 60s live refresh.'
+          : 'Auto-pilot paused: Continues live analysis, but trades only on manual tap.',
+    );
+    notifyListeners();
+    await _persist();
   }
 
   /// Fetches live SEC EDGAR XBRL fundamentals, Yahoo/Google News RSS sentiment,
@@ -535,7 +602,27 @@ class StokkoController extends ChangeNotifier {
   int livePriceInBaseMinor(StockQuote quote) =>
       _fxRates.convertMinor(quote.priceMinor, quote.currency, _portfolio.baseCurrency);
 
+  void _appendReasoning({
+    required String category,
+    required String messageDa,
+    required String messageEn,
+  }) {
+    _reasoningLog.insert(
+      0,
+      AiReasoningEntry(
+        timestampUtc: DateTime.now().toUtc(),
+        category: category,
+        messageDa: messageDa,
+        messageEn: messageEn,
+      ),
+    );
+    if (_reasoningLog.length > 25) {
+      _reasoningLog.removeRange(25, _reasoningLog.length);
+    }
+  }
+
   void _recomputeSignals() {
+    _lastEvaluationUtc = DateTime.now().toUtc();
     _localAiDecision = LocalAiEngine.analyze(
       quotes: _quotes,
       macro: _macroContext,
@@ -561,6 +648,15 @@ class StokkoController extends ChangeNotifier {
       fx: _fxRates,
       profileConfig: profileCfg,
     );
+    if (_reasoningLog.isEmpty) {
+      _appendReasoning(
+        category: 'analysis',
+        messageDa:
+            'Analyserede ${_quotes.length} aktier · Bredde ${_localAiDecision.marketBreadthPct}% · VIX ${_macroContext.vixLevel.toStringAsFixed(1)} → ${_wealthPlan.length} planlagte handler.',
+        messageEn:
+            'Analyzed ${_quotes.length} stocks · Breadth ${_localAiDecision.marketBreadthPct}% · VIX ${_macroContext.vixLevel.toStringAsFixed(1)} → ${_wealthPlan.length} planned trades.',
+      );
+    }
   }
 
   Future<void> _persist() async {
