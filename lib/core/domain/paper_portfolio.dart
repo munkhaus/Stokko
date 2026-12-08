@@ -5,6 +5,7 @@ import 'package:kit_core_domain/kit_core_domain.dart';
 import 'ai_learning_loop.dart';
 import 'broker_fee_model.dart';
 import 'currency.dart';
+import 'day_trading_engine.dart';
 import 'investment_profile.dart';
 import 'signal_engine.dart';
 import 'stock_quote.dart';
@@ -611,11 +612,24 @@ abstract final class PaperTradingEngine {
     if (side == TradeSide.buy) {
       nextCashMinor -= preview.netBaseMinor;
       final existing = nextPositions[quote.symbol];
+      final isDayTrade = state.profileType == InvestmentProfileType.dayTrading;
+      final autoSl = isDayTrade
+          ? (preview.fillPriceBaseMinor *
+                  (1.0 - DayTradingEngine.stopLossPct / 100.0))
+              .round()
+          : null;
+      final autoTp = isDayTrade
+          ? (preview.fillPriceBaseMinor *
+                  (1.0 + DayTradingEngine.takeProfitPct / 100.0))
+              .round()
+          : null;
       if (existing == null) {
         nextPositions[quote.symbol] = HoldingPosition(
           symbol: quote.symbol,
           shares: preview.shares,
           totalCostBaseMinor: preview.netBaseMinor,
+          stopLossBaseMinor: autoSl,
+          takeProfitBaseMinor: autoTp,
           entryFactorScores: currentFactorSnapshot,
         );
       } else {
@@ -624,6 +638,8 @@ abstract final class PaperTradingEngine {
             (existing.shares + preview.shares).toStringAsFixed(4),
           ),
           totalCostBaseMinor: existing.totalCostBaseMinor + preview.netBaseMinor,
+          stopLossBaseMinor: autoSl ?? existing.stopLossBaseMinor,
+          takeProfitBaseMinor: autoTp ?? existing.takeProfitBaseMinor,
           entryFactorScores: currentFactorSnapshot,
         );
       }
@@ -715,6 +731,7 @@ abstract final class PaperTradingEngine {
     required FxRates fx,
     InvestmentProfileConfig? profileConfig,
     int maxActions = 5,
+    DateTime? nowUtc,
   }) {
     final totalWealth = state.totalWealthMinor(quotes, fx);
     if (totalWealth <= 0) return const <WealthActionSuggestion>[];
@@ -781,7 +798,15 @@ abstract final class PaperTradingEngine {
       }
     }
 
+    // Day Trading daily loss limit halt (-3.0%): stop all new buys for the session.
+    final isDayTrading = state.profileType == InvestmentProfileType.dayTrading;
+    if (isDayTrading &&
+        state.todayChangePct(quotes, fx) <= DayTradingEngine.dailyLossLimitPct) {
+      return suggestions.take(maxActions).toList(growable: false);
+    }
+
     // 2. Rank top Buy / Strong Buy candidates meeting the profile + learned threshold.
+    final evalUtc = nowUtc ?? DateTime.now().toUtc();
     final effectiveMinBuyScore =
         profile.minBuyScoreThreshold + state.learningState.buyThresholdOffset;
     final buyCandidates = assessments.values
@@ -798,6 +823,7 @@ abstract final class PaperTradingEngine {
       if (deployableCash <= minFeeMinorFor(state.baseCurrency) * 4) break;
       final q = quotes[a.symbol];
       if (q == null) continue;
+      if (isDayTrading && !q.isMarketOpenAt(evalUtc)) continue;
       final liveBase = fx.convertMinor(q.priceMinor, q.currency, state.baseCurrency);
       if (liveBase <= 0) continue;
 

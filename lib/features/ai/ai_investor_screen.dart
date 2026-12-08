@@ -336,6 +336,15 @@ class AiInvestorScreen extends StatelessWidget {
                           : 'Pauses when Auto-pilot is off, when the ${cfg.minCashReservePct.toStringAsFixed(0)}% cash reserve is reached, '
                               'or when all holdings are in Hold/Buy.${isAi ? ' In AI mode, it shifts to Defensive Shield (24% cash) if VIX >= 24 or breadth < 40%.' : ''}',
                     ),
+                    if (profileType == InvestmentProfileType.dayTrading) ...[
+                      Divider(height: 20, color: StokkoColors.hairline(b)),
+                      _RuleItem(
+                        icon: Icons.speed_rounded,
+                        color: StokkoColors.warning(b),
+                        title: l10n.profileDayTradingTitle,
+                        body: l10n.dayTradingRulesNote,
+                      ),
+                    ],
                   ],
                 ),
               ),

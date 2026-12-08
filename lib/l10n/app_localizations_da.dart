@@ -646,4 +646,15 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get aiLearningResetCta => 'Nulstil læring';
+
+  @override
+  String get profileDayTradingTitle => 'Day Trading';
+
+  @override
+  String get profileDayTradingDesc =>
+      'Kun åbne børser · Auto -2% Stop-Loss / +4% Take-Profit (1:2) · Dagligt tabsstop på -3%.';
+
+  @override
+  String get dayTradingRulesNote =>
+      'Day Trading-beskyttelse: Kun åbne markeder, maks. 12% pr. aktie, auto -2% SL / +4% TP (1:2) og automatisk pause ved -3% dagstab.';
 }
