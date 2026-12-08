@@ -88,6 +88,8 @@ class StokkoController extends ChangeNotifier {
   bool _isRefreshing = false;
   bool _isLookingUpTicker = false;
   int _liveRefreshCount = 0;
+  String _currentActivityDa = 'Klar · Overvåger markedet live';
+  String _currentActivityEn = 'Ready · Monitoring market live';
 
   PaperPortfolioState get portfolio => _portfolio;
   FxRates get fxRates => _fxRates;
@@ -98,6 +100,10 @@ class StokkoController extends ChangeNotifier {
       List<AiReasoningEntry>.unmodifiable(_reasoningLog);
   DateTime get lastEvaluationUtc => _lastEvaluationUtc;
   bool get isAiAutoTradeEnabled => _portfolio.aiAutoTradeEnabled;
+  bool get isEngineBusy =>
+      _isRefreshing || _isAnalyzingNews || _isLookingUpTicker;
+  String get currentActivityText =>
+      _locale.languageCode == 'da' ? _currentActivityDa : _currentActivityEn;
   InvestmentProfileConfig get activeProfileConfig =>
       _portfolio.profileType == InvestmentProfileType.localAiDynamic
           ? _localAiDecision.effectiveConfig
@@ -492,12 +498,31 @@ class StokkoController extends ChangeNotifier {
     super.dispose();
   }
 
+  void _setEngineActivity({
+    required String da,
+    required String en,
+    bool log = false,
+    String category = 'analysis',
+  }) {
+    _currentActivityDa = da;
+    _currentActivityEn = en;
+    if (log) {
+      _appendReasoning(category: category, messageDa: da, messageEn: en);
+    }
+    notifyListeners();
+  }
+
   /// Refreshes live FX rates, FRED/CBOE macro context, and stock quotes in
   /// polite batches of 6 concurrent requests to avoid free-tier burst limits.
   Future<int> refreshLiveQuotes({List<String>? symbols}) async {
     if (_isRefreshing) return 0;
     _isRefreshing = true;
-    notifyListeners();
+    _setEngineActivity(
+      da: 'Henter valutakurser (ECB) & makrodata (VIX)...',
+      en: 'Fetching FX rates (ECB) & macro data (VIX)...',
+      log: true,
+      category: 'fetch',
+    );
 
     var updated = 0;
     try {
@@ -519,6 +544,10 @@ class StokkoController extends ChangeNotifier {
         final end = (i + batchSize < targetSymbols.length)
             ? i + batchSize
             : targetSymbols.length;
+        _setEngineActivity(
+          da: 'Henter live-kurser ($end/${targetSymbols.length} aktier)...',
+          en: 'Fetching live quotes ($end/${targetSymbols.length} stocks)...',
+        );
         final chunk = targetSymbols.sublist(i, end);
         final results = await Future.wait(
           chunk.map(
@@ -540,6 +569,12 @@ class StokkoController extends ChangeNotifier {
       if (updated > 0) {
         _liveRefreshCount++;
       }
+      _setEngineActivity(
+        da: 'Analyserer signaler & tjekker Stop-Loss / Take-Profit...',
+        en: 'Analyzing signals & checking Stop-Loss / Take-Profit...',
+        log: true,
+        category: 'analysis',
+      );
       _recomputeSignals();
       final guardResult = PaperTradingEngine.evaluateGuardrails(
         state: _portfolio,
@@ -579,6 +614,14 @@ class StokkoController extends ChangeNotifier {
               'Paused: ${_wealthPlan.length} suggestions ready, waiting for your approval.',
         );
       }
+      final topSymbols =
+          _wealthPlan.take(2).map((a) => a.symbol).join(', ');
+      _currentActivityDa = _wealthPlan.isNotEmpty
+          ? 'Klar · Overvejer ${_wealthPlan.length} forslag ($topSymbols)'
+          : 'Klar · Alle positioner er gennemgået ($updated kurser)';
+      _currentActivityEn = _wealthPlan.isNotEmpty
+          ? 'Ready · Considering ${_wealthPlan.length} ideas ($topSymbols)'
+          : 'Ready · All positions reviewed ($updated quotes)';
     } finally {
       _isRefreshing = false;
       notifyListeners();
@@ -658,6 +701,8 @@ class StokkoController extends ChangeNotifier {
       }
     } finally {
       _isAnalyzingNews = false;
+      _currentActivityDa = 'Klar · Analyserede nyheder for $analyzed aktier';
+      _currentActivityEn = 'Ready · Analyzed news for $analyzed stocks';
       notifyListeners();
     }
     return analyzed;
@@ -669,6 +714,13 @@ class StokkoController extends ChangeNotifier {
   Future<void> refreshStockIntelligence(String symbol) async {
     final quote = _quotes[symbol];
     if (quote == null) return;
+    await Future<void>.microtask(() {});
+    _setEngineActivity(
+      da: 'Henter nyheder & regnskabstal for $symbol...',
+      en: 'Fetching news & fundamentals for $symbol...',
+      log: true,
+      category: 'fetch',
+    );
     final results = await Future.wait<dynamic>(<Future<dynamic>>[
       _intelligenceClient.fetchFundamentals(symbol, config: _apiConfig),
       _intelligenceClient.fetchNewsSentiment(symbol, companyName: quote.name),
@@ -696,6 +748,12 @@ class StokkoController extends ChangeNotifier {
 
     // If on-device MediaPipe LLM is installed, enrich news with nuanced interpretation.
     if (news != null && _newsLlmStatus.isReady) {
+      _setEngineActivity(
+        da: 'Qwen2.5-0.5B (MediaPipe) tolker nyheder for $symbol...',
+        en: 'Qwen2.5-0.5B (MediaPipe) interpreting news for $symbol...',
+        log: true,
+        category: 'analysis',
+      );
       final enriched = await _newsLlm.interpretNews(
         symbol: symbol,
         companyName: quote.name,

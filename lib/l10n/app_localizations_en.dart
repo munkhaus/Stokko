@@ -727,4 +727,27 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get newsCatGeneral => 'General News';
+
+  @override
+  String get enginePopupOpenLabel => 'Engine';
+
+  @override
+  String get enginePopupTitle => 'What the engine is doing now';
+
+  @override
+  String get enginePopupNowLabel => 'Live status';
+
+  @override
+  String get enginePopupConsideringTitle => 'Considering now';
+
+  @override
+  String get enginePopupConsideringEmpty =>
+      'No trades needed right now — waiting for stronger signals or available cash buffer.';
+
+  @override
+  String get enginePopupTimelineTitle => 'Live engine timeline';
+
+  @override
+  String get enginePopupTimelineEmpty =>
+      'Tap \'Refresh quotes\' or \'Analyze news now\' to watch the engine step by step.';
 }

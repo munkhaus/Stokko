@@ -9,6 +9,7 @@ import '../features/onboarding/onboarding_screen.dart';
 import '../features/signals/signals_screen.dart';
 import '../features/trades/trades_and_settings_screen.dart';
 import '../l10n/app_localizations.dart';
+import '../shared/widgets/engine_activity_sheet.dart';
 
 /// Root Stokko application shell wiring localization, WCAG Light/Dark themes,
 /// onboarding gate, and 4-tab mobile navigation.
@@ -96,33 +97,39 @@ class _MainShell extends StatelessWidget {
         index: tabIndex,
         children: pages,
       ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: tabIndex,
-        onDestinationSelected: onTabSelected,
-        destinations: <NavigationDestination>[
-          NavigationDestination(
-            key: const Key('nav_portfolio'),
-            icon: const Icon(Icons.account_balance_wallet_outlined),
-            selectedIcon: const Icon(Icons.account_balance_wallet_rounded),
-            label: l10n.navPortfolio,
-          ),
-          NavigationDestination(
-            key: const Key('nav_market'),
-            icon: const Icon(Icons.candlestick_chart_outlined),
-            selectedIcon: const Icon(Icons.candlestick_chart_rounded),
-            label: l10n.navMarket,
-          ),
-          NavigationDestination(
-            key: const Key('nav_signals'),
-            icon: const Icon(Icons.auto_graph_outlined),
-            selectedIcon: const Icon(Icons.auto_graph_rounded),
-            label: l10n.navSignals,
-          ),
-          NavigationDestination(
-            key: const Key('nav_trades'),
-            icon: const Icon(Icons.receipt_long_outlined),
-            selectedIcon: const Icon(Icons.receipt_long_rounded),
-            label: l10n.navTrades,
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          EngineActivityBottomBar(controller: controller),
+          NavigationBar(
+            selectedIndex: tabIndex,
+            onDestinationSelected: onTabSelected,
+            destinations: <NavigationDestination>[
+              NavigationDestination(
+                key: const Key('nav_portfolio'),
+                icon: const Icon(Icons.account_balance_wallet_outlined),
+                selectedIcon: const Icon(Icons.account_balance_wallet_rounded),
+                label: l10n.navPortfolio,
+              ),
+              NavigationDestination(
+                key: const Key('nav_market'),
+                icon: const Icon(Icons.candlestick_chart_outlined),
+                selectedIcon: const Icon(Icons.candlestick_chart_rounded),
+                label: l10n.navMarket,
+              ),
+              NavigationDestination(
+                key: const Key('nav_signals'),
+                icon: const Icon(Icons.auto_graph_outlined),
+                selectedIcon: const Icon(Icons.auto_graph_rounded),
+                label: l10n.navSignals,
+              ),
+              NavigationDestination(
+                key: const Key('nav_trades'),
+                icon: const Icon(Icons.receipt_long_outlined),
+                selectedIcon: const Icon(Icons.receipt_long_rounded),
+                label: l10n.navTrades,
+              ),
+            ],
           ),
         ],
       ),

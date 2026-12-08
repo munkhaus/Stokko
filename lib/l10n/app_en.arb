@@ -229,5 +229,12 @@
   "newsCatProduct": "Product & Deals",
   "newsCatMacro": "Macro & Rates",
   "newsCatRisk": "Risk & Regulation",
-  "newsCatGeneral": "General News"
+  "newsCatGeneral": "General News",
+  "enginePopupOpenLabel": "Engine",
+  "enginePopupTitle": "What the engine is doing now",
+  "enginePopupNowLabel": "Live status",
+  "enginePopupConsideringTitle": "Considering now",
+  "enginePopupConsideringEmpty": "No trades needed right now — waiting for stronger signals or available cash buffer.",
+  "enginePopupTimelineTitle": "Live engine timeline",
+  "enginePopupTimelineEmpty": "Tap 'Refresh quotes' or 'Analyze news now' to watch the engine step by step."
 }
