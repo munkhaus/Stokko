@@ -626,4 +626,23 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiPickedFavoritesNotice => 'AI added top picks to your watchlist';
+
+  @override
+  String get aiLearningTitle => 'Self-Learning AI Loop (On-device)';
+
+  @override
+  String get aiLearningEmpty =>
+      'Waiting for first closed trade (sell). Once a position closes, the engine learns locally from net P&L after fees.';
+
+  @override
+  String get aiLearningTradesLabel => 'Trades learned';
+
+  @override
+  String get aiLearningWinRateLabel => 'Win rate';
+
+  @override
+  String get aiLearningThresholdLabel => 'Buy-bar adjustment';
+
+  @override
+  String get aiLearningResetCta => 'Reset learning';
 }

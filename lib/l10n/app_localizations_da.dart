@@ -627,4 +627,23 @@ class AppLocalizationsDa extends AppLocalizations {
   @override
   String get aiPickedFavoritesNotice =>
       'AI tilføjede top-favoritter til din liste';
+
+  @override
+  String get aiLearningTitle => 'Selvlærende AI-loop (On-device)';
+
+  @override
+  String get aiLearningEmpty =>
+      'Afventer første lukkede handel (salg). Når en handel afsluttes, lærer motoren lokalt af nettoafkastet efter gebyrer.';
+
+  @override
+  String get aiLearningTradesLabel => 'Lærte handler';
+
+  @override
+  String get aiLearningWinRateLabel => 'Træfsikkerhed';
+
+  @override
+  String get aiLearningThresholdLabel => 'Købskrav-korrektion';
+
+  @override
+  String get aiLearningResetCta => 'Nulstil læring';
 }
