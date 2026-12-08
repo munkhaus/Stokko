@@ -225,5 +225,40 @@ void main() {
       final cik = await client.resolveSecCik('AMD');
       expect(cik, '0000002488');
     });
+
+    test('decodes UTF-8 Danish RSS bytes without charset header and HTML entities cleanly', () async {
+      const rawXml = '''
+<rss><channel>
+  <item>
+    <title>Novo Nordisk&apos;s &#8217;vækst&#8217; &amp;#x2013; st&aelig;rk &oslash;kning i &aring;r &amp;amp; 10&nbsp;&euro;</title>
+    <source>B&oslash;rsen</source>
+  </item>
+</channel></rss>
+''';
+      final mockHttp = MockClient((_) async {
+        // Deliberately omit charset=utf-8 to simulate real RSS servers where resp.body defaults to Latin-1.
+        return http.Response.bytes(
+          utf8.encode(rawXml),
+          200,
+          headers: const <String, String>{'content-type': 'application/rss+xml'},
+        );
+      });
+
+      final client = MarketIntelligenceClient(httpClient: mockHttp);
+      final summary = await client.fetchNewsSentiment(
+        'NOVO-B.CO',
+        companyName: 'Novo Nordisk',
+      );
+      expect(summary, isNotNull);
+      expect(summary!.headlines.length, 1);
+      final headline = summary.headlines.first;
+      expect(headline.title, contains('vækst'));
+      expect(headline.title, contains('stærk økning i år'));
+      expect(headline.title, contains('10 €'));
+      expect(headline.title, isNot(contains('&#')));
+      expect(headline.title, isNot(contains('&amp;')));
+      expect(headline.title, isNot(contains('Ã')));
+      expect(headline.publisher, 'Børsen');
+    });
   });
 }

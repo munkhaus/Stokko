@@ -387,7 +387,8 @@ class MarketIntelligenceClient {
       final resp =
           await _http.get(uri, headers: _generalHeaders).timeout(_timeout);
       if (resp.statusCode != 200) return const <NewsHeadline>[];
-      return parseRssXmlHeadlines(resp.body, defaultPublisher: defaultPublisher);
+      final xmlBody = utf8.decode(resp.bodyBytes, allowMalformed: true);
+      return parseRssXmlHeadlines(xmlBody, defaultPublisher: defaultPublisher);
     } on Exception {
       return const <NewsHeadline>[];
     }
@@ -432,13 +433,54 @@ class MarketIntelligenceClient {
     return out;
   }
 
+  static final RegExp _numericDecEntity = RegExp(r'&#(\d+);');
+  static final RegExp _numericHexEntity = RegExp(r'&#x([0-9a-fA-F]+);');
+
+  static const Map<String, String> _namedEntities = <String, String>{
+    '&nbsp;': ' ',
+    '&quot;': '"',
+    '&apos;': "'",
+    '&lt;': '<',
+    '&gt;': '>',
+    '&lsquo;': '\u2018',
+    '&rsquo;': '\u2019',
+    '&ldquo;': '\u201C',
+    '&rdquo;': '\u201D',
+    '&ndash;': '\u2013',
+    '&mdash;': '\u2014',
+    '&hellip;': '\u2026',
+    '&euro;': '\u20AC',
+    '&pound;': '\u00A3',
+    '&aelig;': 'æ',
+    '&oslash;': 'ø',
+    '&aring;': 'å',
+    '&AElig;': 'Æ',
+    '&Oslash;': 'Ø',
+    '&Aring;': 'Å',
+    '&eacute;': 'é',
+    '&uuml;': 'ü',
+    '&ouml;': 'ö',
+  };
+
   static String _unescapeXml(String input) {
-    return input
-        .replaceAll('&amp;', '&')
-        .replaceAll('&quot;', '"')
-        .replaceAll('&#39;', "'")
-        .replaceAll('&apos;', "'")
-        .replaceAll('&lt;', '<')
-        .replaceAll('&gt;', '>');
+    var out = input;
+    // Unwrap up to two layers of double-encoded &amp; entities from RSS feeds.
+    for (var pass = 0; pass < 2; pass++) {
+      out = out.replaceAll('&amp;', '&');
+    }
+    out = out.replaceAllMapped(_numericDecEntity, (m) {
+      final code = int.tryParse(m.group(1) ?? '');
+      if (code == null || code <= 0 || code > 0x10FFFF) return m.group(0)!;
+      return String.fromCharCode(code);
+    });
+    out = out.replaceAllMapped(_numericHexEntity, (m) {
+      final code = int.tryParse(m.group(1) ?? '', radix: 16);
+      if (code == null || code <= 0 || code > 0x10FFFF) return m.group(0)!;
+      return String.fromCharCode(code);
+    });
+    _namedEntities.forEach((entity, replacement) {
+      out = out.replaceAll(entity, replacement);
+    });
+    return out.replaceAll(RegExp(r'\s+'), ' ').trim();
   }
 }
