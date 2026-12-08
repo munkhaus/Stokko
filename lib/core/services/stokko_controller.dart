@@ -12,27 +12,14 @@ import '../domain/news_llm_interpreter.dart';
 import '../domain/paper_portfolio.dart';
 import '../domain/signal_engine.dart';
 import '../domain/stock_quote.dart';
+import 'ai_reasoning_entry.dart';
 import 'android_widget_bridge.dart';
+import 'finnhub_websocket_client.dart';
 import 'live_market_client.dart';
 import 'market_intelligence_client.dart';
 import 'mediapipe_news_llm_service.dart';
 
-/// Timestamped transparent step emitted by Stokko's on-device strategy engine.
-class AiReasoningEntry {
-  const AiReasoningEntry({
-    required this.timestampUtc,
-    required this.category,
-    required this.messageDa,
-    required this.messageEn,
-  });
-
-  final DateTime timestampUtc;
-
-  /// 'analysis', 'trade', 'guardrail', or 'pause'
-  final String category;
-  final String messageDa;
-  final String messageEn;
-}
+export 'ai_reasoning_entry.dart';
 
 /// Central reactive controller for Stokko's live market feed, free intelligence
 /// feeds (FRED, SEC EDGAR, RSS News), on-device Local AI Engine, investment profiles,
@@ -81,7 +68,12 @@ class StokkoController extends ChangeNotifier {
   DateTime _lastEvaluationUtc = DateTime.now().toUtc();
   late LocalAiDecision _localAiDecision;
   Timer? _autoRefreshTimer;
+  Timer? _focusPollTimer;
   Timer? _newsLlmPollTimer;
+  FinnhubWebSocketClient? _wsClient;
+  bool _realtimeStreamActive = false;
+  int _realtimeTickCount = 0;
+  final Map<String, DateTime> _lastAutoTradeBySymbol = <String, DateTime>{};
 
   Locale _locale;
   ThemeMode _themeMode;
@@ -100,6 +92,8 @@ class StokkoController extends ChangeNotifier {
       List<AiReasoningEntry>.unmodifiable(_reasoningLog);
   DateTime get lastEvaluationUtc => _lastEvaluationUtc;
   bool get isAiAutoTradeEnabled => _portfolio.aiAutoTradeEnabled;
+  bool get isRealtimeStreamActive => _realtimeStreamActive;
+  int get realtimeTickCount => _realtimeTickCount;
   bool get isEngineBusy =>
       _isRefreshing || _isAnalyzingNews || _isLookingUpTicker;
   String get currentActivityText =>
@@ -353,6 +347,7 @@ class StokkoController extends ChangeNotifier {
     _apiConfig = config;
     notifyListeners();
     await _persist();
+    unawaited(_syncRealtimeStream());
   }
 
   OrderPreview previewTrade({
@@ -481,7 +476,9 @@ class StokkoController extends ChangeNotifier {
     await _persist();
   }
 
-  /// Starts polite background live auto-refresh every [interval] (default 60s).
+  /// Starts polite background live auto-refresh every [interval] (default 60s),
+  /// plus Finnhub 1-second WebSocket streaming (when a free key is configured)
+  /// and a 10-second Day Trading focus-loop for open holdings & top open stocks.
   void startLiveAutoRefresh({
     Duration interval = const Duration(seconds: 60),
   }) {
@@ -489,12 +486,119 @@ class StokkoController extends ChangeNotifier {
     _autoRefreshTimer = Timer.periodic(interval, (_) {
       unawaited(refreshLiveQuotes());
     });
+    _focusPollTimer?.cancel();
+    _focusPollTimer = Timer.periodic(const Duration(seconds: 10), (_) {
+      if (_portfolio.profileType != InvestmentProfileType.dayTrading ||
+          _realtimeStreamActive ||
+          _isRefreshing) {
+        return;
+      }
+      final focus = <String>{
+        ..._portfolio.positions.keys,
+        ...quotesSortedByScore
+            .where((q) => q.isMarketOpenNow)
+            .take(3)
+            .map((q) => q.symbol),
+      }.take(5).toList(growable: false);
+      if (focus.isNotEmpty) unawaited(refreshLiveQuotes(symbols: focus));
+    });
+    unawaited(_syncRealtimeStream());
+  }
+
+  Future<void> _syncRealtimeStream() async {
+    final key = _apiConfig.finnhubApiKey.trim();
+    if (key.isEmpty) {
+      await _wsClient?.disconnect();
+      return;
+    }
+    _wsClient ??= FinnhubWebSocketClient(
+      onTicks: (ticks) => unawaited(handleRealtimeTicks(ticks)),
+      onConnectionChanged: (connected) {
+        _realtimeStreamActive = connected;
+        if (connected) {
+          _setEngineActivity(
+            da: '⚡ Finnhub live-stream forbundet (sekund-for-sekund)',
+            en: '⚡ Finnhub live stream connected (second-by-second)',
+            log: true,
+            category: 'fetch',
+          );
+        } else {
+          notifyListeners();
+        }
+      },
+    );
+    await _wsClient!.connect(apiKey: key, symbols: _quotes.keys.toList());
+  }
+
+  /// Evaluates incoming 1-second live trade ticks immediately (< 2 ms).
+  Future<void> handleRealtimeTicks(
+    List<FinnhubTradeTick> ticks, {
+    DateTime? nowUtc,
+  }) async {
+    if (ticks.isEmpty) return;
+    final evalUtc = nowUtc ?? DateTime.now().toUtc();
+    final res = applyFinnhubTicksToQuotes(
+      currentQuotes: _quotes,
+      ticks: ticks,
+      evalUtc: evalUtc,
+    );
+    final latestTick = res.latest;
+    if (latestTick == null) return;
+
+    _realtimeTickCount += res.applied;
+    _quotes = res.quotes;
+    _recomputeSignals();
+
+    var stateChanged = false;
+    final guardResult = PaperTradingEngine.evaluateGuardrails(
+      state: _portfolio,
+      quotes: _quotes,
+      assessments: _assessments,
+      fx: _fxRates,
+      nowUtc: evalUtc,
+    );
+    if (guardResult.triggeredSymbols.isNotEmpty) {
+      _portfolio = guardResult.state;
+      _appendReasoning(
+        category: 'guardrail',
+        messageDa:
+            '⚡ Live Stop-Loss / Take-Profit udløst på: ${guardResult.triggeredSymbols.join(', ')}.',
+        messageEn:
+            '⚡ Live Stop-Loss / Take-Profit triggered for: ${guardResult.triggeredSymbols.join(', ')}.',
+      );
+      _recomputeSignals();
+      stateChanged = true;
+    }
+
+    if (_portfolio.aiAutoTradeEnabled && _wealthPlan.isNotEmpty) {
+      final eligible = filterCooldownEligibleSymbols(
+        symbols: _wealthPlan.map((a) => a.symbol),
+        lastTradeBySymbol: _lastAutoTradeBySymbol,
+        evalUtc: evalUtc,
+      );
+      if (eligible.isNotEmpty) {
+        for (final sym in eligible) {
+          _lastAutoTradeBySymbol[sym] = evalUtc;
+        }
+        if (await executeWealthPlan() > 0) stateChanged = true;
+      }
+    }
+
+    final score = _assessments[latestTick.symbol]?.score ?? 50;
+    final line =
+        '⚡ Live ${latestTick.symbol} ${latestTick.price.toStringAsFixed(2)} · Score $score/100';
+    _currentActivityDa = line;
+    _currentActivityEn = line;
+    notifyListeners();
+    if (stateChanged) await _persist();
   }
 
   @override
   void dispose() {
     _autoRefreshTimer?.cancel();
+    _focusPollTimer?.cancel();
     _newsLlmPollTimer?.cancel();
+    unawaited(_wsClient?.dispose());
     super.dispose();
   }
 
@@ -506,9 +610,7 @@ class StokkoController extends ChangeNotifier {
   }) {
     _currentActivityDa = da;
     _currentActivityEn = en;
-    if (log) {
-      _appendReasoning(category: category, messageDa: da, messageEn: en);
-    }
+    if (log) _appendReasoning(category: category, messageDa: da, messageEn: en);
     notifyListeners();
   }
 
@@ -872,32 +974,26 @@ class StokkoController extends ChangeNotifier {
     if (_reasoningLog.isEmpty) {
       _appendReasoning(
         category: 'analysis',
-        messageDa:
-            'Analyserede ${_quotes.length} aktier · Bredde ${_localAiDecision.marketBreadthPct}% · VIX ${_macroContext.vixLevel.toStringAsFixed(1)} → ${_wealthPlan.length} planlagte handler.',
-        messageEn:
-            'Analyzed ${_quotes.length} stocks · Breadth ${_localAiDecision.marketBreadthPct}% · VIX ${_macroContext.vixLevel.toStringAsFixed(1)} → ${_wealthPlan.length} planned trades.',
+        messageDa: 'Analyserede ${_quotes.length} aktier · Bredde ${_localAiDecision.marketBreadthPct}% · VIX ${_macroContext.vixLevel.toStringAsFixed(1)} → ${_wealthPlan.length} planlagte handler.',
+        messageEn: 'Analyzed ${_quotes.length} stocks · Breadth ${_localAiDecision.marketBreadthPct}% · VIX ${_macroContext.vixLevel.toStringAsFixed(1)} → ${_wealthPlan.length} planned trades.',
       );
     }
   }
 
   Future<void> _persist() async {
-    await _store.save(
-      PersistedStokkoData(
-        portfolio: _portfolio,
-        fxRates: _fxRates,
-        apiConfig: _apiConfig,
-        localeCode: _locale.languageCode,
-        darkMode: _themeMode == ThemeMode.dark,
-      ),
-    );
-    unawaited(
-      AndroidWidgetBridge.syncSnapshot(
-        portfolio: _portfolio,
-        quotes: _quotes,
-        assessments: _assessments,
-        fx: _fxRates,
-        isDanish: _locale.languageCode == 'da',
-      ),
-    );
+    await _store.save(PersistedStokkoData(
+      portfolio: _portfolio,
+      fxRates: _fxRates,
+      apiConfig: _apiConfig,
+      localeCode: _locale.languageCode,
+      darkMode: _themeMode == ThemeMode.dark,
+    ));
+    unawaited(AndroidWidgetBridge.syncSnapshot(
+      portfolio: _portfolio,
+      quotes: _quotes,
+      assessments: _assessments,
+      fx: _fxRates,
+      isDanish: _locale.languageCode == 'da',
+    ));
   }
 }
