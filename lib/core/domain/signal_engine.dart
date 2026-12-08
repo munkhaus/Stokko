@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'ai_learning_loop.dart';
 import 'investment_profile.dart';
 import 'market_intelligence.dart';
 import 'stock_quote.dart';
@@ -107,6 +108,7 @@ abstract final class QuantitativeSignalEngine {
     CompanyFundamentals? fundamentals,
     NewsSentimentSummary? newsSentiment,
     InvestmentProfileConfig? profileConfig,
+    AiLearningState? learningState,
   }) {
     final activeMacro = macro ?? MacroContext.fallback;
     final profile = profileConfig ??
@@ -189,10 +191,12 @@ abstract final class QuantitativeSignalEngine {
     };
 
     var weightedSum = 0.0;
-    var totalWeight = 0;
+    var totalWeight = 0.0;
     for (final f in factors) {
-      weightedSum += f.score * f.weightPct;
-      totalWeight += f.weightPct;
+      final mult = learningState?.multiplierFor(f.id) ?? 1.0;
+      final effWeight = f.weightPct * mult;
+      weightedSum += f.score * effWeight;
+      totalWeight += effWeight;
     }
     // Apply profile-specific tilts (volatility penalty, momentum & valuation bias).
     final volAdj = (24.0 - volPct) * 0.25 * (profile.volatilityPenaltyWeight - 1.0);

@@ -184,6 +184,112 @@ class AiInvestorScreen extends StatelessWidget {
                 ),
               ),
 
+              // 2.5 Self-Learning AI Loop (On-Device Feedback & Self-Correction)
+              AppSectionHeader(
+                title: l10n.aiLearningTitle,
+                trailing: controller.portfolio.learningState.hasLearned
+                    ? TextButton(
+                        key: const Key('ai_learning_reset_button'),
+                        onPressed: controller.resetAiLearning,
+                        child: Text(l10n.aiLearningResetCta),
+                      )
+                    : null,
+              ),
+              Builder(
+                builder: (context) {
+                  final learn = controller.portfolio.learningState;
+                  return Container(
+                    key: const Key('ai_learning_loop_card'),
+                    padding: const EdgeInsetsDirectional.all(14),
+                    decoration: BoxDecoration(
+                      color: StokkoColors.cardSurface(b),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: StokkoColors.hairline(b)),
+                    ),
+                    child: !learn.hasLearned
+                        ? Text(
+                            l10n.aiLearningEmpty,
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: scheme.onSurfaceVariant,
+                            ),
+                          )
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Wrap(
+                                spacing: 14,
+                                runSpacing: 6,
+                                children: [
+                                  Text(
+                                    '${l10n.aiLearningTradesLabel}: ${learn.closedTradesLearned}',
+                                    style: theme.textTheme.labelLarge,
+                                  ),
+                                  Text(
+                                    '${l10n.aiLearningWinRateLabel}: ${learn.winRatePct.toStringAsFixed(0)}%',
+                                    style: theme.textTheme.labelLarge?.copyWith(
+                                      color: learn.winRatePct >= 50
+                                          ? StokkoColors.positive(b)
+                                          : StokkoColors.warning(b),
+                                    ),
+                                  ),
+                                  Text(
+                                    '${l10n.aiLearningThresholdLabel}: ${learn.buyThresholdOffset > 0 ? '+${learn.buyThresholdOffset} pt' : '0 pt'}',
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: scheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              if (learn.factorMultipliers.isNotEmpty) ...[
+                                const SizedBox(height: 10),
+                                Wrap(
+                                  spacing: 6,
+                                  runSpacing: 6,
+                                  children: learn.factorMultipliers.entries
+                                      .map((e) {
+                                    final pct = ((e.value - 1.0) * 100).round();
+                                    final pillColor = pct > 0
+                                        ? StokkoColors.positive(b)
+                                        : pct < 0
+                                            ? StokkoColors.warning(b)
+                                            : scheme.onSurfaceVariant;
+                                    return Container(
+                                      padding:
+                                          const EdgeInsetsDirectional.symmetric(
+                                        horizontal: 8,
+                                        vertical: 4,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color:
+                                            pillColor.withValues(alpha: 0.12),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Text(
+                                        '${StokkoLabels.factorName(l10n, e.key)} ${pct >= 0 ? '+' : ''}$pct%',
+                                        style: theme.textTheme.labelMedium
+                                            ?.copyWith(color: pillColor),
+                                      ),
+                                    );
+                                  }).toList(growable: false),
+                                ),
+                              ],
+                              if (learn.lastAdjustmentDa.isNotEmpty) ...[
+                                const SizedBox(height: 8),
+                                Text(
+                                  isDa
+                                      ? learn.lastAdjustmentDa
+                                      : learn.lastAdjustmentEn,
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                  );
+                },
+              ),
+
               // 3. Exact Numerical Buy / Sell / Pause Rules
               AppSectionHeader(title: l10n.aiRulesTitle),
               Container(

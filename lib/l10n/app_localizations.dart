@@ -1285,6 +1285,42 @@ abstract class AppLocalizations {
   /// In da, this message translates to:
   /// **'AI tilføjede top-favoritter til din liste'**
   String get aiPickedFavoritesNotice;
+
+  /// No description provided for @aiLearningTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Selvlærende AI-loop (On-device)'**
+  String get aiLearningTitle;
+
+  /// No description provided for @aiLearningEmpty.
+  ///
+  /// In da, this message translates to:
+  /// **'Afventer første lukkede handel (salg). Når en handel afsluttes, lærer motoren lokalt af nettoafkastet efter gebyrer.'**
+  String get aiLearningEmpty;
+
+  /// No description provided for @aiLearningTradesLabel.
+  ///
+  /// In da, this message translates to:
+  /// **'Lærte handler'**
+  String get aiLearningTradesLabel;
+
+  /// No description provided for @aiLearningWinRateLabel.
+  ///
+  /// In da, this message translates to:
+  /// **'Træfsikkerhed'**
+  String get aiLearningWinRateLabel;
+
+  /// No description provided for @aiLearningThresholdLabel.
+  ///
+  /// In da, this message translates to:
+  /// **'Købskrav-korrektion'**
+  String get aiLearningThresholdLabel;
+
+  /// No description provided for @aiLearningResetCta.
+  ///
+  /// In da, this message translates to:
+  /// **'Nulstil læring'**
+  String get aiLearningResetCta;
 }
 
 class _AppLocalizationsDelegate

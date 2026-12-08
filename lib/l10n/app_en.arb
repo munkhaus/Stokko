@@ -197,5 +197,11 @@
   "filterOpenMarkets": "Open now",
   "aiTradeBadgeLabel": "AI trade",
   "aiPickFavoritesCta": "Let AI star top picks",
-  "aiPickedFavoritesNotice": "AI added top picks to your watchlist"
+  "aiPickedFavoritesNotice": "AI added top picks to your watchlist",
+  "aiLearningTitle": "Self-Learning AI Loop (On-device)",
+  "aiLearningEmpty": "Waiting for first closed trade (sell). Once a position closes, the engine learns locally from net P&L after fees.",
+  "aiLearningTradesLabel": "Trades learned",
+  "aiLearningWinRateLabel": "Win rate",
+  "aiLearningThresholdLabel": "Buy-bar adjustment",
+  "aiLearningResetCta": "Reset learning"
 }

@@ -2,120 +2,15 @@ import 'dart:math' as math;
 
 import 'package:kit_core_domain/kit_core_domain.dart';
 
+import 'ai_learning_loop.dart';
 import 'broker_fee_model.dart';
 import 'currency.dart';
 import 'investment_profile.dart';
 import 'signal_engine.dart';
 import 'stock_quote.dart';
+import 'trade_record.dart';
 
-enum TradeSide { buy, sell }
-
-/// Immutable executed simulated trade stored in integer minor units.
-class TradeRecord {
-  const TradeRecord({
-    required this.id,
-    required this.timestampUtc,
-    required this.symbol,
-    required this.side,
-    required this.shares,
-    required this.executionPriceNativeMinor,
-    required this.nativeCurrency,
-    required this.baseCurrency,
-    required this.grossBaseMinor,
-    required this.feeBaseMinor,
-    required this.netBaseMinor,
-    required this.realizedPnlBaseMinor,
-    required this.horizonAtTrade,
-    required this.signalScoreAtTrade,
-    this.executedByAi = false,
-    this.decisionRationale = '',
-  });
-
-  final String id;
-  final DateTime timestampUtc;
-  final String symbol;
-  final TradeSide side;
-  final double shares;
-  final int executionPriceNativeMinor;
-  final PortfolioCurrency nativeCurrency;
-  final PortfolioCurrency baseCurrency;
-  final int grossBaseMinor;
-  final int feeBaseMinor;
-  final int netBaseMinor;
-  final int realizedPnlBaseMinor;
-  final InvestmentHorizon horizonAtTrade;
-  final int signalScoreAtTrade;
-  final bool executedByAi;
-  final String decisionRationale;
-
-  String toCsvRow() {
-    String fmt(int minor) => (minor / 100.0).toStringAsFixed(2);
-    return [
-      id,
-      timestampUtc.toIso8601String(),
-      symbol,
-      side.name.toUpperCase(),
-      shares.toStringAsFixed(4),
-      fmt(executionPriceNativeMinor),
-      nativeCurrency.isoCode,
-      baseCurrency.isoCode,
-      fmt(grossBaseMinor),
-      fmt(feeBaseMinor),
-      fmt(netBaseMinor),
-      fmt(realizedPnlBaseMinor),
-      horizonAtTrade.name,
-      signalScoreAtTrade.toString(),
-    ].join(',');
-  }
-
-  Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'timestampUtc': timestampUtc.toIso8601String(),
-        'symbol': symbol,
-        'side': side.name,
-        'shares': shares,
-        'executionPriceNativeMinor': executionPriceNativeMinor,
-        'nativeCurrency': nativeCurrency.isoCode,
-        'baseCurrency': baseCurrency.isoCode,
-        'grossBaseMinor': grossBaseMinor,
-        'feeBaseMinor': feeBaseMinor,
-        'netBaseMinor': netBaseMinor,
-        'realizedPnlBaseMinor': realizedPnlBaseMinor,
-        'horizonAtTrade': horizonAtTrade.name,
-        'signalScoreAtTrade': signalScoreAtTrade,
-        'executedByAi': executedByAi,
-        if (decisionRationale.isNotEmpty) 'decisionRationale': decisionRationale,
-      };
-
-  factory TradeRecord.fromJson(Map<String, dynamic> json) {
-    return TradeRecord(
-      id: json['id'] as String? ?? '',
-      timestampUtc: DateTime.tryParse(json['timestampUtc'] as String? ?? '') ??
-          DateTime.utc(2026, 1, 1),
-      symbol: json['symbol'] as String? ?? '',
-      side: json['side'] == 'sell' ? TradeSide.sell : TradeSide.buy,
-      shares: (json['shares'] as num?)?.toDouble() ?? 0.0,
-      executionPriceNativeMinor:
-          (json['executionPriceNativeMinor'] as num?)?.toInt() ?? 0,
-      nativeCurrency:
-          PortfolioCurrency.fromIso(json['nativeCurrency'] as String? ?? 'USD'),
-      baseCurrency:
-          PortfolioCurrency.fromIso(json['baseCurrency'] as String? ?? 'DKK'),
-      grossBaseMinor: (json['grossBaseMinor'] as num?)?.toInt() ?? 0,
-      feeBaseMinor: (json['feeBaseMinor'] as num?)?.toInt() ?? 0,
-      netBaseMinor: (json['netBaseMinor'] as num?)?.toInt() ?? 0,
-      realizedPnlBaseMinor:
-          (json['realizedPnlBaseMinor'] as num?)?.toInt() ?? 0,
-      horizonAtTrade: InvestmentHorizon.values.firstWhere(
-        (h) => h.name == json['horizonAtTrade'],
-        orElse: () => InvestmentHorizon.mediumTerm,
-      ),
-      signalScoreAtTrade: (json['signalScoreAtTrade'] as num?)?.toInt() ?? 50,
-      executedByAi: json['executedByAi'] as bool? ?? false,
-      decisionRationale: json['decisionRationale'] as String? ?? '',
-    );
-  }
-}
+export 'trade_record.dart';
 
 /// Simulated open holding tracked with exact minor-unit GAK cost basis
 /// and optional automatic Stop-Loss / Take-Profit guardrails.
@@ -126,6 +21,7 @@ class HoldingPosition {
     required this.totalCostBaseMinor,
     this.stopLossBaseMinor,
     this.takeProfitBaseMinor,
+    this.entryFactorScores = const <String, int>{},
   });
 
   final String symbol;
@@ -139,6 +35,9 @@ class HoldingPosition {
 
   /// Optional auto-sell Take-Profit trigger price per share (base currency minor units).
   final int? takeProfitBaseMinor;
+
+  /// Snapshot of factor scores at entry so the AI learning loop can attribute wins/losses.
+  final Map<String, int> entryFactorScores;
 
   bool get hasGuardrails =>
       stopLossBaseMinor != null || takeProfitBaseMinor != null;
@@ -164,6 +63,7 @@ class HoldingPosition {
     int? totalCostBaseMinor,
     int? stopLossBaseMinor,
     int? takeProfitBaseMinor,
+    Map<String, int>? entryFactorScores,
     bool clearGuardrails = false,
   }) {
     return HoldingPosition(
@@ -175,6 +75,7 @@ class HoldingPosition {
       takeProfitBaseMinor: clearGuardrails
           ? null
           : (takeProfitBaseMinor ?? this.takeProfitBaseMinor),
+      entryFactorScores: entryFactorScores ?? this.entryFactorScores,
     );
   }
 
@@ -185,15 +86,25 @@ class HoldingPosition {
         if (stopLossBaseMinor != null) 'stopLossBaseMinor': stopLossBaseMinor,
         if (takeProfitBaseMinor != null)
           'takeProfitBaseMinor': takeProfitBaseMinor,
+        if (entryFactorScores.isNotEmpty)
+          'entryFactorScores': entryFactorScores,
       };
 
   factory HoldingPosition.fromJson(Map<String, dynamic> json) {
+    final rawScores =
+        json['entryFactorScores'] as Map<String, dynamic>? ?? const {};
+    final scores = <String, int>{};
+    for (final e in rawScores.entries) {
+      final v = (e.value as num?)?.toInt();
+      if (v != null) scores[e.key] = v;
+    }
     return HoldingPosition(
       symbol: json['symbol'] as String? ?? '',
       shares: (json['shares'] as num?)?.toDouble() ?? 0.0,
       totalCostBaseMinor: (json['totalCostBaseMinor'] as num?)?.toInt() ?? 0,
       stopLossBaseMinor: (json['stopLossBaseMinor'] as num?)?.toInt(),
       takeProfitBaseMinor: (json['takeProfitBaseMinor'] as num?)?.toInt(),
+      entryFactorScores: scores,
     );
   }
 }
@@ -266,6 +177,7 @@ class PaperPortfolioState {
     required this.trades,
     this.profileType = InvestmentProfileType.localAiDynamic,
     this.aiAutoTradeEnabled = false,
+    this.learningState = const AiLearningState(),
     this.watchlist = const <String>{'NOVO-B.CO', 'NVDA', 'ASML.AS'},
     this.benchmarkStartPriceMinor,
     this.onboardingCompleted = false,
@@ -277,6 +189,7 @@ class PaperPortfolioState {
     InvestmentHorizon horizon = InvestmentHorizon.mediumTerm,
     InvestmentProfileType profileType = InvestmentProfileType.localAiDynamic,
     bool aiAutoTradeEnabled = false,
+    AiLearningState learningState = const AiLearningState(),
     Set<String> watchlist = const <String>{'NOVO-B.CO', 'NVDA', 'ASML.AS'},
     int? benchmarkStartPriceMinor,
     bool onboardingCompleted = false,
@@ -291,6 +204,7 @@ class PaperPortfolioState {
       trades: const <TradeRecord>[],
       profileType: profileType,
       aiAutoTradeEnabled: aiAutoTradeEnabled,
+      learningState: learningState,
       watchlist: watchlist,
       benchmarkStartPriceMinor: benchmarkStartPriceMinor,
       onboardingCompleted: onboardingCompleted,
@@ -309,6 +223,7 @@ class PaperPortfolioState {
   /// When true, Stokko's on-device strategy engine automatically executes planned
   /// paper trades on every live quote refresh cycle; when false, it pauses and waits for user approval.
   final bool aiAutoTradeEnabled;
+  final AiLearningState learningState;
   final Set<String> watchlist;
 
   /// SPY price in minor USD when portfolio was initialized, for alpha vs S&P 500.
@@ -455,6 +370,7 @@ class PaperPortfolioState {
     List<TradeRecord>? trades,
     InvestmentProfileType? profileType,
     bool? aiAutoTradeEnabled,
+    AiLearningState? learningState,
     Set<String>? watchlist,
     int? benchmarkStartPriceMinor,
     bool? onboardingCompleted,
@@ -469,6 +385,7 @@ class PaperPortfolioState {
       trades: trades ?? this.trades,
       profileType: profileType ?? this.profileType,
       aiAutoTradeEnabled: aiAutoTradeEnabled ?? this.aiAutoTradeEnabled,
+      learningState: learningState ?? this.learningState,
       watchlist: watchlist ?? this.watchlist,
       benchmarkStartPriceMinor:
           benchmarkStartPriceMinor ?? this.benchmarkStartPriceMinor,
@@ -484,6 +401,7 @@ class PaperPortfolioState {
         'feeEnabled': feeEnabled,
         'profileType': profileType.name,
         'aiAutoTradeEnabled': aiAutoTradeEnabled,
+        'learningState': learningState.toJson(),
         'watchlist': watchlist.toList(growable: false),
         if (benchmarkStartPriceMinor != null)
           'benchmarkStartPriceMinor': benchmarkStartPriceMinor,
@@ -526,6 +444,9 @@ class PaperPortfolioState {
         orElse: () => InvestmentProfileType.localAiDynamic,
       ),
       aiAutoTradeEnabled: json['aiAutoTradeEnabled'] as bool? ?? false,
+      learningState: AiLearningState.fromJson(
+        json['learningState'] as Map<String, dynamic>?,
+      ),
       watchlist: rawWatchlist,
       benchmarkStartPriceMinor:
           (json['benchmarkStartPriceMinor'] as num?)?.toInt(),
@@ -682,6 +603,10 @@ abstract final class PaperTradingEngine {
     final nextPositions = Map<String, HoldingPosition>.from(state.positions);
     var nextCashMinor = state.cashMinor;
     var realizedPnlMinor = 0;
+    var nextLearning = state.learningState;
+    final currentFactorSnapshot = <String, int>{
+      for (final f in assessment.factors) f.id: f.score,
+    };
 
     if (side == TradeSide.buy) {
       nextCashMinor -= preview.netBaseMinor;
@@ -691,14 +616,15 @@ abstract final class PaperTradingEngine {
           symbol: quote.symbol,
           shares: preview.shares,
           totalCostBaseMinor: preview.netBaseMinor,
+          entryFactorScores: currentFactorSnapshot,
         );
       } else {
-        nextPositions[quote.symbol] = HoldingPosition(
-          symbol: quote.symbol,
+        nextPositions[quote.symbol] = existing.copyWith(
           shares: double.parse(
             (existing.shares + preview.shares).toStringAsFixed(4),
           ),
           totalCostBaseMinor: existing.totalCostBaseMinor + preview.netBaseMinor,
+          entryFactorScores: currentFactorSnapshot,
         );
       }
     } else {
@@ -708,13 +634,23 @@ abstract final class PaperTradingEngine {
       realizedPnlMinor = preview.netBaseMinor - soldCostBasis;
       nextCashMinor += preview.netBaseMinor;
 
+      final attributionScores = existing.entryFactorScores.isNotEmpty
+          ? existing.entryFactorScores
+          : currentFactorSnapshot;
+      nextLearning = AiLearningLoop.learnFromClosedTrade(
+        state: state.learningState,
+        symbol: quote.symbol,
+        realizedPnlBaseMinor: realizedPnlMinor,
+        soldCostBasisBaseMinor: soldCostBasis,
+        entryFactorScores: attributionScores,
+      );
+
       final remainingShares =
           double.parse((existing.shares - preview.shares).toStringAsFixed(4));
       if (remainingShares <= 0.0001) {
         nextPositions.remove(quote.symbol);
       } else {
-        nextPositions[quote.symbol] = HoldingPosition(
-          symbol: quote.symbol,
+        nextPositions[quote.symbol] = existing.copyWith(
           shares: remainingShares,
           totalCostBaseMinor:
               math.max(0, existing.totalCostBaseMinor - soldCostBasis),
@@ -750,6 +686,7 @@ abstract final class PaperTradingEngine {
       cashMinor: nextCashMinor,
       positions: nextPositions,
       trades: <TradeRecord>[record, ...state.trades],
+      learningState: nextLearning,
     );
   }
 
@@ -844,11 +781,13 @@ abstract final class PaperTradingEngine {
       }
     }
 
-    // 2. Rank top Buy / Strong Buy candidates meeting the profile's score threshold.
+    // 2. Rank top Buy / Strong Buy candidates meeting the profile + learned threshold.
+    final effectiveMinBuyScore =
+        profile.minBuyScoreThreshold + state.learningState.buyThresholdOffset;
     final buyCandidates = assessments.values
         .where(
           (a) =>
-              a.score >= profile.minBuyScoreThreshold &&
+              a.score >= effectiveMinBuyScore &&
               (a.stance == SignalStance.strongBuy ||
                   a.stance == SignalStance.buy),
         )

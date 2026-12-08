@@ -197,5 +197,11 @@
   "filterOpenMarkets": "Åbne nu",
   "aiTradeBadgeLabel": "AI-handel",
   "aiPickFavoritesCta": "Lad AI markere top-favoritter",
-  "aiPickedFavoritesNotice": "AI tilføjede top-favoritter til din liste"
+  "aiPickedFavoritesNotice": "AI tilføjede top-favoritter til din liste",
+  "aiLearningTitle": "Selvlærende AI-loop (On-device)",
+  "aiLearningEmpty": "Afventer første lukkede handel (salg). Når en handel afsluttes, lærer motoren lokalt af nettoafkastet efter gebyrer.",
+  "aiLearningTradesLabel": "Lærte handler",
+  "aiLearningWinRateLabel": "Træfsikkerhed",
+  "aiLearningThresholdLabel": "Købskrav-korrektion",
+  "aiLearningResetCta": "Nulstil læring"
 }

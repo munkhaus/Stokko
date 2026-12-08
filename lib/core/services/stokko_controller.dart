@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../data/local_portfolio_store.dart';
 import '../data/seed_market_catalog.dart';
+import '../domain/ai_learning_loop.dart';
 import '../domain/currency.dart';
 import '../domain/investment_profile.dart';
 import '../domain/market_intelligence.dart';
@@ -667,6 +668,19 @@ class StokkoController extends ChangeNotifier {
     }
   }
 
+  /// Resets the on-device AI learning loop back to neutral baseline weights.
+  Future<void> resetAiLearning() async {
+    _portfolio = _portfolio.copyWith(learningState: const AiLearningState());
+    _appendReasoning(
+      category: 'analysis',
+      messageDa: 'AI lærings-loop nulstillet til standardvægte.',
+      messageEn: 'AI learning loop reset to baseline weights.',
+    );
+    _recomputeSignals();
+    notifyListeners();
+    await _persist();
+  }
+
   void _recomputeSignals() {
     _lastEvaluationUtc = DateTime.now().toUtc();
     _localAiDecision = LocalAiEngine.analyze(
@@ -684,6 +698,7 @@ class StokkoController extends ChangeNotifier {
         fundamentals: _fundamentals[q.symbol],
         newsSentiment: _newsSentiment[q.symbol],
         profileConfig: profileCfg,
+        learningState: _portfolio.learningState,
       );
     }
     _assessments = nextAssessments;
