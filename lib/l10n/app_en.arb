@@ -189,5 +189,10 @@
   "aiRuleBuyTitle": "When it buys",
   "aiRuleSellTitle": "When it sells / trims",
   "aiRulePauseTitle": "When it pauses / holds",
-  "aiReasoningLogTitle": "Live reasoning log (recent steps)"
+  "aiReasoningLogTitle": "Live reasoning log (recent steps)",
+  "marketOpenLabel": "Open",
+  "marketClosedLabel": "Closed",
+  "marketOpenFullLabel": "Market open · Live quotes",
+  "marketClosedFullLabel": "Market closed · Last close",
+  "filterOpenMarkets": "Open now"
 }

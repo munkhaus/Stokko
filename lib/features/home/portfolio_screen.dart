@@ -701,6 +701,7 @@ class _AdviceActionRow extends StatelessWidget {
                     color: scheme.onSurfaceVariant,
                   ),
                 ),
+                MarketStatusPill(isOpen: quote.isMarketOpenNow),
               ],
             ),
             const SizedBox(height: 6),

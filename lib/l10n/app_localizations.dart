@@ -1237,6 +1237,36 @@ abstract class AppLocalizations {
   /// In da, this message translates to:
   /// **'Live tænkelog (seneste skridt)'**
   String get aiReasoningLogTitle;
+
+  /// No description provided for @marketOpenLabel.
+  ///
+  /// In da, this message translates to:
+  /// **'Åben'**
+  String get marketOpenLabel;
+
+  /// No description provided for @marketClosedLabel.
+  ///
+  /// In da, this message translates to:
+  /// **'Lukket'**
+  String get marketClosedLabel;
+
+  /// No description provided for @marketOpenFullLabel.
+  ///
+  /// In da, this message translates to:
+  /// **'Børs åben · Live kurser'**
+  String get marketOpenFullLabel;
+
+  /// No description provided for @marketClosedFullLabel.
+  ///
+  /// In da, this message translates to:
+  /// **'Børs lukket · Seneste lukkekurs'**
+  String get marketClosedFullLabel;
+
+  /// No description provided for @filterOpenMarkets.
+  ///
+  /// In da, this message translates to:
+  /// **'Åbne nu'**
+  String get filterOpenMarkets;
 }
 
 class _AppLocalizationsDelegate
