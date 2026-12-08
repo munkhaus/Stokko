@@ -1339,6 +1339,54 @@ abstract class AppLocalizations {
   /// In da, this message translates to:
   /// **'Day Trading-beskyttelse: Kun åbne markeder, maks. 12% pr. aktie, auto -2% SL / +4% TP (1:2) og automatisk pause ved -3% dagstab.'**
   String get dayTradingRulesNote;
+
+  /// No description provided for @newsLlmTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Lokal Nyheds-AI (MediaPipe)'**
+  String get newsLlmTitle;
+
+  /// No description provided for @newsLlmDesc.
+  ///
+  /// In da, this message translates to:
+  /// **'Valgfri lille sprogmodel (Qwen2.5-0.5B · ~521 MB) der kører 100% lokalt på din telefon for at forstå og tolke finansnyheder. Appen virker også helt uden.'**
+  String get newsLlmDesc;
+
+  /// No description provided for @newsLlmStatusReady.
+  ///
+  /// In da, this message translates to:
+  /// **'Klar på enhed'**
+  String get newsLlmStatusReady;
+
+  /// No description provided for @newsLlmStatusOptional.
+  ///
+  /// In da, this message translates to:
+  /// **'Valgfri download'**
+  String get newsLlmStatusOptional;
+
+  /// No description provided for @newsLlmStatusUnsupported.
+  ///
+  /// In da, this message translates to:
+  /// **'Kun Android-enhed'**
+  String get newsLlmStatusUnsupported;
+
+  /// No description provided for @newsLlmDownloadCta.
+  ///
+  /// In da, this message translates to:
+  /// **'Hent MediaPipe-model (~521 MB)'**
+  String get newsLlmDownloadCta;
+
+  /// No description provided for @newsLlmDeleteCta.
+  ///
+  /// In da, this message translates to:
+  /// **'Slet model'**
+  String get newsLlmDeleteCta;
+
+  /// No description provided for @newsLlmInsightTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'MediaPipe Nyheds-tolkning'**
+  String get newsLlmInsightTitle;
 }
 
 class _AppLocalizationsDelegate

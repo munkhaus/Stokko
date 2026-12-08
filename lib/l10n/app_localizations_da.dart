@@ -657,4 +657,29 @@ class AppLocalizationsDa extends AppLocalizations {
   @override
   String get dayTradingRulesNote =>
       'Day Trading-beskyttelse: Kun åbne markeder, maks. 12% pr. aktie, auto -2% SL / +4% TP (1:2) og automatisk pause ved -3% dagstab.';
+
+  @override
+  String get newsLlmTitle => 'Lokal Nyheds-AI (MediaPipe)';
+
+  @override
+  String get newsLlmDesc =>
+      'Valgfri lille sprogmodel (Qwen2.5-0.5B · ~521 MB) der kører 100% lokalt på din telefon for at forstå og tolke finansnyheder. Appen virker også helt uden.';
+
+  @override
+  String get newsLlmStatusReady => 'Klar på enhed';
+
+  @override
+  String get newsLlmStatusOptional => 'Valgfri download';
+
+  @override
+  String get newsLlmStatusUnsupported => 'Kun Android-enhed';
+
+  @override
+  String get newsLlmDownloadCta => 'Hent MediaPipe-model (~521 MB)';
+
+  @override
+  String get newsLlmDeleteCta => 'Slet model';
+
+  @override
+  String get newsLlmInsightTitle => 'MediaPipe Nyheds-tolkning';
 }

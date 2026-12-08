@@ -206,5 +206,13 @@
   "aiLearningResetCta": "Nulstil læring",
   "profileDayTradingTitle": "Day Trading",
   "profileDayTradingDesc": "Kun åbne børser · Auto -2% Stop-Loss / +4% Take-Profit (1:2) · Dagligt tabsstop på -3%.",
-  "dayTradingRulesNote": "Day Trading-beskyttelse: Kun åbne markeder, maks. 12% pr. aktie, auto -2% SL / +4% TP (1:2) og automatisk pause ved -3% dagstab."
+  "dayTradingRulesNote": "Day Trading-beskyttelse: Kun åbne markeder, maks. 12% pr. aktie, auto -2% SL / +4% TP (1:2) og automatisk pause ved -3% dagstab.",
+  "newsLlmTitle": "Lokal Nyheds-AI (MediaPipe)",
+  "newsLlmDesc": "Valgfri lille sprogmodel (Qwen2.5-0.5B · ~521 MB) der kører 100% lokalt på din telefon for at forstå og tolke finansnyheder. Appen virker også helt uden.",
+  "newsLlmStatusReady": "Klar på enhed",
+  "newsLlmStatusOptional": "Valgfri download",
+  "newsLlmStatusUnsupported": "Kun Android-enhed",
+  "newsLlmDownloadCta": "Hent MediaPipe-model (~521 MB)",
+  "newsLlmDeleteCta": "Slet model",
+  "newsLlmInsightTitle": "MediaPipe Nyheds-tolkning"
 }
