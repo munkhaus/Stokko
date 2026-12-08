@@ -56,12 +56,21 @@ class LiveMarketClient {
 
   /// Fetches live ECB reference FX rates (DKK, EUR, GBP, SEK, NOK) from Frankfurter (zero key).
   Future<FxRates?> fetchFxRates() async {
-    final uri = Uri.parse(
+    const urls = <String>[
+      'https://api.frankfurter.dev/v1/latest?base=USD&symbols=DKK,EUR,GBP,SEK,NOK',
       'https://api.frankfurter.app/latest?from=USD&to=DKK,EUR,GBP,SEK,NOK',
-    );
+    ];
     try {
-      final resp = await _http.get(uri, headers: _headers).timeout(_timeout);
-      if (resp.statusCode != 200) return null;
+      http.Response? resp;
+      for (final raw in urls) {
+        final candidate =
+            await _http.get(Uri.parse(raw), headers: _headers).timeout(_timeout);
+        if (candidate.statusCode == 200) {
+          resp = candidate;
+          break;
+        }
+      }
+      if (resp == null || resp.statusCode != 200) return null;
       final body = jsonDecode(resp.body) as Map<String, dynamic>;
       final rates = body['rates'] as Map<String, dynamic>?;
       if (rates == null) return null;
@@ -142,20 +151,36 @@ class LiveMarketClient {
     final normalized = symbol.trim().toUpperCase();
     if (normalized.isEmpty) return null;
 
-    // 1. Primary zero-key OHLCV + quote via Yahoo Finance Chart API.
-    StockQuote? result = await _fetchFromYahoo(normalized, existing: existing);
-
-    // 2. If user configured a free Finnhub key, overlay real-time US quote.
+    // 1. Primary zero-key OHLCV + quote via Yahoo Finance Chart API,
+    //    running in parallel with Finnhub real-time overlay when key is configured.
+    StockQuote? result;
     if (config.hasFinnhub && !normalized.contains('.')) {
-      final fh = await _fetchFinnhubOverlay(
-        normalized,
-        apiKey: config.finnhubApiKey.trim(),
-        base: result ?? existing,
-      );
-      if (fh != null) result = fh;
+      final parallel = await Future.wait<StockQuote?>(<Future<StockQuote?>>[
+        _fetchFromYahoo(normalized, existing: existing),
+        _fetchFinnhubOverlay(
+          normalized,
+          apiKey: config.finnhubApiKey.trim(),
+          base: existing,
+        ),
+      ]);
+      final yahoo = parallel[0];
+      final fh = parallel[1];
+      if (yahoo != null && fh != null) {
+        result = yahoo.copyWith(
+          priceMinor: fh.priceMinor,
+          previousCloseMinor: fh.previousCloseMinor,
+          providerName: 'Finnhub Live',
+          freshness: DataFreshness.live,
+          fetchedAtUtc: fh.fetchedAtUtc,
+        );
+      } else {
+        result = fh ?? yahoo;
+      }
+    } else {
+      result = await _fetchFromYahoo(normalized, existing: existing);
     }
 
-    // 3. If Yahoo failed and user configured a free Twelve Data key, query it.
+    // 2. If Yahoo failed and user configured a free Twelve Data key, query it.
     if (result == null && config.hasTwelveData) {
       result = await _fetchFromTwelveData(
         normalized,
@@ -164,7 +189,7 @@ class LiveMarketClient {
       );
     }
 
-    // 4. Final zero-key fallback: Stooq daily CSV.
+    // 3. Final zero-key fallback: Stooq daily CSV (capped at 3s timeout).
     result ??= await _fetchFromStooq(normalized, existing: existing);
 
     return result;
@@ -175,12 +200,24 @@ class LiveMarketClient {
     StockQuote? existing,
   }) async {
     final encoded = Uri.encodeComponent(symbol);
-    final uri = Uri.parse(
-      'https://query1.finance.yahoo.com/v8/finance/chart/$encoded?interval=1d&range=6mo',
-    );
+    const hosts = <String>[
+      'query1.finance.yahoo.com',
+      'query2.finance.yahoo.com',
+    ];
     try {
-      final resp = await _http.get(uri, headers: _headers).timeout(_timeout);
-      if (resp.statusCode != 200) return null;
+      http.Response? resp;
+      for (final host in hosts) {
+        final uri = Uri.parse(
+          'https://$host/v8/finance/chart/$encoded?interval=1d&range=6mo',
+        );
+        final candidate =
+            await _http.get(uri, headers: _headers).timeout(_timeout);
+        if (candidate.statusCode == 200) {
+          resp = candidate;
+          break;
+        }
+      }
+      if (resp == null || resp.statusCode != 200) return null;
       final root = jsonDecode(resp.body) as Map<String, dynamic>;
       final chart = root['chart'] as Map<String, dynamic>?;
       final results = chart?['result'] as List<dynamic>?;
@@ -406,7 +443,9 @@ class LiveMarketClient {
         : '${symbol.toLowerCase()}.us';
     final uri = Uri.parse('https://stooq.com/q/d/l/?s=$stooqSym&i=d');
     try {
-      final resp = await _http.get(uri, headers: _headers).timeout(_timeout);
+      final resp = await _http
+          .get(uri, headers: _headers)
+          .timeout(const Duration(seconds: 3));
       if (resp.statusCode != 200) return null;
       final lines = resp.body.trim().split('\n');
       if (lines.length < 3) return null;

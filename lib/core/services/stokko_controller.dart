@@ -628,20 +628,20 @@ class StokkoController extends ChangeNotifier {
 
     var updated = 0;
     try {
-      final fxFuture = _marketClient.fetchFxRates();
-      final macroFuture = _intelligenceClient.fetchFredMacroContext();
-      final fx = await fxFuture;
-      final macro = await macroFuture;
-      if (fx != null) {
-        _fxRates = fx;
-      }
-      if (macro != null) {
-        _macroContext = macro;
-      }
+      final fx = await _marketClient.fetchFxRates();
+      final macro = await _intelligenceClient.fetchFredMacroContext();
+      if (fx != null) _fxRates = fx;
+      if (macro != null) _macroContext = macro;
 
-      final targetSymbols = symbols ?? _quotes.keys.toList(growable: false);
+      final targetSymbols = symbols ??
+          <String>{
+            ..._portfolio.positions.keys,
+            ..._portfolio.watchlist,
+            ..._quotes.values.where((q) => q.isMarketOpenNow).map((q) => q.symbol),
+            ..._quotes.keys,
+          }.toList(growable: false);
       final nextQuotes = Map<String, StockQuote>.from(_quotes);
-      const batchSize = 6;
+      const batchSize = 3;
       for (var i = 0; i < targetSymbols.length; i += batchSize) {
         final end = (i + batchSize < targetSymbols.length)
             ? i + batchSize
@@ -651,26 +651,23 @@ class StokkoController extends ChangeNotifier {
           en: 'Fetching live quotes ($end/${targetSymbols.length} stocks)...',
         );
         final chunk = targetSymbols.sublist(i, end);
-        final results = await Future.wait(
-          chunk.map(
-            (sym) => _marketClient.fetchQuote(
-              sym,
-              existing: _quotes[sym],
-              config: _apiConfig,
-            ),
-          ),
-        );
+        final results = await Future.wait(chunk.map((sym) => _marketClient
+            .fetchQuote(sym, existing: _quotes[sym], config: _apiConfig)));
+        var batchChanged = false;
         for (final q in results) {
           if (q != null) {
             nextQuotes[q.symbol] = q;
             updated++;
+            batchChanged = true;
           }
         }
+        if (batchChanged) {
+          _quotes = Map<String, StockQuote>.from(nextQuotes);
+          _recomputeSignals();
+          notifyListeners();
+        }
       }
-      _quotes = nextQuotes;
-      if (updated > 0) {
-        _liveRefreshCount++;
-      }
+      if (updated > 0) _liveRefreshCount++;
       _setEngineActivity(
         da: 'Analyserer signaler & tjekker Stop-Loss / Take-Profit...',
         en: 'Analyzing signals & checking Stop-Loss / Take-Profit...',
