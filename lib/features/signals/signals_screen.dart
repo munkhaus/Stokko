@@ -285,6 +285,17 @@ class SignalsScreen extends StatelessWidget {
                             ),
                           ],
                         ),
+                        const SizedBox(height: 8),
+                        Text(
+                          StokkoLabels.decisionExplanation(
+                            l10n,
+                            a,
+                            isDanish: controller.locale.languageCode == 'da',
+                          ),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
                       ],
                     ),
                   ),

@@ -173,8 +173,17 @@ abstract final class StokkoTheme {
       ),
       chipTheme: ChipThemeData(
         backgroundColor: StokkoColors.cardSurface(brightness),
-        selectedColor: StokkoColors.ink(brightness),
-        labelStyle: textTheme.labelLarge,
+        selectedColor: isDark
+            ? const Color(0xFF1A4B44)
+            : const Color(0xFFD4EFEA),
+        disabledColor: StokkoColors.subtleTrack(brightness),
+        checkmarkColor: isDark
+            ? const Color(0xFF6EE7C8)
+            : const Color(0xFF0A5C55),
+        labelStyle: textTheme.labelLarge?.copyWith(
+          fontFamily: 'Roboto',
+          color: StokkoColors.ink(brightness),
+        ),
         padding: const EdgeInsetsDirectional.symmetric(
           horizontal: 12,
           vertical: 8,
@@ -188,6 +197,8 @@ abstract final class StokkoTheme {
           backgroundColor: StokkoColors.ink(brightness),
           foregroundColor:
               isDark ? StokkoColors.inkPrimaryLight : Colors.white,
+          disabledBackgroundColor: StokkoColors.subtleTrack(brightness),
+          disabledForegroundColor: scheme.onSurfaceVariant,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
           ),
@@ -196,10 +207,17 @@ abstract final class StokkoTheme {
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(48, 48),
+          backgroundColor: StokkoColors.cardSurface(brightness),
+          foregroundColor: StokkoColors.ink(brightness),
           side: BorderSide(color: StokkoColors.hairline(brightness)),
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(14),
           ),
+        ),
+      ),
+      textButtonTheme: TextButtonThemeData(
+        style: TextButton.styleFrom(
+          foregroundColor: scheme.primary,
         ),
       ),
       navigationBarTheme: NavigationBarThemeData(

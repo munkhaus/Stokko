@@ -166,5 +166,8 @@
   "portfolioTrendingDown": "Trending down",
   "portfolioTrendingFlat": "Flat",
   "todayChangeLabel": "Today",
-  "startBaselineLabel": "Start"
+  "startBaselineLabel": "Start",
+  "whyDecisionTitle": "Why this signal?",
+  "decisionDriversLabel": "Key drivers",
+  "decisionWatchoutLabel": "Watch out for"
 }

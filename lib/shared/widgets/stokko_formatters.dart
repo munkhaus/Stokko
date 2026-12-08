@@ -66,4 +66,57 @@ abstract final class StokkoLabels {
         'news' => l10n.factorNews,
         _ => id,
       };
+
+  /// Plain-language human explanation of WHY the signal engine recommends
+  /// Strong Buy, Buy, Hold, Trim, or Sell — grounded in the top real factors.
+  static String decisionExplanation(
+    AppLocalizations l10n,
+    StockSignalAssessment assessment, {
+    required bool isDanish,
+  }) {
+    final sorted = List<SignalFactor>.from(assessment.factors)
+      ..sort((a, b) => b.score.compareTo(a.score));
+    final strongest = sorted.isNotEmpty ? sorted.first : null;
+    final second = sorted.length > 1 ? sorted[1] : null;
+    final weakest = sorted.isNotEmpty ? sorted.last : null;
+
+    String describe(SignalFactor f) =>
+        '${factorName(l10n, f.id)} (${f.metricValue})';
+
+    final horizonName = horizonTitle(l10n, assessment.horizon).toLowerCase();
+
+    if (isDanish) {
+      return switch (assessment.stance) {
+        SignalStance.strongBuy =>
+          'Stærkt køb på $horizonName: ${strongest != null ? describe(strongest) : 'stærk trend'}'
+              '${second != null ? ' og ${describe(second)}' : ''} trækker scoren op på ${assessment.score}/100.',
+        SignalStance.buy =>
+          'Køb på $horizonName: Drevet af ${strongest != null ? describe(strongest) : 'positiv trend'}'
+              '${second != null ? ' samt ${describe(second)}' : ''}.',
+        SignalStance.hold =>
+          'Afvent / Hold: Blandede signaler på $horizonName — ${strongest != null ? describe(strongest) : 'trend'} støtter, '
+              'men ${weakest != null ? describe(weakest) : 'risiko'} holder igen.',
+        SignalStance.trim =>
+          'Reducer risiko på $horizonName: ${weakest != null ? describe(weakest) : 'svagere momentum'} presser scoren ned til ${assessment.score}/100 — overvej at tage delvis gevinst.',
+        SignalStance.sell =>
+          'Salgssignal på $horizonName: Svag udvikling i ${weakest != null ? describe(weakest) : 'trend og momentum'} (score ${assessment.score}/100) — beskyt formuen.',
+      };
+    }
+
+    return switch (assessment.stance) {
+      SignalStance.strongBuy =>
+        'Strong buy for $horizonName: ${strongest != null ? describe(strongest) : 'strong trend'}'
+            '${second != null ? ' and ${describe(second)}' : ''} lift the score to ${assessment.score}/100.',
+      SignalStance.buy =>
+        'Buy for $horizonName: Supported by ${strongest != null ? describe(strongest) : 'positive trend'}'
+            '${second != null ? ' and ${describe(second)}' : ''}.',
+      SignalStance.hold =>
+        'Hold / Wait: Mixed signals for $horizonName — ${strongest != null ? describe(strongest) : 'trend'} helps, '
+            'while ${weakest != null ? describe(weakest) : 'risk'} holds it back.',
+      SignalStance.trim =>
+        'Trim exposure for $horizonName: ${weakest != null ? describe(weakest) : 'softer momentum'} lowers the score to ${assessment.score}/100 — consider locking in partial gains.',
+      SignalStance.sell =>
+        'Sell signal for $horizonName: Weakness in ${weakest != null ? describe(weakest) : 'trend and momentum'} (score ${assessment.score}/100) — protect capital.',
+    };
+  }
 }

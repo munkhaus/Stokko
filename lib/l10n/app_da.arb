@@ -166,5 +166,8 @@
   "portfolioTrendingDown": "På vej ned",
   "portfolioTrendingFlat": "Stabil",
   "todayChangeLabel": "I dag",
-  "startBaselineLabel": "Start"
+  "startBaselineLabel": "Start",
+  "whyDecisionTitle": "Hvorfor denne vurdering?",
+  "decisionDriversLabel": "Det trækker op",
+  "decisionWatchoutLabel": "Vær opmærksom på"
 }

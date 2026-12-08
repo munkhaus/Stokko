@@ -1099,6 +1099,24 @@ abstract class AppLocalizations {
   /// In da, this message translates to:
   /// **'Start'**
   String get startBaselineLabel;
+
+  /// No description provided for @whyDecisionTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Hvorfor denne vurdering?'**
+  String get whyDecisionTitle;
+
+  /// No description provided for @decisionDriversLabel.
+  ///
+  /// In da, this message translates to:
+  /// **'Det trækker op'**
+  String get decisionDriversLabel;
+
+  /// No description provided for @decisionWatchoutLabel.
+  ///
+  /// In da, this message translates to:
+  /// **'Vær opmærksom på'**
+  String get decisionWatchoutLabel;
 }
 
 class _AppLocalizationsDelegate

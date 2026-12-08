@@ -527,4 +527,13 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get startBaselineLabel => 'Start';
+
+  @override
+  String get whyDecisionTitle => 'Why this signal?';
+
+  @override
+  String get decisionDriversLabel => 'Key drivers';
+
+  @override
+  String get decisionWatchoutLabel => 'Watch out for';
 }
