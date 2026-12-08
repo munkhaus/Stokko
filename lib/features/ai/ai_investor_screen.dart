@@ -1,0 +1,473 @@
+import 'package:flutter/material.dart';
+import 'package:kit_ui/kit_ui.dart';
+
+import '../../core/domain/currency.dart';
+import '../../core/domain/investment_profile.dart';
+import '../../core/domain/paper_portfolio.dart';
+import '../../core/services/stokko_controller.dart';
+import '../../core/theme/stokko_theme.dart';
+import '../../l10n/app_localizations.dart';
+import '../../shared/widgets/profile_selector_sheet.dart';
+import '../../shared/widgets/stokko_formatters.dart';
+import '../trade/stock_detail_sheet.dart';
+
+/// Dedicated transparent "AI Investor & Reasoning" screen showing:
+/// 1. Live Running / Paused toggle & honest explanation of the on-device engine
+/// 2. Visual 3-step reasoning pipeline & exact numerical Buy / Sell / Pause rules
+/// 3. Concrete upcoming trades with plain-language WHY explanations
+/// 4. Live timestamped reasoning log
+class AiInvestorScreen extends StatelessWidget {
+  const AiInvestorScreen({super.key, required this.controller});
+
+  final StokkoController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: controller,
+      builder: (context, _) {
+        final l10n = AppLocalizations.of(context)!;
+        final theme = Theme.of(context);
+        final scheme = theme.colorScheme;
+        final b = theme.brightness;
+        final isDa = controller.locale.languageCode == 'da';
+        final isRunning = controller.isAiAutoTradeEnabled;
+        final decision = controller.localAiDecision;
+        final cfg = controller.activeProfileConfig;
+        final profileType = controller.portfolio.profileType;
+        final isAi = profileType == InvestmentProfileType.localAiDynamic;
+        final plan = controller.wealthPlan;
+        final currency = controller.portfolio.baseCurrency;
+        final statusColor =
+            isRunning ? StokkoColors.positive(b) : StokkoColors.warning(b);
+        final evalTime = controller.lastEvaluationUtc.toLocal();
+        final hh = evalTime.hour.toString().padLeft(2, '0');
+        final mm = evalTime.minute.toString().padLeft(2, '0');
+        final ss = evalTime.second.toString().padLeft(2, '0');
+
+        return Scaffold(
+          appBar: AppBar(
+            title: Text(l10n.aiBrainScreenTitle),
+            actions: [
+              TextButton(
+                onPressed: () =>
+                    showProfileSelectorSheet(context, controller: controller),
+                child: Text(l10n.strategySwitchModeCta),
+              ),
+            ],
+          ),
+          body: ListView(
+            padding: const EdgeInsetsDirectional.fromSTEB(20, 8, 20, 32),
+            children: [
+              // 1. Live Running vs. Paused Control Card
+              Container(
+                key: const Key('ai_brain_status_card'),
+                padding: const EdgeInsetsDirectional.all(16),
+                decoration: BoxDecoration(
+                  color: StokkoColors.cardSurface(b),
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(
+                    color: statusColor.withValues(alpha: 0.45),
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Container(
+                          padding: const EdgeInsetsDirectional.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: statusColor.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(999),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                isRunning
+                                    ? Icons.play_circle_filled_rounded
+                                    : Icons.pause_circle_filled_rounded,
+                                size: 16,
+                                color: statusColor,
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                isRunning
+                                    ? l10n.aiStatusRunning
+                                    : l10n.aiStatusPaused,
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color: statusColor,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Text(
+                          isDa ? 'Sidst tjekket $hh:$mm:$ss' : 'Last check $hh:$mm:$ss',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    SwitchListTile.adaptive(
+                      key: const Key('ai_auto_trade_switch'),
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        l10n.aiToggleAutoTitle,
+                        style: theme.textTheme.titleMedium,
+                      ),
+                      subtitle: Text(
+                        isRunning
+                            ? l10n.aiToggleAutoOnDesc
+                            : l10n.aiToggleAutoOffDesc,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                      value: isRunning,
+                      onChanged: controller.setAiAutoTradeEnabled,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+
+              // 2. Honest Explanation: What IS the Local AI Engine?
+              Container(
+                padding: const EdgeInsetsDirectional.all(14),
+                decoration: BoxDecoration(
+                  color: scheme.primary.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(
+                    color: scheme.primary.withValues(alpha: 0.25),
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.memory_rounded,
+                          size: 18,
+                          color: scheme.primary,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            l10n.aiWhatIsEngineTitle,
+                            style: theme.textTheme.labelLarge?.copyWith(
+                              color: scheme.primary,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      l10n.aiWhatIsEngineBody,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: StokkoColors.ink(b),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+
+              // 3. Exact Numerical Buy / Sell / Pause Rules
+              AppSectionHeader(title: l10n.aiRulesTitle),
+              Container(
+                padding: const EdgeInsetsDirectional.all(14),
+                decoration: BoxDecoration(
+                  color: StokkoColors.cardSurface(b),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: StokkoColors.hairline(b)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _RuleItem(
+                      icon: Icons.add_circle_outline_rounded,
+                      color: StokkoColors.positive(b),
+                      title: l10n.aiRuleBuyTitle,
+                      body: isDa
+                          ? 'Køber når en aktie har score >= ${cfg.minBuyScoreThreshold}/100 (Køb / Stærkt køb), '
+                              'du har fri kapital over ${cfg.minCashReservePct.toStringAsFixed(0)}% kontantbuffer, '
+                              'og aktien fylder under maks. ${cfg.maxSinglePositionPct.toStringAsFixed(0)}% af formuen.'
+                          : 'Buys when a stock scores >= ${cfg.minBuyScoreThreshold}/100 (Buy / Strong Buy), '
+                              'available cash exceeds your ${cfg.minCashReservePct.toStringAsFixed(0)}% cash buffer, '
+                              'and position size stays under ${cfg.maxSinglePositionPct.toStringAsFixed(0)}% of wealth.',
+                    ),
+                    Divider(height: 20, color: StokkoColors.hairline(b)),
+                    _RuleItem(
+                      icon: Icons.remove_circle_outline_rounded,
+                      color: StokkoColors.negative(b),
+                      title: l10n.aiRuleSellTitle,
+                      body: isDa
+                          ? 'Sælger eller reducerer når en ejet aktie falder under score 45 (Reducer/Sælg), '
+                              'ELLER hvis en aktiv Auto Stop-Loss / Take-Profit grænse rammes ved live-opdatering.'
+                          : 'Sells or trims when an owned stock drops below score 45 (Trim/Sell), '
+                              'OR when an active Auto Stop-Loss / Take-Profit guardrail is breached on live refresh.',
+                    ),
+                    Divider(height: 20, color: StokkoColors.hairline(b)),
+                    _RuleItem(
+                      icon: Icons.pause_circle_outline_rounded,
+                      color: scheme.primary,
+                      title: l10n.aiRulePauseTitle,
+                      body: isDa
+                          ? 'Holder pause når Auto-pilot er slået fra, når kontantbufferen på ${cfg.minCashReservePct.toStringAsFixed(0)}% er nået, '
+                              'eller når alle ejede aktier ligger i Hold/Køb.${isAi ? ' I AI-mode skiftes automatisk til Defensiv skjold (24% kontant) hvis VIX >= 24 eller markedsbredde < 40%.' : ''}'
+                          : 'Pauses when Auto-pilot is off, when the ${cfg.minCashReservePct.toStringAsFixed(0)}% cash reserve is reached, '
+                              'or when all holdings are in Hold/Buy.${isAi ? ' In AI mode, it shifts to Defensive Shield (24% cash) if VIX >= 24 or breadth < 40%.' : ''}',
+                    ),
+                  ],
+                ),
+              ),
+
+              // 4. Current Market Posture + Concrete Next Decisions
+              AppSectionHeader(title: l10n.strategyNextActionsTitle),
+              if (isAi) ...[
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(bottom: 8),
+                  child: Text(
+                    '${ProfileUiHelper.postureLabel(l10n, decision.posture)} · '
+                    '${l10n.breadthLabel} ${decision.marketBreadthPct}% · '
+                    'VIX ${controller.macroContext.vixLevel.toStringAsFixed(1)}',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: scheme.primary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+              if (plan.isEmpty)
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.all(14),
+                    child: Text(
+                      l10n.strategyNothingPlanned,
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                  ),
+                )
+              else ...[
+                ...plan.map((action) {
+                  final isBuy = action.side == TradeSide.buy;
+                  final accent = isBuy
+                      ? StokkoColors.positive(b)
+                      : StokkoColors.negative(b);
+                  final a = controller.assessments[action.symbol];
+                  return Padding(
+                    padding: const EdgeInsetsDirectional.only(bottom: 8),
+                    child: Card(
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(16),
+                        onTap: () => showStockDetailSheet(
+                          context,
+                          controller: controller,
+                          symbol: action.symbol,
+                          initialSide: action.side,
+                          initialShares: action.suggestedShares,
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsetsDirectional.all(14),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 4,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  Text(
+                                    '${(isBuy ? l10n.buyTab : l10n.sellTab).toUpperCase()} · ${action.symbol}',
+                                    style: theme.textTheme.titleMedium
+                                        ?.copyWith(color: accent),
+                                  ),
+                                  Text(
+                                    '${action.suggestedShares.toStringAsFixed(1)} ${l10n.sharesUnit} (~${MoneyFormatter.format(action.suggestedAmountBaseMinor, currency)})',
+                                    style: theme.textTheme.bodySmall,
+                                  ),
+                                ],
+                              ),
+                              if (a != null) ...[
+                                const SizedBox(height: 6),
+                                Text(
+                                  StokkoLabels.decisionExplanation(
+                                    l10n,
+                                    a,
+                                    isDanish: isDa,
+                                  ),
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+                const SizedBox(height: 6),
+                AppPrimaryButton(
+                  key: const Key('ai_brain_execute_now_button'),
+                  label: '${l10n.strategyRunCta} (${plan.length})',
+                  onPressed: () async {
+                    final messenger = ScaffoldMessenger.of(context);
+                    final count = await controller.executeWealthPlan();
+                    if (!context.mounted || count == 0) return;
+                    messenger.clearSnackBars();
+                    messenger.showSnackBar(
+                      SnackBar(
+                        content: Text('${l10n.planExecutedNotice} ($count)'),
+                        action: SnackBarAction(
+                          label: l10n.undoAction,
+                          onPressed: controller.undoLastTrade,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ],
+
+              // 5. Live Timestamped Reasoning Log
+              AppSectionHeader(title: l10n.aiReasoningLogTitle),
+              Container(
+                key: const Key('ai_reasoning_log_list'),
+                padding: const EdgeInsetsDirectional.all(14),
+                decoration: BoxDecoration(
+                  color: StokkoColors.cardSurface(b),
+                  borderRadius: BorderRadius.circular(16),
+                  border: Border.all(color: StokkoColors.hairline(b)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    for (var i = 0;
+                        i < controller.reasoningLog.take(8).length;
+                        i++) ...[
+                      if (i > 0)
+                        Divider(height: 16, color: StokkoColors.hairline(b)),
+                      Builder(
+                        builder: (context) {
+                          final entry = controller.reasoningLog[i];
+                          final t = entry.timestampUtc.toLocal();
+                          final stamp =
+                              '${t.hour.toString().padLeft(2, '0')}:${t.minute.toString().padLeft(2, '0')}';
+                          final dotColor = switch (entry.category) {
+                            'trade' => StokkoColors.positive(b),
+                            'guardrail' => StokkoColors.negative(b),
+                            'pause' => StokkoColors.warning(b),
+                            _ => scheme.primary,
+                          };
+                          return Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Padding(
+                                padding: const EdgeInsetsDirectional.only(
+                                  top: 5,
+                                ),
+                                child: Container(
+                                  width: 8,
+                                  height: 8,
+                                  decoration: BoxDecoration(
+                                    color: dotColor,
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      stamp,
+                                      style: theme.textTheme.labelMedium
+                                          ?.copyWith(
+                                        color: scheme.onSurfaceVariant,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      isDa ? entry.messageDa : entry.messageEn,
+                                      style: theme.textTheme.bodySmall?.copyWith(
+                                        color: StokkoColors.ink(b),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          );
+                        },
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              AppDisclaimerBanner(message: l10n.disclaimerShort),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _RuleItem extends StatelessWidget {
+  const _RuleItem({
+    required this.icon,
+    required this.color,
+    required this.title,
+    required this.body,
+  });
+
+  final IconData icon;
+  final Color color;
+  final String title;
+  final String body;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(icon, size: 20, color: color),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: theme.textTheme.labelLarge?.copyWith(color: color),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                body,
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}

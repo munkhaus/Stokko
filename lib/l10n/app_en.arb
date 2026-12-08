@@ -175,5 +175,19 @@
   "strategyNothingPlanned": "Your portfolio is aligned — no new trades planned right now.",
   "strategyNoHistoryYet": "No executed trades yet. Use the button above or tap any stock.",
   "strategyRunCta": "Execute planned trades",
-  "strategySwitchModeCta": "Switch mode"
+  "strategySwitchModeCta": "Switch mode",
+  "aiBrainScreenTitle": "AI Investor & Reasoning",
+  "aiBrainOpenCta": "View reasoning & rules",
+  "aiStatusRunning": "Auto-pilot RUNNING",
+  "aiStatusPaused": "Paused (manual approval)",
+  "aiToggleAutoTitle": "Auto paper-trading on live refresh",
+  "aiToggleAutoOnDesc": "Runs every 60s and automatically executes planned buys/sells using the exact rules below.",
+  "aiToggleAutoOffDesc": "Analyzes live every 60s, but NEVER trades until you tap the execute button.",
+  "aiWhatIsEngineTitle": "What is our local AI engine?",
+  "aiWhatIsEngineBody": "Stokko runs a 100% on-device, deterministic decision engine on your phone (not a cloud LLM like ChatGPT). It evaluates live market breadth, VIX fear, trend (SMA20/50), RSI, momentum, fundamentals, and news — completely free, private, and transparent.",
+  "aiRulesTitle": "Exact rules for buying, selling & pausing",
+  "aiRuleBuyTitle": "When it buys",
+  "aiRuleSellTitle": "When it sells / trims",
+  "aiRulePauseTitle": "When it pauses / holds",
+  "aiReasoningLogTitle": "Live reasoning log (recent steps)"
 }

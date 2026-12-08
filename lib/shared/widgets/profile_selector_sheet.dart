@@ -7,6 +7,7 @@ import '../../core/domain/investment_profile.dart';
 import '../../core/domain/paper_portfolio.dart';
 import '../../core/services/stokko_controller.dart';
 import '../../core/theme/stokko_theme.dart';
+import '../../features/ai/ai_investor_screen.dart';
 import '../../l10n/app_localizations.dart';
 
 /// Maps InvestmentProfileType and LocalAiPosture to localized labels & icons.
@@ -193,7 +194,51 @@ class LocalAiAutopilotCard extends StatelessWidget {
                 : ProfileUiHelper.description(l10n, profileType),
             style: theme.textTheme.titleMedium,
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              Container(
+                key: const Key('strategy_card_running_badge'),
+                padding: const EdgeInsetsDirectional.symmetric(
+                  horizontal: 9,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: (controller.isAiAutoTradeEnabled
+                          ? StokkoColors.positive(b)
+                          : StokkoColors.warning(b))
+                      .withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  controller.isAiAutoTradeEnabled
+                      ? l10n.aiStatusRunning
+                      : l10n.aiStatusPaused,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: controller.isAiAutoTradeEnabled
+                        ? StokkoColors.positive(b)
+                        : StokkoColors.warning(b),
+                  ),
+                ),
+              ),
+              OutlinedButton.icon(
+                key: const Key('open_ai_brain_screen_button'),
+                onPressed: () {
+                  Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => AiInvestorScreen(controller: controller),
+                    ),
+                  );
+                },
+                icon: const Icon(Icons.psychology_alt_outlined, size: 18),
+                label: Text(l10n.aiBrainOpenCta),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
           Wrap(
             spacing: 12,
             runSpacing: 4,

@@ -256,6 +256,7 @@ class PaperPortfolioState {
     required this.positions,
     required this.trades,
     this.profileType = InvestmentProfileType.localAiDynamic,
+    this.aiAutoTradeEnabled = false,
     this.watchlist = const <String>{'NOVO-B.CO', 'NVDA', 'ASML.AS'},
     this.benchmarkStartPriceMinor,
     this.onboardingCompleted = false,
@@ -266,6 +267,7 @@ class PaperPortfolioState {
     int startingCapitalMinor = 10000000, // 100,000.00 kr.
     InvestmentHorizon horizon = InvestmentHorizon.mediumTerm,
     InvestmentProfileType profileType = InvestmentProfileType.localAiDynamic,
+    bool aiAutoTradeEnabled = false,
     Set<String> watchlist = const <String>{'NOVO-B.CO', 'NVDA', 'ASML.AS'},
     int? benchmarkStartPriceMinor,
     bool onboardingCompleted = false,
@@ -279,6 +281,7 @@ class PaperPortfolioState {
       positions: const <String, HoldingPosition>{},
       trades: const <TradeRecord>[],
       profileType: profileType,
+      aiAutoTradeEnabled: aiAutoTradeEnabled,
       watchlist: watchlist,
       benchmarkStartPriceMinor: benchmarkStartPriceMinor,
       onboardingCompleted: onboardingCompleted,
@@ -293,6 +296,10 @@ class PaperPortfolioState {
   final Map<String, HoldingPosition> positions;
   final List<TradeRecord> trades;
   final InvestmentProfileType profileType;
+
+  /// When true, Stokko's on-device strategy engine automatically executes planned
+  /// paper trades on every live quote refresh cycle; when false, it pauses and waits for user approval.
+  final bool aiAutoTradeEnabled;
   final Set<String> watchlist;
 
   /// SPY price in minor USD when portfolio was initialized, for alpha vs S&P 500.
@@ -438,6 +445,7 @@ class PaperPortfolioState {
     Map<String, HoldingPosition>? positions,
     List<TradeRecord>? trades,
     InvestmentProfileType? profileType,
+    bool? aiAutoTradeEnabled,
     Set<String>? watchlist,
     int? benchmarkStartPriceMinor,
     bool? onboardingCompleted,
@@ -451,6 +459,7 @@ class PaperPortfolioState {
       positions: positions ?? this.positions,
       trades: trades ?? this.trades,
       profileType: profileType ?? this.profileType,
+      aiAutoTradeEnabled: aiAutoTradeEnabled ?? this.aiAutoTradeEnabled,
       watchlist: watchlist ?? this.watchlist,
       benchmarkStartPriceMinor:
           benchmarkStartPriceMinor ?? this.benchmarkStartPriceMinor,
@@ -465,6 +474,7 @@ class PaperPortfolioState {
         'horizon': horizon.name,
         'feeEnabled': feeEnabled,
         'profileType': profileType.name,
+        'aiAutoTradeEnabled': aiAutoTradeEnabled,
         'watchlist': watchlist.toList(growable: false),
         if (benchmarkStartPriceMinor != null)
           'benchmarkStartPriceMinor': benchmarkStartPriceMinor,
@@ -506,6 +516,7 @@ class PaperPortfolioState {
         (p) => p.name == json['profileType'],
         orElse: () => InvestmentProfileType.localAiDynamic,
       ),
+      aiAutoTradeEnabled: json['aiAutoTradeEnabled'] as bool? ?? false,
       watchlist: rawWatchlist,
       benchmarkStartPriceMinor:
           (json['benchmarkStartPriceMinor'] as num?)?.toInt(),

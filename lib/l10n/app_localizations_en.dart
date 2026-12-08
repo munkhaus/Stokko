@@ -556,4 +556,49 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get strategySwitchModeCta => 'Switch mode';
+
+  @override
+  String get aiBrainScreenTitle => 'AI Investor & Reasoning';
+
+  @override
+  String get aiBrainOpenCta => 'View reasoning & rules';
+
+  @override
+  String get aiStatusRunning => 'Auto-pilot RUNNING';
+
+  @override
+  String get aiStatusPaused => 'Paused (manual approval)';
+
+  @override
+  String get aiToggleAutoTitle => 'Auto paper-trading on live refresh';
+
+  @override
+  String get aiToggleAutoOnDesc =>
+      'Runs every 60s and automatically executes planned buys/sells using the exact rules below.';
+
+  @override
+  String get aiToggleAutoOffDesc =>
+      'Analyzes live every 60s, but NEVER trades until you tap the execute button.';
+
+  @override
+  String get aiWhatIsEngineTitle => 'What is our local AI engine?';
+
+  @override
+  String get aiWhatIsEngineBody =>
+      'Stokko runs a 100% on-device, deterministic decision engine on your phone (not a cloud LLM like ChatGPT). It evaluates live market breadth, VIX fear, trend (SMA20/50), RSI, momentum, fundamentals, and news — completely free, private, and transparent.';
+
+  @override
+  String get aiRulesTitle => 'Exact rules for buying, selling & pausing';
+
+  @override
+  String get aiRuleBuyTitle => 'When it buys';
+
+  @override
+  String get aiRuleSellTitle => 'When it sells / trims';
+
+  @override
+  String get aiRulePauseTitle => 'When it pauses / holds';
+
+  @override
+  String get aiReasoningLogTitle => 'Live reasoning log (recent steps)';
 }
