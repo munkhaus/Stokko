@@ -154,6 +154,30 @@ class _MarketScreenState extends State<MarketScreen> {
             ),
           ],
           const SizedBox(height: 12),
+          GlobalExchangeStatusStrip(
+            activeRegionId: _filter.name,
+            onSelectRegion: (regionId) {
+              HapticFeedback.selectionClick();
+              setState(() {
+                _filter = switch (regionId) {
+                  'danish' => _filter == _MarketFilter.danish
+                      ? _MarketFilter.all
+                      : _MarketFilter.danish,
+                  'europe' => _filter == _MarketFilter.europe
+                      ? _MarketFilter.all
+                      : _MarketFilter.europe,
+                  'usTech' => _filter == _MarketFilter.usTech
+                      ? _MarketFilter.all
+                      : _MarketFilter.usTech,
+                  'asia' => _filter == _MarketFilter.asia
+                      ? _MarketFilter.all
+                      : _MarketFilter.asia,
+                  _ => _MarketFilter.all,
+                };
+              });
+            },
+          ),
+          const SizedBox(height: 10),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
@@ -241,6 +265,8 @@ class _MarketScreenState extends State<MarketScreen> {
     final isUp = quote.changeMinor >= 0;
     final color = isUp ? StokkoColors.positive(b) : StokkoColors.negative(b);
     final isFav = widget.controller.isWatchlisted(quote.symbol);
+    final isOpen = quote.isMarketOpenNow;
+    final liveColor = StokkoColors.positive(b);
 
     return InkWell(
       key: Key('market_tile_${quote.symbol}'),
@@ -249,19 +275,51 @@ class _MarketScreenState extends State<MarketScreen> {
         controller: widget.controller,
         symbol: quote.symbol,
       ),
-      child: Padding(
-        padding: const EdgeInsetsDirectional.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                TickerAvatar(
-                  symbol: quote.symbol,
-                  category: quote.category,
-                  size: 38,
-                ),
-                const SizedBox(width: 12),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          border: BorderDirectional(
+            start: BorderSide(
+              width: 3.5,
+              color: isOpen ? liveColor : Colors.transparent,
+            ),
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsetsDirectional.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      TickerAvatar(
+                        symbol: quote.symbol,
+                        category: quote.category,
+                        size: 38,
+                      ),
+                      PositionedDirectional(
+                        end: -2,
+                        bottom: -2,
+                        child: Container(
+                          width: 12,
+                          height: 12,
+                          decoration: BoxDecoration(
+                            color: isOpen
+                                ? liveColor
+                                : scheme.outlineVariant,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: StokkoColors.cardSurface(b),
+                              width: 2,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -307,11 +365,12 @@ class _MarketScreenState extends State<MarketScreen> {
                 ),
                 ChangePill(changePct: quote.changePct),
                 SignalBadge(assessment: assessment, compact: true),
-                MarketStatusPill(isOpen: quote.isMarketOpenNow),
+                MarketStatusPill(isOpen: isOpen),
               ],
             ),
           ],
         ),
+      ),
       ),
     );
   }
