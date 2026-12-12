@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   headless-ui-audit:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.USE_TURBO_RUNNER == 'true' && 'self-hosted' || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -43,11 +43,13 @@ jobs:
         env:
           AUDIT_PROFILES: ${{ steps.cfg.outputs.profiles }}
           AUDIT_FLOWS: ${{ steps.cfg.outputs.flows }}
+          AUDIT_LAZY_PNG: ${{ github.event_name == 'pull_request' && 'true' || 'false' }}
         run: |
           if [[ -d test/ui_audit ]]; then
             flutter test --no-pub \
               --dart-define="AUDIT_PROFILES=${AUDIT_PROFILES}" \
               --dart-define="AUDIT_FLOWS=${AUDIT_FLOWS}" \
+              --dart-define="AUDIT_LAZY_PNG=${AUDIT_LAZY_PNG}" \
               test/ui_audit
           else
             mkdir -p build/ui_audit
