@@ -1519,6 +1519,468 @@ abstract class AppLocalizations {
   /// In da, this message translates to:
   /// **'Tryk \'Opdater kurser\' eller \'Analyser nyheder nu\' for at følge motoren trin for trin.'**
   String get enginePopupTimelineEmpty;
+
+  /// No description provided for @homeTuneAiCta.
+  ///
+  /// In da, this message translates to:
+  /// **'Tilpas AI'**
+  String get homeTuneAiCta;
+
+  /// No description provided for @homeWealthTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Din samlede formue'**
+  String get homeWealthTitle;
+
+  /// No description provided for @homeFreeCashLabel.
+  ///
+  /// In da, this message translates to:
+  /// **'Fri på kontoen'**
+  String get homeFreeCashLabel;
+
+  /// No description provided for @homeInStocksLabel.
+  ///
+  /// In da, this message translates to:
+  /// **'I aktier'**
+  String get homeInStocksLabel;
+
+  /// No description provided for @aiAssistantTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Din AI-assistent'**
+  String get aiAssistantTitle;
+
+  /// No description provided for @aiAutopilotOnShort.
+  ///
+  /// In da, this message translates to:
+  /// **'Autopilot til'**
+  String get aiAutopilotOnShort;
+
+  /// No description provided for @aiAutopilotPausedShort.
+  ///
+  /// In da, this message translates to:
+  /// **'Spørg først'**
+  String get aiAutopilotPausedShort;
+
+  /// No description provided for @aiStateWorkingTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Opdaterer kurser og tjekker markedet nu'**
+  String get aiStateWorkingTitle;
+
+  /// No description provided for @aiStatePausedIdeasTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Venter på dig — forslag ligger klar'**
+  String get aiStatePausedIdeasTitle;
+
+  /// No description provided for @aiStatePausedIdeasBody.
+  ///
+  /// In da, this message translates to:
+  /// **'Autopilot er slået fra, så AI\'en handler ikke selv. Gennemfør forslagene med ét tryk, eller tænd Autopilot.'**
+  String get aiStatePausedIdeasBody;
+
+  /// No description provided for @aiStateAutopilotIdeasTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Autopilot er aktiv og har fundet muligheder'**
+  String get aiStateAutopilotIdeasTitle;
+
+  /// No description provided for @aiStateAutopilotIdeasBody.
+  ///
+  /// In da, this message translates to:
+  /// **'Handler automatisk ved næste live-opdatering (hvert 60. sek.) — eller tryk nedenfor for at udføre nu.'**
+  String get aiStateAutopilotIdeasBody;
+
+  /// No description provided for @aiStateDailyLossTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Sat på sikkerhedspause for i dag'**
+  String get aiStateDailyLossTitle;
+
+  /// No description provided for @aiStateDailyLossBody.
+  ///
+  /// In da, this message translates to:
+  /// **'Dagens udsving nåede grænsen på -3%, så AI\'en beskytter din formue resten af dagen.'**
+  String get aiStateDailyLossBody;
+
+  /// No description provided for @aiStateMarketsClosedTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Børserne holder lukket lige nu'**
+  String get aiStateMarketsClosedTitle;
+
+  /// No description provided for @aiStateMarketsClosedBody.
+  ///
+  /// In da, this message translates to:
+  /// **'Du har valgt kun at handle på åbne børser. AI\'en står klar, så snart børsen åbner igen.'**
+  String get aiStateMarketsClosedBody;
+
+  /// No description provided for @aiStateCashBufferTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Ingen nye køb — kontantbufferen beskytter resten'**
+  String get aiStateCashBufferTitle;
+
+  /// No description provided for @aiStateCashBufferBody.
+  ///
+  /// In da, this message translates to:
+  /// **'AI\'en gemmer din valgte kontantreserve på kontoen. Skru ned for kontantbufferen, hvis den skal investere mere.'**
+  String get aiStateCashBufferBody;
+
+  /// No description provided for @aiStateWaitingSignalTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Ingen aktier er stærke nok lige nu'**
+  String get aiStateWaitingSignalTitle;
+
+  /// No description provided for @aiStateWaitingSignalBody.
+  ///
+  /// In da, this message translates to:
+  /// **'AI\'en venter tålmodigt på bedre muligheder. Skru op for risiko eller tempo, hvis den skal handle tidligere.'**
+  String get aiStateWaitingSignalBody;
+
+  /// No description provided for @aiStateFeeHoldTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Venter — kurtage ville æde for meget af gevinsten'**
+  String get aiStateFeeHoldTitle;
+
+  /// No description provided for @aiStateFeeHoldBody.
+  ///
+  /// In da, this message translates to:
+  /// **'De mulige handler er for små i forhold til gebyret, så AI\'en undgår unødige småhandler.'**
+  String get aiStateFeeHoldBody;
+
+  /// No description provided for @aiStateBalancedTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Alt er i ro — du ejer allerede top-valgene'**
+  String get aiStateBalancedTitle;
+
+  /// No description provided for @aiStateBalancedBody.
+  ///
+  /// In da, this message translates to:
+  /// **'Din formue passer til din risikoprofil, og AI\'en holder løbende øje med markedet for dig.'**
+  String get aiStateBalancedBody;
+
+  /// No description provided for @aiClosedExchangesNote.
+  ///
+  /// In da, this message translates to:
+  /// **'Børserne er lukket lige nu (aften/weekend), så kurserne står stille på seneste lukkekurs.'**
+  String get aiClosedExchangesNote;
+
+  /// No description provided for @aiClosestCandidateHint.
+  ///
+  /// In da, this message translates to:
+  /// **'Tættest på kravet'**
+  String get aiClosestCandidateHint;
+
+  /// No description provided for @riskDialTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Risikovillighed'**
+  String get riskDialTitle;
+
+  /// No description provided for @riskLevel1Label.
+  ///
+  /// In da, this message translates to:
+  /// **'Meget forsigtig'**
+  String get riskLevel1Label;
+
+  /// No description provided for @riskLevel2Label.
+  ///
+  /// In da, this message translates to:
+  /// **'Forsigtig'**
+  String get riskLevel2Label;
+
+  /// No description provided for @riskLevel3Label.
+  ///
+  /// In da, this message translates to:
+  /// **'Balanceret'**
+  String get riskLevel3Label;
+
+  /// No description provided for @riskLevel4Label.
+  ///
+  /// In da, this message translates to:
+  /// **'Modig'**
+  String get riskLevel4Label;
+
+  /// No description provided for @riskLevel5Label.
+  ///
+  /// In da, this message translates to:
+  /// **'Offensiv'**
+  String get riskLevel5Label;
+
+  /// No description provided for @riskLevel1Desc.
+  ///
+  /// In da, this message translates to:
+  /// **'Ekstra stor kontantreserve og fokus på rolige, stabile selskaber.'**
+  String get riskLevel1Desc;
+
+  /// No description provided for @riskLevel2Desc.
+  ///
+  /// In da, this message translates to:
+  /// **'Mindre udsving og en god sikkerhedsreserve på kontoen.'**
+  String get riskLevel2Desc;
+
+  /// No description provided for @riskLevel3Desc.
+  ///
+  /// In da, this message translates to:
+  /// **'Sund balance mellem stabilitet og langsigtet vækst.'**
+  String get riskLevel3Desc;
+
+  /// No description provided for @riskLevel4Desc.
+  ///
+  /// In da, this message translates to:
+  /// **'Mere vægt på stærke vækstaktier med højere potentiale.'**
+  String get riskLevel4Desc;
+
+  /// No description provided for @riskLevel5Desc.
+  ///
+  /// In da, this message translates to:
+  /// **'Fuld fokus på vækst og trends — tåler større udsving undervejs.'**
+  String get riskLevel5Desc;
+
+  /// No description provided for @tempoDialTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Handels-tempo'**
+  String get tempoDialTitle;
+
+  /// No description provided for @tempoDialSubtitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Skal AI\'en kun vælge de allerstærkeste aktier eller handle oftere?'**
+  String get tempoDialSubtitle;
+
+  /// No description provided for @tempoLevel1Label.
+  ///
+  /// In da, this message translates to:
+  /// **'Kun topscorere'**
+  String get tempoLevel1Label;
+
+  /// No description provided for @tempoLevel2Label.
+  ///
+  /// In da, this message translates to:
+  /// **'Kræsen'**
+  String get tempoLevel2Label;
+
+  /// No description provided for @tempoLevel3Label.
+  ///
+  /// In da, this message translates to:
+  /// **'Normal'**
+  String get tempoLevel3Label;
+
+  /// No description provided for @tempoLevel4Label.
+  ///
+  /// In da, this message translates to:
+  /// **'Aktiv'**
+  String get tempoLevel4Label;
+
+  /// No description provided for @tempoLevel5Label.
+  ///
+  /// In da, this message translates to:
+  /// **'Meget aktiv'**
+  String get tempoLevel5Label;
+
+  /// No description provided for @tunerTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Tilpas din AI-assistent'**
+  String get tunerTitle;
+
+  /// No description provided for @tunerSubtitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Skru op eller ned for risiko og spilleregler — du ser effekten med det samme.'**
+  String get tunerSubtitle;
+
+  /// No description provided for @tunerResetCta.
+  ///
+  /// In da, this message translates to:
+  /// **'Nulstil'**
+  String get tunerResetCta;
+
+  /// No description provided for @tunerAutopilotSection.
+  ///
+  /// In da, this message translates to:
+  /// **'Hvordan skal AI\'en handle?'**
+  String get tunerAutopilotSection;
+
+  /// No description provided for @tunerAskFirstTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Spørg mig først'**
+  String get tunerAskFirstTitle;
+
+  /// No description provided for @tunerAskFirstDesc.
+  ///
+  /// In da, this message translates to:
+  /// **'Finder forslag, men venter på dit tryk.'**
+  String get tunerAskFirstDesc;
+
+  /// No description provided for @tunerAutoTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Autopilot til'**
+  String get tunerAutoTitle;
+
+  /// No description provided for @tunerAutoDesc.
+  ///
+  /// In da, this message translates to:
+  /// **'Udfører automatisk hvert 60. sek.'**
+  String get tunerAutoDesc;
+
+  /// No description provided for @tunerCashBufferTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Kontant-sikkerhed på kontoen'**
+  String get tunerCashBufferTitle;
+
+  /// No description provided for @tunerCashBufferSubtitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Andel af din formue der altid gemmes som kontant reserve.'**
+  String get tunerCashBufferSubtitle;
+
+  /// No description provided for @tunerMaxStockTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Maks. i én enkelt aktie'**
+  String get tunerMaxStockTitle;
+
+  /// No description provided for @tunerMaxStockSubtitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Spreder risikoen så ét selskab aldrig fylder for meget.'**
+  String get tunerMaxStockSubtitle;
+
+  /// No description provided for @tunerSafetyNetTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Automatisk sikkerhedsnet'**
+  String get tunerSafetyNetTitle;
+
+  /// No description provided for @tunerSafetyNetSubtitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Sælg automatisk ved større fald eller når gevinstmålet rammes.'**
+  String get tunerSafetyNetSubtitle;
+
+  /// No description provided for @safetyNetAutoLabel.
+  ///
+  /// In da, this message translates to:
+  /// **'Auto'**
+  String get safetyNetAutoLabel;
+
+  /// No description provided for @safetyNetOffLabel.
+  ///
+  /// In da, this message translates to:
+  /// **'Fra'**
+  String get safetyNetOffLabel;
+
+  /// No description provided for @safetyNetGentleLabel.
+  ///
+  /// In da, this message translates to:
+  /// **'Blid (-12% / +25%)'**
+  String get safetyNetGentleLabel;
+
+  /// No description provided for @safetyNetStandardLabel.
+  ///
+  /// In da, this message translates to:
+  /// **'Standard (-8% / +18%)'**
+  String get safetyNetStandardLabel;
+
+  /// No description provided for @safetyNetTightLabel.
+  ///
+  /// In da, this message translates to:
+  /// **'Stram (-4% / +10%)'**
+  String get safetyNetTightLabel;
+
+  /// No description provided for @tunerOpenMarketsTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Handl kun når børsen er åben'**
+  String get tunerOpenMarketsTitle;
+
+  /// No description provided for @tunerOpenMarketsSubtitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Springer nye køb over om aftenen og i weekenden.'**
+  String get tunerOpenMarketsSubtitle;
+
+  /// No description provided for @tunerExpertModeTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Avanceret: Skift grundstrategi'**
+  String get tunerExpertModeTitle;
+
+  /// No description provided for @tunerApplyWithIdeas.
+  ///
+  /// In da, this message translates to:
+  /// **'Gem indstillinger'**
+  String get tunerApplyWithIdeas;
+
+  /// No description provided for @tunerPreviewReadyLabel.
+  ///
+  /// In da, this message translates to:
+  /// **'forslag klar med disse valg'**
+  String get tunerPreviewReadyLabel;
+
+  /// No description provided for @homeMoreControlsCta.
+  ///
+  /// In da, this message translates to:
+  /// **'Flere parametre'**
+  String get homeMoreControlsCta;
+
+  /// No description provided for @homeRunIdeasCta.
+  ///
+  /// In da, this message translates to:
+  /// **'Gennemfør AI-forslag nu'**
+  String get homeRunIdeasCta;
+
+  /// No description provided for @homeAdjustRulesCta.
+  ///
+  /// In da, this message translates to:
+  /// **'Skru på risiko & tempo'**
+  String get homeAdjustRulesCta;
+
+  /// No description provided for @homeProposalsTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'AI\'ens forslag lige nu'**
+  String get homeProposalsTitle;
+
+  /// No description provided for @homeRecentActivityTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Seneste handlinger & aktivitet'**
+  String get homeRecentActivityTitle;
+
+  /// No description provided for @homeSeeFullBrainCta.
+  ///
+  /// In da, this message translates to:
+  /// **'Se log & detaljer'**
+  String get homeSeeFullBrainCta;
+
+  /// No description provided for @homePopularIdeasTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Udforsk idéer i markedet'**
+  String get homePopularIdeasTitle;
+
+  /// No description provided for @homeAvgBuyPriceLabel.
+  ///
+  /// In da, this message translates to:
+  /// **'Købt i snit for'**
+  String get homeAvgBuyPriceLabel;
+
+  /// No description provided for @aiBottomBarOpenLabel.
+  ///
+  /// In da, this message translates to:
+  /// **'AI-status'**
+  String get aiBottomBarOpenLabel;
 }
 
 class _AppLocalizationsDelegate

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:kit_core_domain/kit_core_domain.dart';
 
+import 'ai_assistant_tuning.dart';
 import 'ai_learning_loop.dart';
 import 'broker_fee_model.dart';
 import 'currency.dart';
@@ -11,6 +12,7 @@ import 'signal_engine.dart';
 import 'stock_quote.dart';
 import 'trade_record.dart';
 
+export 'ai_assistant_tuning.dart';
 export 'trade_record.dart';
 
 /// Simulated open holding tracked with exact minor-unit GAK cost basis
@@ -178,6 +180,7 @@ class PaperPortfolioState {
     required this.trades,
     this.profileType = InvestmentProfileType.localAiDynamic,
     this.aiAutoTradeEnabled = false,
+    this.tuning = AiAssistantTuning.defaults,
     this.learningState = const AiLearningState(),
     this.watchlist = const <String>{'NOVO-B.CO', 'NVDA', 'ASML.AS'},
     this.benchmarkStartPriceMinor,
@@ -190,6 +193,7 @@ class PaperPortfolioState {
     InvestmentHorizon horizon = InvestmentHorizon.mediumTerm,
     InvestmentProfileType profileType = InvestmentProfileType.localAiDynamic,
     bool aiAutoTradeEnabled = false,
+    AiAssistantTuning tuning = AiAssistantTuning.defaults,
     AiLearningState learningState = const AiLearningState(),
     Set<String> watchlist = const <String>{'NOVO-B.CO', 'NVDA', 'ASML.AS'},
     int? benchmarkStartPriceMinor,
@@ -205,6 +209,7 @@ class PaperPortfolioState {
       trades: const <TradeRecord>[],
       profileType: profileType,
       aiAutoTradeEnabled: aiAutoTradeEnabled,
+      tuning: tuning,
       learningState: learningState,
       watchlist: watchlist,
       benchmarkStartPriceMinor: benchmarkStartPriceMinor,
@@ -224,6 +229,7 @@ class PaperPortfolioState {
   /// When true, Stokko's on-device strategy engine automatically executes planned
   /// paper trades on every live quote refresh cycle; when false, it pauses and waits for user approval.
   final bool aiAutoTradeEnabled;
+  final AiAssistantTuning tuning;
   final AiLearningState learningState;
   final Set<String> watchlist;
 
@@ -371,6 +377,7 @@ class PaperPortfolioState {
     List<TradeRecord>? trades,
     InvestmentProfileType? profileType,
     bool? aiAutoTradeEnabled,
+    AiAssistantTuning? tuning,
     AiLearningState? learningState,
     Set<String>? watchlist,
     int? benchmarkStartPriceMinor,
@@ -386,6 +393,7 @@ class PaperPortfolioState {
       trades: trades ?? this.trades,
       profileType: profileType ?? this.profileType,
       aiAutoTradeEnabled: aiAutoTradeEnabled ?? this.aiAutoTradeEnabled,
+      tuning: tuning ?? this.tuning,
       learningState: learningState ?? this.learningState,
       watchlist: watchlist ?? this.watchlist,
       benchmarkStartPriceMinor:
@@ -402,6 +410,7 @@ class PaperPortfolioState {
         'feeEnabled': feeEnabled,
         'profileType': profileType.name,
         'aiAutoTradeEnabled': aiAutoTradeEnabled,
+        'tuning': tuning.toJson(),
         'learningState': learningState.toJson(),
         'watchlist': watchlist.toList(growable: false),
         if (benchmarkStartPriceMinor != null)
@@ -445,6 +454,9 @@ class PaperPortfolioState {
         orElse: () => InvestmentProfileType.localAiDynamic,
       ),
       aiAutoTradeEnabled: json['aiAutoTradeEnabled'] as bool? ?? false,
+      tuning: AiAssistantTuning.fromJson(
+        json['tuning'] as Map<String, dynamic>?,
+      ),
       learningState: AiLearningState.fromJson(
         json['learningState'] as Map<String, dynamic>?,
       ),
@@ -612,15 +624,15 @@ abstract final class PaperTradingEngine {
     if (side == TradeSide.buy) {
       nextCashMinor -= preview.netBaseMinor;
       final existing = nextPositions[quote.symbol];
-      final isDayTrade = state.profileType == InvestmentProfileType.dayTrading;
-      final autoSl = isDayTrade
+      final guardPcts = state.tuning.resolvedGuardrailPcts(state.profileType);
+      final autoSl = guardPcts != null
           ? (preview.fillPriceBaseMinor *
-                  (1.0 - DayTradingEngine.stopLossPct / 100.0))
+                  (1.0 - guardPcts.stopLossPct / 100.0))
               .round()
           : null;
-      final autoTp = isDayTrade
+      final autoTp = guardPcts != null
           ? (preview.fillPriceBaseMinor *
-                  (1.0 + DayTradingEngine.takeProfitPct / 100.0))
+                  (1.0 + guardPcts.takeProfitPct / 100.0))
               .round()
           : null;
       if (existing == null) {
@@ -736,7 +748,8 @@ abstract final class PaperTradingEngine {
     final totalWealth = state.totalWealthMinor(quotes, fx);
     if (totalWealth <= 0) return const <WealthActionSuggestion>[];
     final profile = profileConfig ??
-        InvestmentProfileConfig.forStatic(state.profileType);
+        state.tuning
+            .applyTo(InvestmentProfileConfig.forStatic(state.profileType));
 
     final suggestions = <WealthActionSuggestion>[];
     final minCashFloorMinor =
@@ -807,6 +820,8 @@ abstract final class PaperTradingEngine {
 
     // 2. Rank top Buy / Strong Buy candidates meeting the profile + learned threshold.
     final evalUtc = nowUtc ?? DateTime.now().toUtc();
+    final requireOpenMarkets =
+        state.tuning.effectiveOnlyOpenMarkets(state.profileType);
     final effectiveMinBuyScore =
         profile.minBuyScoreThreshold + state.learningState.buyThresholdOffset;
     final buyCandidates = assessments.values
@@ -823,7 +838,7 @@ abstract final class PaperTradingEngine {
       if (deployableCash <= minFeeMinorFor(state.baseCurrency) * 4) break;
       final q = quotes[a.symbol];
       if (q == null) continue;
-      if (isDayTrading && !q.isMarketOpenAt(evalUtc)) continue;
+      if (requireOpenMarkets && !q.isMarketOpenAt(evalUtc)) continue;
       final liveBase = fx.convertMinor(q.priceMinor, q.currency, state.baseCurrency);
       if (liveBase <= 0) continue;
 

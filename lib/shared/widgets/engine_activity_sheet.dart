@@ -5,9 +5,10 @@ import '../../core/domain/paper_portfolio.dart';
 import '../../core/services/stokko_controller.dart';
 import '../../core/theme/stokko_theme.dart';
 import '../../l10n/app_localizations.dart';
+import 'ai_assistant_tuner_sheet.dart';
 
 /// Compact 1-tap live status bar placed right above the bottom NavigationBar.
-/// Shows what Stokko's engine is doing right now and opens the bottom popup on tap.
+/// Shows what Stokko's AI assistant is doing right now in plain consumer language.
 class EngineActivityBottomBar extends StatelessWidget {
   const EngineActivityBottomBar({
     super.key,
@@ -25,8 +26,16 @@ class EngineActivityBottomBar extends StatelessWidget {
         final theme = Theme.of(context);
         final scheme = theme.colorScheme;
         final b = theme.brightness;
+        final isDa = controller.locale.languageCode == 'da';
         final busy = controller.isEngineBusy;
-        final liveColor = StokkoColors.positive(b);
+        final status = controller.aiAssistantStatus;
+        final dotColor = AiConsumerLabels.statusAccent(context, status);
+        final summaryText = AiConsumerLabels.bottomBarSummary(
+          l10n,
+          status,
+          liveBusyText: controller.currentActivityText,
+          isDanish: isDa,
+        );
 
         return Material(
           color: StokkoColors.cardSurface(b),
@@ -64,14 +73,14 @@ class EngineActivityBottomBar extends StatelessWidget {
                       height: 10,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: liveColor.withValues(alpha: 0.25),
+                        color: dotColor.withValues(alpha: 0.25),
                         shape: BoxShape.circle,
                       ),
                       child: Container(
                         width: 5,
                         height: 5,
                         decoration: BoxDecoration(
-                          color: liveColor,
+                          color: dotColor,
                           shape: BoxShape.circle,
                         ),
                       ),
@@ -79,7 +88,7 @@ class EngineActivityBottomBar extends StatelessWidget {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      controller.currentActivityText,
+                      summaryText,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: theme.textTheme.bodySmall?.copyWith(
@@ -97,13 +106,13 @@ class EngineActivityBottomBar extends StatelessWidget {
                         vertical: 2,
                       ),
                       decoration: BoxDecoration(
-                        color: liveColor.withValues(alpha: 0.16),
+                        color: StokkoColors.positive(b).withValues(alpha: 0.16),
                         borderRadius: BorderRadius.circular(999),
                       ),
                       child: Text(
                         '⚡ LIVE',
                         style: theme.textTheme.labelMedium?.copyWith(
-                          color: liveColor,
+                          color: StokkoColors.positive(b),
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -111,7 +120,7 @@ class EngineActivityBottomBar extends StatelessWidget {
                     const SizedBox(width: 6),
                   ],
                   Text(
-                    l10n.enginePopupOpenLabel,
+                    l10n.aiBottomBarOpenLabel,
                     style: theme.textTheme.labelMedium?.copyWith(
                       color: scheme.primary,
                       fontWeight: FontWeight.w700,
@@ -164,7 +173,6 @@ class _EngineActivitySheetBody extends StatelessWidget {
         final b = theme.brightness;
         final isDa = controller.locale.languageCode == 'da';
         final busy = controller.isEngineBusy;
-        final liveColor = StokkoColors.positive(b);
         final plan = controller.wealthPlan;
         final log = controller.reasoningLog;
 
@@ -198,65 +206,79 @@ class _EngineActivitySheetBody extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
 
-                // 1. Live right-now status box
-                Container(
-                  key: const Key('engine_activity_live_status'),
-                  padding: const EdgeInsetsDirectional.all(14),
-                  decoration: BoxDecoration(
-                    color: (busy ? scheme.primary : liveColor)
-                        .withValues(alpha: 0.10),
-                    borderRadius: BorderRadius.circular(16),
-                    border: Border.all(
-                      color: (busy ? scheme.primary : liveColor)
-                          .withValues(alpha: 0.35),
-                    ),
-                  ),
-                  child: Row(
-                    children: [
-                      if (busy)
-                        SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 2.2,
-                            color: scheme.primary,
-                          ),
-                        )
-                      else
-                        Icon(
-                          Icons.check_circle_outline_rounded,
-                          size: 20,
-                          color: liveColor,
-                        ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              l10n.enginePopupNowLabel,
-                              style: theme.textTheme.labelMedium?.copyWith(
-                                color: busy ? scheme.primary : liveColor,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              controller.currentActivityText,
-                              style: theme.textTheme.bodyMedium?.copyWith(
-                                color: StokkoColors.ink(b),
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
-                          ],
+                // 1. Live right-now status & plain-language diagnosis box
+                Builder(
+                  builder: (context) {
+                    final status = controller.aiAssistantStatus;
+                    final accent =
+                        AiConsumerLabels.statusAccent(context, status);
+                    return Container(
+                      key: const Key('engine_activity_live_status'),
+                      padding: const EdgeInsetsDirectional.all(14),
+                      decoration: BoxDecoration(
+                        color: accent.withValues(alpha: 0.10),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: accent.withValues(alpha: 0.35),
                         ),
                       ),
-                    ],
-                  ),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (busy)
+                            SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.2,
+                                color: accent,
+                              ),
+                            )
+                          else
+                            Icon(
+                              AiConsumerLabels.statusIcon(status.kind),
+                              size: 20,
+                              color: accent,
+                            ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  AiConsumerLabels.statusHeadline(
+                                    l10n,
+                                    status,
+                                    isDanish: isDa,
+                                  ),
+                                  style: theme.textTheme.labelLarge?.copyWith(
+                                    color: StokkoColors.ink(b),
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  AiConsumerLabels.statusExplanation(
+                                    l10n,
+                                    status,
+                                    liveBusyText: controller.currentActivityText,
+                                    isDanish: isDa,
+                                  ),
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
                 ),
                 const SizedBox(height: 12),
 
-                // Quick live-trigger buttons
+                // Quick live-trigger buttons + Tune AI
                 Wrap(
                   spacing: 8,
                   runSpacing: 8,
@@ -268,6 +290,18 @@ class _EngineActivitySheetBody extends StatelessWidget {
                           : () => controller.refreshLiveQuotes(),
                       icon: const Icon(Icons.refresh_rounded, size: 18),
                       label: Text(l10n.refreshQuotes),
+                    ),
+                    OutlinedButton.icon(
+                      key: const Key('engine_popup_tune_ai_btn'),
+                      onPressed: () {
+                        Navigator.of(context).pop();
+                        showAiAssistantTunerSheet(
+                          context,
+                          controller: controller,
+                        );
+                      },
+                      icon: const Icon(Icons.tune_rounded, size: 18),
+                      label: Text(l10n.homeTuneAiCta),
                     ),
                     OutlinedButton.icon(
                       key: const Key('engine_popup_analyze_news_btn'),
