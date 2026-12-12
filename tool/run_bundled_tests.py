@@ -19,6 +19,10 @@ from pathlib import Path
 
 STANDALONE_MARKERS_RE = re.compile(
     r"\b("
+    r"pumpWidget|"
+    r"testWidgets|"
+    r"FontLoader|"
+    r"SharedPreferences|"
     r"sqfliteFfiInit|"
     r"sqflite_common_ffi|"
     r"DatabaseHelper|"
