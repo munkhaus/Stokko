@@ -25,7 +25,7 @@ while [[ $# -gt 0 ]]; do
       ;;
     --install)
       ACTION="install"
-      if [[ $# -ge 2 && "$2" != --* ]]; then
+      if [[ $# -ge 2 && "$2" != -* ]]; then
         RUNNER_DIR="$2"
         shift 2
       else
