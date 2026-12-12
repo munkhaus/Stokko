@@ -26,3 +26,6 @@ android/key.properties
 .DS_Store
 .idea/
 .vscode/
+
+# Temporary bundled test runners
+test/.test_bundles/

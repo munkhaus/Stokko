@@ -9,6 +9,10 @@ on:
       - "app_factory.yaml"
   workflow_dispatch:
 
+concurrency:
+  group: app-ui-audit-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   headless-ui-audit:
     runs-on: ubuntu-latest
@@ -16,34 +20,48 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Read Flutter version & UI audit scope from app_factory.yaml
+      - name: Read Flutter version & TIA UI audit scope from app_factory.yaml
         id: cfg
         run: |
           echo "flutter_version=$(python3 tool/read_config.py architecture.flutter_version)" >> "$GITHUB_OUTPUT"
           echo "min_score=$(python3 tool/read_config.py ui_audit.min_ux_score)" >> "$GITHUB_OUTPUT"
           CHANGED=$(git diff --name-only origin/main...HEAD || true)
-          python3 tool/resolve_ui_audit_scope.py --files $CHANGED --github-output >> "$GITHUB_OUTPUT"
+          python3 tool/resolve_ui_audit_scope.py --from-git --files $CHANGED --github-output >> "$GITHUB_OUTPUT"
+      - name: Fast-exit when 0 UI screens are impacted
+        if: steps.cfg.outputs.mode == 'skip' && github.event_name == 'pull_request'
+        run: echo "### ⚡ UI & Flow Audit Skipped (0 UI screens impacted)" >> "$GITHUB_STEP_SUMMARY"
       - uses: subosito/flutter-action@v2
+        if: steps.cfg.outputs.mode != 'skip' || github.event_name != 'pull_request'
         with:
           flutter-version: ${{ steps.cfg.outputs.flutter_version }}
           channel: stable
-      - run: flutter pub get && flutter gen-l10n
+          cache: true
+      - if: steps.cfg.outputs.mode != 'skip' || github.event_name != 'pull_request'
+        run: flutter pub get && flutter gen-l10n
       - name: Run headless UI audit tests (if present)
+        if: steps.cfg.outputs.mode != 'skip' || github.event_name != 'pull_request'
+        env:
+          AUDIT_PROFILES: ${{ steps.cfg.outputs.profiles }}
+          AUDIT_FLOWS: ${{ steps.cfg.outputs.flows }}
         run: |
           if [[ -d test/ui_audit ]]; then
-            flutter test test/ui_audit
+            flutter test --no-pub \
+              --dart-define="AUDIT_PROFILES=${AUDIT_PROFILES}" \
+              --dart-define="AUDIT_FLOWS=${AUDIT_FLOWS}" \
+              test/ui_audit
           else
             mkdir -p build/ui_audit
             echo '{"profiles":[],"findings":[]}' > build/ui_audit/audit_report.json
           fi
       - name: Score UX audit & enforce >= min_ux_score gate
+        if: steps.cfg.outputs.mode != 'skip' || github.event_name != 'pull_request'
         run: |
           python3 tool/score_ux_audit.py build/ui_audit/audit_report.json \
             --min-score "${{ steps.cfg.outputs.min_score }}" \
             --out-dir build/ui_audit
           cat build/ui_audit/ux_scorecard.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && (steps.cfg.outputs.mode != 'skip' || github.event_name != 'pull_request')
         with:
           name: ui-audit-artifacts
           path: build/ui_audit/
