@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:kit_ui/kit_ui.dart';
 
 import '../../core/domain/currency.dart';
 import '../../core/domain/paper_portfolio.dart';
@@ -9,17 +8,19 @@ import '../../core/domain/stock_quote.dart';
 import '../../core/services/stokko_controller.dart';
 import '../../core/theme/stokko_theme.dart';
 import '../../l10n/app_localizations.dart';
+import '../../shared/widgets/ai_assistant_tuner_sheet.dart';
 import '../../shared/widgets/fintech_visuals.dart';
-import '../../shared/widgets/profile_selector_sheet.dart';
 import '../../shared/widgets/signal_widgets.dart';
 import '../../shared/widgets/sparkline_chart.dart';
-import '../../shared/widgets/stokko_formatters.dart';
+import '../ai/ai_investor_screen.dart';
 import '../trade/stock_detail_sheet.dart';
+import 'widgets/consumer_ai_home_widgets.dart';
 
-enum _AdviceBucket { buy, hold, sell }
+enum _IdeaBucket { buy, hold, sell }
 
-/// Tab 1 (Start Screen): Editorial Wealth Desk + Immediate Buy/Hold/Sell Strategy Radar
-/// so users see clear Buy/Sell/Hold recommendations the instant they open Stokko.
+/// Tab 1 (Consumer Start Screen): Airbnb-inspired warm, jargon-free home screen
+/// putting the user's AI assistant, plain-language "why nothing is happening"
+/// diagnosis, 1-tap risk dial, and recent actions right above the fold.
 class PortfolioScreen extends StatefulWidget {
   const PortfolioScreen({
     super.key,
@@ -35,7 +36,7 @@ class PortfolioScreen extends StatefulWidget {
 }
 
 class _PortfolioScreenState extends State<PortfolioScreen> {
-  _AdviceBucket _selectedBucket = _AdviceBucket.buy;
+  _IdeaBucket _selectedBucket = _IdeaBucket.buy;
 
   Future<void> _refresh(BuildContext context) async {
     final l10n = AppLocalizations.of(context)!;
@@ -51,12 +52,30 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
     );
   }
 
-  bool _matchesBucket(SignalStance stance, _AdviceBucket bucket) =>
+  Future<void> _runAiIdeas(BuildContext context) async {
+    final l10n = AppLocalizations.of(context)!;
+    final messenger = ScaffoldMessenger.of(context);
+    await HapticFeedback.lightImpact();
+    final executed = await widget.controller.executeWealthPlan();
+    if (!context.mounted || executed == 0) return;
+    messenger.clearSnackBars();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text('${l10n.planExecutedNotice} ($executed)'),
+        action: SnackBarAction(
+          label: l10n.undoAction,
+          onPressed: widget.controller.undoLastTrade,
+        ),
+      ),
+    );
+  }
+
+  bool _matchesBucket(SignalStance stance, _IdeaBucket bucket) =>
       switch (bucket) {
-        _AdviceBucket.buy =>
+        _IdeaBucket.buy =>
           stance == SignalStance.strongBuy || stance == SignalStance.buy,
-        _AdviceBucket.hold => stance == SignalStance.hold,
-        _AdviceBucket.sell =>
+        _IdeaBucket.hold => stance == SignalStance.hold,
+        _IdeaBucket.sell =>
           stance == SignalStance.trim || stance == SignalStance.sell,
       };
 
@@ -67,6 +86,8 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final b = theme.brightness;
+    final isDa = controller.locale.languageCode == 'da';
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
     final portfolio = controller.portfolio;
     final currency = portfolio.baseCurrency;
 
@@ -80,7 +101,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
         .where(
           (q) => _matchesBucket(
             controller.assessments[q.symbol]!.stance,
-            _AdviceBucket.buy,
+            _IdeaBucket.buy,
           ),
         )
         .toList(growable: false);
@@ -88,7 +109,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
         .where(
           (q) => _matchesBucket(
             controller.assessments[q.symbol]!.stance,
-            _AdviceBucket.hold,
+            _IdeaBucket.hold,
           ),
         )
         .toList(growable: false);
@@ -96,33 +117,34 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
         .where(
           (q) => _matchesBucket(
             controller.assessments[q.symbol]!.stance,
-            _AdviceBucket.sell,
+            _IdeaBucket.sell,
           ),
         )
-        .toList(growable: false)
+        .toList(growable: true)
       ..sort(
         (a, c) => (controller.assessments[a.symbol]?.score ?? 50)
             .compareTo(controller.assessments[c.symbol]?.score ?? 50),
       );
 
-    final activeAdviceList = switch (_selectedBucket) {
-      _AdviceBucket.buy => buyList,
-      _AdviceBucket.hold => holdList,
-      _AdviceBucket.sell => sellList,
+    final activeIdeaList = switch (_selectedBucket) {
+      _IdeaBucket.buy => buyList,
+      _IdeaBucket.hold => holdList,
+      _IdeaBucket.sell => sellList,
     };
 
     final holdings = portfolio.positions.values.toList(growable: false);
+    final plan = controller.wealthPlan;
 
     return Scaffold(
       appBar: AppBar(
         title: Row(
           children: [
             Container(
-              width: 28,
-              height: 28,
+              width: 30,
+              height: 30,
               decoration: BoxDecoration(
                 color: StokkoColors.ink(b),
-                borderRadius: BorderRadius.circular(8),
+                borderRadius: BorderRadius.circular(10),
               ),
               child: Icon(
                 Icons.show_chart_rounded,
@@ -133,10 +155,45 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
               ),
             ),
             const SizedBox(width: 10),
-            Text(l10n.appTitle),
+            Flexible(
+              child: Text(
+                l10n.appTitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
           ],
         ),
         actions: [
+          if (textScale < 1.55)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: 4),
+              child: TextButton.icon(
+                key: const Key('home_tune_ai_button'),
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(48, 44),
+                  padding: const EdgeInsetsDirectional.symmetric(
+                    horizontal: 12,
+                  ),
+                ),
+                onPressed: () => showAiAssistantTunerSheet(
+                  context,
+                  controller: controller,
+                ),
+                icon: const Icon(Icons.tune_rounded, size: 18),
+                label: Text(l10n.homeTuneAiCta),
+              ),
+            )
+          else
+            IconButton(
+              key: const Key('home_tune_ai_button'),
+              tooltip: l10n.homeTuneAiCta,
+              icon: const Icon(Icons.tune_rounded),
+              onPressed: () => showAiAssistantTunerSheet(
+                context,
+                controller: controller,
+              ),
+            ),
           IconButton(
             key: const Key('portfolio_refresh_button'),
             tooltip: l10n.refreshQuotes,
@@ -155,9 +212,9 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
       body: RefreshIndicator(
         onRefresh: () => _refresh(context),
         child: ListView(
-          padding: const EdgeInsetsDirectional.fromSTEB(20, 6, 20, 32),
+          padding: const EdgeInsetsDirectional.fromSTEB(20, 8, 20, 32),
           children: [
-            // 1. Open-Canvas Editorial Balance Header + Instant Visual Direction
+            // 1. WARM CONSUMER WEALTH CARD (Clean, airy, zero Wall Street jargon)
             Builder(
               builder: (context) {
                 final todayDelta = controller.todayChangeMinor;
@@ -184,24 +241,8 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
 
                 return Container(
                   key: const Key('portfolio_direction_hero'),
-                  padding: const EdgeInsetsDirectional.fromSTEB(16, 14, 16, 12),
-                  decoration: BoxDecoration(
-                    color: StokkoColors.cardSurface(b),
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(
-                      color: isUp || isDown
-                          ? trendColor.withValues(alpha: 0.35)
-                          : StokkoColors.hairline(b),
-                    ),
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: <Color>[
-                        trendColor.withValues(alpha: isUp || isDown ? 0.08 : 0.02),
-                        StokkoColors.cardSurface(b),
-                      ],
-                    ),
-                  ),
+                  padding: const EdgeInsetsDirectional.fromSTEB(18, 16, 18, 14),
+                  decoration: stokkoAirbnbCardDecoration(b),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -212,10 +253,10 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Text(
-                            l10n.totalWealth.toUpperCase(),
-                            style: theme.textTheme.labelMedium?.copyWith(
+                            l10n.homeWealthTitle,
+                            style: theme.textTheme.bodyMedium?.copyWith(
                               color: scheme.onSurfaceVariant,
-                              letterSpacing: 1.1,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                           Container(
@@ -225,13 +266,13 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
                               vertical: 4,
                             ),
                             decoration: BoxDecoration(
-                              color: trendColor.withValues(alpha: 0.14),
+                              color: trendColor.withValues(alpha: 0.12),
                               borderRadius: BorderRadius.circular(999),
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                Icon(trendIcon, size: 16, color: trendColor),
+                                Icon(trendIcon, size: 15, color: trendColor),
                                 const SizedBox(width: 5),
                                 Flexible(
                                   child: Text(
@@ -240,7 +281,6 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
                                     overflow: TextOverflow.ellipsis,
                                     style: theme.textTheme.labelMedium?.copyWith(
                                       color: trendColor,
-                                      fontWeight: FontWeight.w700,
                                     ),
                                   ),
                                 ),
@@ -269,9 +309,14 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
                         children: [
                           ChangePill(changePct: totalReturnPct),
                           Text(
-                            '${MoneyFormatter.format(totalReturn, currency, showSign: true)} · ${l10n.totalReturn}',
+                            MoneyFormatter.format(
+                              totalReturn,
+                              currency,
+                              showSign: true,
+                            ),
                             style: theme.textTheme.bodySmall?.copyWith(
                               color: scheme.onSurfaceVariant,
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                           if (todayDelta != 0)
@@ -285,16 +330,6 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
                                 fontWeight: FontWeight.w600,
                               ),
                             ),
-                          Text(
-                            '${l10n.alphaVsMarketLabel}: ${controller.alphaVsSpyPct >= 0 ? '+' : ''}${controller.alphaVsSpyPct.toStringAsFixed(2)}%',
-                            key: const Key('portfolio_alpha_vs_spy'),
-                            style: theme.textTheme.bodySmall?.copyWith(
-                              color: controller.alphaVsSpyPct >= 0
-                                  ? StokkoColors.positive(b)
-                                  : StokkoColors.negative(b),
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
                         ],
                       ),
                       const SizedBox(height: 10),
@@ -302,195 +337,167 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
                         key: const Key('portfolio_trend_chart'),
                         values: controller.portfolioTrendSeriesMajor,
                         baseline: portfolio.startingCapitalMinor / 100.0,
+                        height: 60,
                         lineColor: isUp || isDown ? trendColor : scheme.primary,
                         baselineColor: StokkoColors.hairline(b),
                       ),
-                      const SizedBox(height: 4),
-                      SizedBox(
-                        width: double.infinity,
-                        child: Wrap(
-                          spacing: 8,
-                          runSpacing: 4,
-                          alignment: WrapAlignment.spaceBetween,
+                      const SizedBox(height: 10),
+                      Divider(height: 1, color: StokkoColors.hairline(b)),
+                      const SizedBox(height: 10),
+                      if (textScale >= 1.55)
+                        Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              '${l10n.startBaselineLabel}: ${MoneyFormatter.format(portfolio.startingCapitalMinor, currency)}',
-                              style: theme.textTheme.labelMedium?.copyWith(
-                                color: scheme.onSurfaceVariant,
+                            _WealthSplitItem(
+                              label: l10n.homeFreeCashLabel,
+                              value: MoneyFormatter.format(
+                                portfolio.cashMinor,
+                                currency,
                               ),
                             ),
-                            Text(
-                              '${investedPct.toStringAsFixed(0)}% ${l10n.investedValue.toLowerCase()}',
-                              style: theme.textTheme.labelMedium?.copyWith(
-                                color: scheme.onSurfaceVariant,
+                            const SizedBox(height: 8),
+                            _WealthSplitItem(
+                              label:
+                                  '${l10n.homeInStocksLabel} (${investedPct.toStringAsFixed(0)}%)',
+                              value: MoneyFormatter.format(
+                                controller.holdingsValueMinor,
+                                currency,
+                              ),
+                            ),
+                          ],
+                        )
+                      else
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _WealthSplitItem(
+                                label: l10n.homeFreeCashLabel,
+                                value: MoneyFormatter.format(
+                                  portfolio.cashMinor,
+                                  currency,
+                                ),
+                              ),
+                            ),
+                            Container(
+                              width: 1,
+                              height: 30,
+                              margin: const EdgeInsetsDirectional.symmetric(
+                                horizontal: 12,
+                              ),
+                              color: StokkoColors.hairline(b),
+                            ),
+                            Expanded(
+                              child: _WealthSplitItem(
+                                label:
+                                    '${l10n.homeInStocksLabel} (${investedPct.toStringAsFixed(0)}%)',
+                                value: MoneyFormatter.format(
+                                  controller.holdingsValueMinor,
+                                  currency,
+                                ),
                               ),
                             ),
                           ],
                         ),
-                      ),
                     ],
                   ),
                 );
               },
             ),
-            const SizedBox(height: 10),
-            Container(
-              padding: const EdgeInsetsDirectional.symmetric(vertical: 10),
-              decoration: BoxDecoration(
-                border: Border(
-                  top: BorderSide(color: StokkoColors.hairline(b)),
-                  bottom: BorderSide(color: StokkoColors.hairline(b)),
+
+            const SizedBox(height: 16),
+
+            // 2. HERO AI ASSISTANT CARD (Right above the fold)
+            ConsumerAiAssistantCard(
+              controller: controller,
+              onRunIdeas: () => _runAiIdeas(context),
+            ),
+
+            // 3. CONCRETE AI PROPOSALS RIGHT NOW
+            if (plan.isNotEmpty) ...[
+              const SizedBox(height: 20),
+              Text(
+                '${l10n.homeProposalsTitle} (${plan.length})',
+                style: theme.textTheme.titleLarge,
+              ),
+              const SizedBox(height: 10),
+              Container(
+                key: const Key('home_ai_proposals_card'),
+                decoration: stokkoAirbnbCardDecoration(b),
+                child: Column(
+                  children: [
+                    for (var i = 0; i < plan.take(3).length; i++) ...[
+                      if (i > 0)
+                        Divider(
+                          height: 1,
+                          indent: 16,
+                          endIndent: 16,
+                          color: StokkoColors.hairline(b),
+                        ),
+                      ConsumerProposalRow(
+                        action: plan[i],
+                        controller: controller,
+                        isDanish: isDa,
+                      ),
+                    ],
+                  ],
                 ),
               ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: _EditorialMetric(
-                      label: l10n.availableCash,
-                      value: MoneyFormatter.format(
-                        portfolio.cashMinor,
-                        currency,
-                      ),
-                    ),
-                  ),
-                  Container(
-                    width: 1,
-                    height: 32,
-                    margin: const EdgeInsetsDirectional.symmetric(horizontal: 12),
-                    color: StokkoColors.hairline(b),
-                  ),
-                  Expanded(
-                    child: _EditorialMetric(
-                      label: l10n.investedValue,
-                      value: MoneyFormatter.format(
-                        controller.holdingsValueMinor,
-                        currency,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 10),
+            ],
+
+            // 4. RECENT ACTIONS & AI ACTIVITY TIMELINE
+            const SizedBox(height: 20),
             Wrap(
-              spacing: 8,
-              runSpacing: 8,
               alignment: WrapAlignment.spaceBetween,
               crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                ActiveProfilePill(controller: controller),
-                Text(
-                  '${l10n.projectedHorizonWealth}: ${MoneyFormatter.format(controller.projectedHorizonWealthMinor, currency)}',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: scheme.primary,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            HorizonSelectorBar(
-              selected: portfolio.horizon,
-              onSelected: controller.setHorizon,
-            ),
-
-            // 2. IMMEDIATE BUY / HOLD / SELL STRATEGY RADAR (Above the Fold!)
-            AppSectionHeader(
-              title: l10n.adviceRadarTitle,
-              trailing: TextButton(
-                onPressed: widget.onExploreMarket,
-                child: Text(l10n.navMarket),
-              ),
-            ),
-            Wrap(
               spacing: 8,
-              runSpacing: 8,
+              runSpacing: 4,
               children: [
-                _adviceBucketPill(
-                  bucket: _AdviceBucket.buy,
-                  label: '${l10n.adviceCountBuy} (${buyList.length})',
-                  accent: StokkoColors.positive(b),
+                Text(
+                  l10n.homeRecentActivityTitle,
+                  style: theme.textTheme.titleLarge,
                 ),
-                _adviceBucketPill(
-                  bucket: _AdviceBucket.hold,
-                  label: '${l10n.adviceCountHold} (${holdList.length})',
-                  accent: scheme.primary,
-                ),
-                _adviceBucketPill(
-                  bucket: _AdviceBucket.sell,
-                  label: '${l10n.adviceCountSell} (${sellList.length})',
-                  accent: StokkoColors.negative(b),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (controller.canUndoLastTrade)
+                      TextButton(
+                        key: const Key('home_undo_recent_trade_button'),
+                        onPressed: controller.undoLastTrade,
+                        child: Text(l10n.undoAction),
+                      ),
+                    TextButton(
+                      key: const Key('home_open_ai_log_button'),
+                      onPressed: () {
+                        Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) =>
+                                AiInvestorScreen(controller: controller),
+                          ),
+                        );
+                      },
+                      child: Text(l10n.homeSeeFullBrainCta),
+                    ),
+                  ],
                 ),
               ],
             ),
-            const SizedBox(height: 10),
-            Container(
-              key: const Key('home_advice_radar_list'),
-              decoration: BoxDecoration(
-                color: StokkoColors.cardSurface(b),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: StokkoColors.hairline(b)),
-              ),
-              child: activeAdviceList.isEmpty
-                  ? Padding(
-                      padding: const EdgeInsetsDirectional.all(16),
-                      child: Text(
-                        l10n.adviceEmptyFilter,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    )
-                  : Column(
-                      children: [
-                        for (var i = 0;
-                            i < activeAdviceList.take(4).length;
-                            i++) ...[
-                          if (i > 0)
-                            Divider(
-                              height: 1,
-                              indent: 16,
-                              endIndent: 16,
-                              color: StokkoColors.hairline(b),
-                            ),
-                          _AdviceActionRow(
-                            quote: activeAdviceList[i],
-                            controller: controller,
-                            bucket: _selectedBucket,
-                          ),
-                        ],
-                      ],
-                    ),
+            const SizedBox(height: 8),
+            RecentActionsAndActivityCard(
+              controller: controller,
+              decoration: stokkoAirbnbCardDecoration(b),
             ),
-            const SizedBox(height: 6),
+
+            // 5. MY STOCKS (Clean consumer cards — company name first)
+            const SizedBox(height: 20),
             Text(
-              l10n.disclaimerShort,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
+              l10n.myHoldings,
+              style: theme.textTheme.titleLarge,
             ),
-
-            // 3. Transparent Strategy Activity & Next Actions Card (ALL 5 Modes!)
-            const SizedBox(height: 14),
-            LocalAiAutopilotCard(controller: controller),
-            const SizedBox(height: 4),
-            FreshnessChip(
-              providerName: controller.dominantProviderName,
-              freshness: controller.dominantFreshness,
-              isRefreshing: controller.isRefreshing,
-              onRefresh: () => _refresh(context),
-            ),
-
-            // 4. Clean Hairline Holdings Ledger
-            AppSectionHeader(title: l10n.myHoldings),
+            const SizedBox(height: 10),
             if (holdings.isEmpty)
               Container(
                 padding: const EdgeInsetsDirectional.all(18),
-                decoration: BoxDecoration(
-                  color: StokkoColors.cardSurface(b),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: StokkoColors.hairline(b)),
-                ),
+                decoration: stokkoAirbnbCardDecoration(b),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -517,11 +524,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
               )
             else
               Container(
-                decoration: BoxDecoration(
-                  color: StokkoColors.cardSurface(b),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: StokkoColors.hairline(b)),
-                ),
+                decoration: stokkoAirbnbCardDecoration(b),
                 child: Column(
                   children: [
                     for (var i = 0; i < holdings.length; i++) ...[
@@ -532,7 +535,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
                           endIndent: 16,
                           color: StokkoColors.hairline(b),
                         ),
-                      _HoldingLedgerRow(
+                      _HoldingConsumerRow(
                         position: holdings[i],
                         controller: controller,
                       ),
@@ -540,14 +543,105 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
                   ],
                 ),
               ),
+
+            // 6. EXPLORE MARKET IDEAS
+            const SizedBox(height: 20),
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              children: [
+                Text(
+                  l10n.homePopularIdeasTitle,
+                  style: theme.textTheme.titleLarge,
+                ),
+                TextButton(
+                  onPressed: widget.onExploreMarket,
+                  child: Text(l10n.navMarket),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _ideaBucketPill(
+                  bucket: _IdeaBucket.buy,
+                  label: '${l10n.adviceCountBuy} (${buyList.length})',
+                  accent: StokkoColors.positive(b),
+                ),
+                _ideaBucketPill(
+                  bucket: _IdeaBucket.hold,
+                  label: '${l10n.adviceCountHold} (${holdList.length})',
+                  accent: scheme.primary,
+                ),
+                _ideaBucketPill(
+                  bucket: _IdeaBucket.sell,
+                  label: '${l10n.adviceCountSell} (${sellList.length})',
+                  accent: StokkoColors.negative(b),
+                ),
+              ],
+            ),
+            const SizedBox(height: 10),
+            Container(
+              key: const Key('home_advice_radar_list'),
+              decoration: stokkoAirbnbCardDecoration(b),
+              child: activeIdeaList.isEmpty
+                  ? Padding(
+                      padding: const EdgeInsetsDirectional.all(16),
+                      child: Text(
+                        l10n.adviceEmptyFilter,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    )
+                  : Column(
+                      children: [
+                        for (var i = 0;
+                            i < activeIdeaList.take(3).length;
+                            i++) ...[
+                          if (i > 0)
+                            Divider(
+                              height: 1,
+                              indent: 16,
+                              endIndent: 16,
+                              color: StokkoColors.hairline(b),
+                            ),
+                          _ConsumerIdeaRow(
+                            quote: activeIdeaList[i],
+                            controller: controller,
+                            bucket: _selectedBucket,
+                            isDanish: isDa,
+                          ),
+                        ],
+                      ],
+                    ),
+            ),
+
+            const SizedBox(height: 12),
+            FreshnessChip(
+              providerName: controller.dominantProviderName,
+              freshness: controller.dominantFreshness,
+              isRefreshing: controller.isRefreshing,
+              onRefresh: () => _refresh(context),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              l10n.disclaimerShort,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
           ],
         ),
       ),
     );
   }
 
-  Widget _adviceBucketPill({
-    required _AdviceBucket bucket,
+  Widget _ideaBucketPill({
+    required _IdeaBucket bucket,
     required String label,
     required Color accent,
   }) {
@@ -556,7 +650,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
 
     return InkWell(
       key: Key('advice_bucket_${bucket.name}'),
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(999),
       onTap: () {
         HapticFeedback.selectionClick();
         setState(() => _selectedBucket = bucket);
@@ -570,7 +664,7 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
         ),
         decoration: BoxDecoration(
           color: active ? accent : StokkoColors.subtleTrack(b),
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(999),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
@@ -597,135 +691,36 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
   }
 }
 
-class _AdviceActionRow extends StatelessWidget {
-  const _AdviceActionRow({
-    required this.quote,
-    required this.controller,
-    required this.bucket,
+class _WealthSplitItem extends StatelessWidget {
+  const _WealthSplitItem({
+    required this.label,
+    required this.value,
   });
 
-  final StockQuote quote;
-  final StokkoController controller;
-  final _AdviceBucket bucket;
+  final String label;
+  final String value;
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final b = theme.brightness;
-    final assessment = controller.assessments[quote.symbol]!;
-    final actionColor = switch (bucket) {
-      _AdviceBucket.buy => StokkoColors.positive(b),
-      _AdviceBucket.hold => scheme.primary,
-      _AdviceBucket.sell => StokkoColors.negative(b),
-    };
-    final actionVerb = switch (bucket) {
-      _AdviceBucket.buy => l10n.adviceCountBuy.toUpperCase(),
-      _AdviceBucket.hold => l10n.adviceCountHold.toUpperCase(),
-      _AdviceBucket.sell => l10n.adviceCountSell.toUpperCase(),
-    };
-    final defaultSide =
-        bucket == _AdviceBucket.sell ? TradeSide.sell : TradeSide.buy;
-
-    return InkWell(
-      key: Key('advice_row_${quote.symbol}'),
-      onTap: () => showStockDetailSheet(
-        context,
-        controller: controller,
-        symbol: quote.symbol,
-        initialSide: defaultSide,
-      ),
-      child: Padding(
-        padding: const EdgeInsetsDirectional.all(14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                TickerAvatar(
-                  symbol: quote.symbol,
-                  category: quote.category,
-                  size: 36,
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(quote.symbol, style: theme.textTheme.titleMedium),
-                      Text(
-                        '${quote.name} · ${quote.exchange}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsetsDirectional.symmetric(
-                    horizontal: 10,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: actionColor.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    '$actionVerb · ${assessment.score}',
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      color: actionColor,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 10,
-              runSpacing: 4,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                Text(
-                  MoneyFormatter.format(quote.priceMinor, quote.currency),
-                  style: theme.textTheme.labelLarge,
-                ),
-                ChangePill(changePct: quote.changePct),
-                Text(
-                  '${l10n.targetWeightLabel} ${assessment.targetAllocationPct}%',
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: scheme.onSurfaceVariant,
-                  ),
-                ),
-                MarketStatusPill(isOpen: quote.isMarketOpenNow),
-              ],
-            ),
-            const SizedBox(height: 6),
-            Text(
-              StokkoLabels.decisionExplanation(
-                l10n,
-                assessment,
-                isDanish: controller.locale.languageCode == 'da',
-              ),
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
-          ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
         ),
-      ),
+        const SizedBox(height: 2),
+        Text(value, style: theme.textTheme.titleMedium),
+      ],
     );
   }
 }
 
-class _HoldingLedgerRow extends StatelessWidget {
-  const _HoldingLedgerRow({
+class _HoldingConsumerRow extends StatelessWidget {
+  const _HoldingConsumerRow({
     required this.position,
     required this.controller,
   });
@@ -753,13 +748,14 @@ class _HoldingLedgerRow extends StatelessWidget {
 
     return InkWell(
       key: Key('holding_tile_${position.symbol}'),
+      borderRadius: BorderRadius.circular(22),
       onTap: () => showStockDetailSheet(
         context,
         controller: controller,
         symbol: position.symbol,
       ),
       child: Padding(
-        padding: const EdgeInsetsDirectional.all(14),
+        padding: const EdgeInsetsDirectional.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -768,16 +764,21 @@ class _HoldingLedgerRow extends StatelessWidget {
                 TickerAvatar(
                   symbol: quote.symbol,
                   category: quote.category,
-                  size: 38,
+                  size: 40,
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(position.symbol, style: theme.textTheme.titleMedium),
                       Text(
-                        '${position.shares.toStringAsFixed(2)} ${l10n.sharesUnit} · ${l10n.avgCostLabel} ${MoneyFormatter.format(position.averageCostBaseMinor, currency)}',
+                        quote.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleMedium,
+                      ),
+                      Text(
+                        '${position.shares.toStringAsFixed(1)} ${l10n.sharesUnit} · ${l10n.homeAvgBuyPriceLabel} ${MoneyFormatter.format(position.averageCostBaseMinor, currency)}',
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: scheme.onSurfaceVariant,
                         ),
@@ -799,7 +800,30 @@ class _HoldingLedgerRow extends StatelessWidget {
                   style: theme.textTheme.titleMedium,
                 ),
                 ChangePill(changePct: pnlPct),
-                SignalBadge(assessment: assessment, compact: true),
+                Text(
+                  MoneyFormatter.format(pnl, currency, showSign: true),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: pnlColor,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                if (position.hasGuardrails)
+                  Container(
+                    padding: const EdgeInsetsDirectional.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: scheme.primary.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      '🛡 ${l10n.guardrailsActiveLabel}',
+                      style: theme.textTheme.labelMedium?.copyWith(
+                        color: scheme.primary,
+                      ),
+                    ),
+                  ),
               ],
             ),
           ],
@@ -809,27 +833,114 @@ class _HoldingLedgerRow extends StatelessWidget {
   }
 }
 
-class _EditorialMetric extends StatelessWidget {
-  const _EditorialMetric({required this.label, required this.value});
+class _ConsumerIdeaRow extends StatelessWidget {
+  const _ConsumerIdeaRow({
+    required this.quote,
+    required this.controller,
+    required this.bucket,
+    required this.isDanish,
+  });
 
-  final String label;
-  final String value;
+  final StockQuote quote;
+  final StokkoController controller;
+  final _IdeaBucket bucket;
+  final bool isDanish;
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          label,
-          style: theme.textTheme.bodySmall?.copyWith(
-            color: theme.colorScheme.onSurfaceVariant,
-          ),
+    final scheme = theme.colorScheme;
+    final b = theme.brightness;
+    final assessment = controller.assessments[quote.symbol]!;
+    final actionColor = switch (bucket) {
+      _IdeaBucket.buy => StokkoColors.positive(b),
+      _IdeaBucket.hold => scheme.primary,
+      _IdeaBucket.sell => StokkoColors.negative(b),
+    };
+    final actionLabel = switch (bucket) {
+      _IdeaBucket.buy => l10n.adviceCountBuy,
+      _IdeaBucket.hold => l10n.adviceCountHold,
+      _IdeaBucket.sell => l10n.adviceCountSell,
+    };
+    final defaultSide =
+        bucket == _IdeaBucket.sell ? TradeSide.sell : TradeSide.buy;
+
+    return InkWell(
+      key: Key('advice_row_${quote.symbol}'),
+      borderRadius: BorderRadius.circular(22),
+      onTap: () => showStockDetailSheet(
+        context,
+        controller: controller,
+        symbol: quote.symbol,
+        initialSide: defaultSide,
+      ),
+      child: Padding(
+        padding: const EdgeInsetsDirectional.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                TickerAvatar(
+                  symbol: quote.symbol,
+                  category: quote.category,
+                  size: 38,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        quote.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.titleMedium,
+                      ),
+                      Text(
+                        '${quote.symbol} · ${MoneyFormatter.format(quote.priceMinor, quote.currency)}',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsetsDirectional.symmetric(
+                    horizontal: 10,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: actionColor.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    '$actionLabel · ${assessment.score}',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: actionColor,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 8),
+            Text(
+              AiAssistantDiagnostics.consumerReason(
+                assessment,
+                isDanish: isDanish,
+              ),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
+            ),
+          ],
         ),
-        const SizedBox(height: 2),
-        Text(value, style: theme.textTheme.titleMedium),
-      ],
+      ),
     );
   }
 }

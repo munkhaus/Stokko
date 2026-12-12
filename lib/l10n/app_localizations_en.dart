@@ -750,4 +750,258 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get enginePopupTimelineEmpty =>
       'Tap \'Refresh quotes\' or \'Analyze news now\' to watch the engine step by step.';
+
+  @override
+  String get homeTuneAiCta => 'Tune AI';
+
+  @override
+  String get homeWealthTitle => 'Your total wealth';
+
+  @override
+  String get homeFreeCashLabel => 'Free cash';
+
+  @override
+  String get homeInStocksLabel => 'In stocks';
+
+  @override
+  String get aiAssistantTitle => 'Your AI assistant';
+
+  @override
+  String get aiAutopilotOnShort => 'Autopilot on';
+
+  @override
+  String get aiAutopilotPausedShort => 'Ask first';
+
+  @override
+  String get aiStateWorkingTitle => 'Updating prices and checking market now';
+
+  @override
+  String get aiStatePausedIdeasTitle => 'Waiting for you — ideas are ready';
+
+  @override
+  String get aiStatePausedIdeasBody =>
+      'Autopilot is off, so your AI won\'t trade on its own. Run the ideas in one tap, or turn on Autopilot.';
+
+  @override
+  String get aiStateAutopilotIdeasTitle =>
+      'Autopilot is active with ideas ready';
+
+  @override
+  String get aiStateAutopilotIdeasBody =>
+      'Trades automatically on the next live refresh (every 60s) — or tap below to run right away.';
+
+  @override
+  String get aiStateDailyLossTitle => 'Paused for safety today';
+
+  @override
+  String get aiStateDailyLossBody =>
+      'Today\'s move hit the -3% daily limit, so your AI is protecting your balance for the rest of the day.';
+
+  @override
+  String get aiStateMarketsClosedTitle => 'Stock markets are closed right now';
+
+  @override
+  String get aiStateMarketsClosedBody =>
+      'You chose to trade only during open market hours. Your AI is ready as soon as exchanges reopen.';
+
+  @override
+  String get aiStateCashBufferTitle =>
+      'No new buys — cash buffer is protecting the rest';
+
+  @override
+  String get aiStateCashBufferBody =>
+      'Your AI is keeping your chosen safety reserve in cash. Lower the cash buffer if you want it to invest more.';
+
+  @override
+  String get aiStateWaitingSignalTitle =>
+      'No stocks are strong enough right now';
+
+  @override
+  String get aiStateWaitingSignalBody =>
+      'Your AI is patiently waiting for stronger setups. Dial up risk or activity tempo if you want earlier action.';
+
+  @override
+  String get aiStateFeeHoldTitle =>
+      'Waiting — fees would eat too much of the upside';
+
+  @override
+  String get aiStateFeeHoldBody =>
+      'Possible trades are too small relative to brokerage fees, so your AI avoids unnecessary small orders.';
+
+  @override
+  String get aiStateBalancedTitle => 'All calm — you already own the top picks';
+
+  @override
+  String get aiStateBalancedBody =>
+      'Your portfolio matches your risk settings, and your AI keeps watching the market for you.';
+
+  @override
+  String get aiClosedExchangesNote =>
+      'Exchanges are closed right now (evening/weekend), so prices rest at their latest close.';
+
+  @override
+  String get aiClosestCandidateHint => 'Closest to your bar';
+
+  @override
+  String get riskDialTitle => 'Risk appetite';
+
+  @override
+  String get riskLevel1Label => 'Very cautious';
+
+  @override
+  String get riskLevel2Label => 'Cautious';
+
+  @override
+  String get riskLevel3Label => 'Balanced';
+
+  @override
+  String get riskLevel4Label => 'Bold';
+
+  @override
+  String get riskLevel5Label => 'Aggressive';
+
+  @override
+  String get riskLevel1Desc =>
+      'Extra cash reserve and focus on calm, steady companies.';
+
+  @override
+  String get riskLevel2Desc => 'Smaller swings and a comfortable cash cushion.';
+
+  @override
+  String get riskLevel3Desc =>
+      'Healthy balance between stability and long-term growth.';
+
+  @override
+  String get riskLevel4Desc =>
+      'More weight on strong growth stocks with higher upside.';
+
+  @override
+  String get riskLevel5Desc =>
+      'Full focus on growth and trends — tolerates bigger swings.';
+
+  @override
+  String get tempoDialTitle => 'Activity tempo';
+
+  @override
+  String get tempoDialSubtitle =>
+      'Should your AI pick only top-rated stocks or trade more often?';
+
+  @override
+  String get tempoLevel1Label => 'Top picks only';
+
+  @override
+  String get tempoLevel2Label => 'Selective';
+
+  @override
+  String get tempoLevel3Label => 'Normal';
+
+  @override
+  String get tempoLevel4Label => 'Active';
+
+  @override
+  String get tempoLevel5Label => 'Very active';
+
+  @override
+  String get tunerTitle => 'Customize your AI assistant';
+
+  @override
+  String get tunerSubtitle =>
+      'Dial risk and guardrails up or down — see the impact right away.';
+
+  @override
+  String get tunerResetCta => 'Reset';
+
+  @override
+  String get tunerAutopilotSection => 'How should your AI trade?';
+
+  @override
+  String get tunerAskFirstTitle => 'Ask me first';
+
+  @override
+  String get tunerAskFirstDesc => 'Finds ideas, waits for your tap.';
+
+  @override
+  String get tunerAutoTitle => 'Autopilot on';
+
+  @override
+  String get tunerAutoDesc => 'Runs ideas automatically every 60s.';
+
+  @override
+  String get tunerCashBufferTitle => 'Cash safety buffer';
+
+  @override
+  String get tunerCashBufferSubtitle =>
+      'Share of your wealth always kept safely in cash.';
+
+  @override
+  String get tunerMaxStockTitle => 'Max in a single stock';
+
+  @override
+  String get tunerMaxStockSubtitle =>
+      'Spreads risk so one company never dominates.';
+
+  @override
+  String get tunerSafetyNetTitle => 'Automatic safety net';
+
+  @override
+  String get tunerSafetyNetSubtitle =>
+      'Auto-sell on deeper drops or when profit hits your target.';
+
+  @override
+  String get safetyNetAutoLabel => 'Auto';
+
+  @override
+  String get safetyNetOffLabel => 'Off';
+
+  @override
+  String get safetyNetGentleLabel => 'Gentle (-12% / +25%)';
+
+  @override
+  String get safetyNetStandardLabel => 'Standard (-8% / +18%)';
+
+  @override
+  String get safetyNetTightLabel => 'Tight (-4% / +10%)';
+
+  @override
+  String get tunerOpenMarketsTitle => 'Trade only when exchange is open';
+
+  @override
+  String get tunerOpenMarketsSubtitle =>
+      'Skips new buys during evenings and weekends.';
+
+  @override
+  String get tunerExpertModeTitle => 'Advanced: Switch base strategy';
+
+  @override
+  String get tunerApplyWithIdeas => 'Save settings';
+
+  @override
+  String get tunerPreviewReadyLabel => 'ideas ready with these settings';
+
+  @override
+  String get homeMoreControlsCta => 'More controls';
+
+  @override
+  String get homeRunIdeasCta => 'Run AI ideas now';
+
+  @override
+  String get homeAdjustRulesCta => 'Adjust risk & tempo';
+
+  @override
+  String get homeProposalsTitle => 'AI ideas right now';
+
+  @override
+  String get homeRecentActivityTitle => 'Recent actions & activity';
+
+  @override
+  String get homeSeeFullBrainCta => 'Full log & details';
+
+  @override
+  String get homePopularIdeasTitle => 'Explore market ideas';
+
+  @override
+  String get homeAvgBuyPriceLabel => 'Avg buy price';
+
+  @override
+  String get aiBottomBarOpenLabel => 'AI status';
 }

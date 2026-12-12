@@ -751,4 +751,259 @@ class AppLocalizationsDa extends AppLocalizations {
   @override
   String get enginePopupTimelineEmpty =>
       'Tryk \'Opdater kurser\' eller \'Analyser nyheder nu\' for at følge motoren trin for trin.';
+
+  @override
+  String get homeTuneAiCta => 'Tilpas AI';
+
+  @override
+  String get homeWealthTitle => 'Din samlede formue';
+
+  @override
+  String get homeFreeCashLabel => 'Fri på kontoen';
+
+  @override
+  String get homeInStocksLabel => 'I aktier';
+
+  @override
+  String get aiAssistantTitle => 'Din AI-assistent';
+
+  @override
+  String get aiAutopilotOnShort => 'Autopilot til';
+
+  @override
+  String get aiAutopilotPausedShort => 'Spørg først';
+
+  @override
+  String get aiStateWorkingTitle => 'Opdaterer kurser og tjekker markedet nu';
+
+  @override
+  String get aiStatePausedIdeasTitle => 'Venter på dig — forslag ligger klar';
+
+  @override
+  String get aiStatePausedIdeasBody =>
+      'Autopilot er slået fra, så AI\'en handler ikke selv. Gennemfør forslagene med ét tryk, eller tænd Autopilot.';
+
+  @override
+  String get aiStateAutopilotIdeasTitle =>
+      'Autopilot er aktiv og har fundet muligheder';
+
+  @override
+  String get aiStateAutopilotIdeasBody =>
+      'Handler automatisk ved næste live-opdatering (hvert 60. sek.) — eller tryk nedenfor for at udføre nu.';
+
+  @override
+  String get aiStateDailyLossTitle => 'Sat på sikkerhedspause for i dag';
+
+  @override
+  String get aiStateDailyLossBody =>
+      'Dagens udsving nåede grænsen på -3%, så AI\'en beskytter din formue resten af dagen.';
+
+  @override
+  String get aiStateMarketsClosedTitle => 'Børserne holder lukket lige nu';
+
+  @override
+  String get aiStateMarketsClosedBody =>
+      'Du har valgt kun at handle på åbne børser. AI\'en står klar, så snart børsen åbner igen.';
+
+  @override
+  String get aiStateCashBufferTitle =>
+      'Ingen nye køb — kontantbufferen beskytter resten';
+
+  @override
+  String get aiStateCashBufferBody =>
+      'AI\'en gemmer din valgte kontantreserve på kontoen. Skru ned for kontantbufferen, hvis den skal investere mere.';
+
+  @override
+  String get aiStateWaitingSignalTitle => 'Ingen aktier er stærke nok lige nu';
+
+  @override
+  String get aiStateWaitingSignalBody =>
+      'AI\'en venter tålmodigt på bedre muligheder. Skru op for risiko eller tempo, hvis den skal handle tidligere.';
+
+  @override
+  String get aiStateFeeHoldTitle =>
+      'Venter — kurtage ville æde for meget af gevinsten';
+
+  @override
+  String get aiStateFeeHoldBody =>
+      'De mulige handler er for små i forhold til gebyret, så AI\'en undgår unødige småhandler.';
+
+  @override
+  String get aiStateBalancedTitle =>
+      'Alt er i ro — du ejer allerede top-valgene';
+
+  @override
+  String get aiStateBalancedBody =>
+      'Din formue passer til din risikoprofil, og AI\'en holder løbende øje med markedet for dig.';
+
+  @override
+  String get aiClosedExchangesNote =>
+      'Børserne er lukket lige nu (aften/weekend), så kurserne står stille på seneste lukkekurs.';
+
+  @override
+  String get aiClosestCandidateHint => 'Tættest på kravet';
+
+  @override
+  String get riskDialTitle => 'Risikovillighed';
+
+  @override
+  String get riskLevel1Label => 'Meget forsigtig';
+
+  @override
+  String get riskLevel2Label => 'Forsigtig';
+
+  @override
+  String get riskLevel3Label => 'Balanceret';
+
+  @override
+  String get riskLevel4Label => 'Modig';
+
+  @override
+  String get riskLevel5Label => 'Offensiv';
+
+  @override
+  String get riskLevel1Desc =>
+      'Ekstra stor kontantreserve og fokus på rolige, stabile selskaber.';
+
+  @override
+  String get riskLevel2Desc =>
+      'Mindre udsving og en god sikkerhedsreserve på kontoen.';
+
+  @override
+  String get riskLevel3Desc =>
+      'Sund balance mellem stabilitet og langsigtet vækst.';
+
+  @override
+  String get riskLevel4Desc =>
+      'Mere vægt på stærke vækstaktier med højere potentiale.';
+
+  @override
+  String get riskLevel5Desc =>
+      'Fuld fokus på vækst og trends — tåler større udsving undervejs.';
+
+  @override
+  String get tempoDialTitle => 'Handels-tempo';
+
+  @override
+  String get tempoDialSubtitle =>
+      'Skal AI\'en kun vælge de allerstærkeste aktier eller handle oftere?';
+
+  @override
+  String get tempoLevel1Label => 'Kun topscorere';
+
+  @override
+  String get tempoLevel2Label => 'Kræsen';
+
+  @override
+  String get tempoLevel3Label => 'Normal';
+
+  @override
+  String get tempoLevel4Label => 'Aktiv';
+
+  @override
+  String get tempoLevel5Label => 'Meget aktiv';
+
+  @override
+  String get tunerTitle => 'Tilpas din AI-assistent';
+
+  @override
+  String get tunerSubtitle =>
+      'Skru op eller ned for risiko og spilleregler — du ser effekten med det samme.';
+
+  @override
+  String get tunerResetCta => 'Nulstil';
+
+  @override
+  String get tunerAutopilotSection => 'Hvordan skal AI\'en handle?';
+
+  @override
+  String get tunerAskFirstTitle => 'Spørg mig først';
+
+  @override
+  String get tunerAskFirstDesc => 'Finder forslag, men venter på dit tryk.';
+
+  @override
+  String get tunerAutoTitle => 'Autopilot til';
+
+  @override
+  String get tunerAutoDesc => 'Udfører automatisk hvert 60. sek.';
+
+  @override
+  String get tunerCashBufferTitle => 'Kontant-sikkerhed på kontoen';
+
+  @override
+  String get tunerCashBufferSubtitle =>
+      'Andel af din formue der altid gemmes som kontant reserve.';
+
+  @override
+  String get tunerMaxStockTitle => 'Maks. i én enkelt aktie';
+
+  @override
+  String get tunerMaxStockSubtitle =>
+      'Spreder risikoen så ét selskab aldrig fylder for meget.';
+
+  @override
+  String get tunerSafetyNetTitle => 'Automatisk sikkerhedsnet';
+
+  @override
+  String get tunerSafetyNetSubtitle =>
+      'Sælg automatisk ved større fald eller når gevinstmålet rammes.';
+
+  @override
+  String get safetyNetAutoLabel => 'Auto';
+
+  @override
+  String get safetyNetOffLabel => 'Fra';
+
+  @override
+  String get safetyNetGentleLabel => 'Blid (-12% / +25%)';
+
+  @override
+  String get safetyNetStandardLabel => 'Standard (-8% / +18%)';
+
+  @override
+  String get safetyNetTightLabel => 'Stram (-4% / +10%)';
+
+  @override
+  String get tunerOpenMarketsTitle => 'Handl kun når børsen er åben';
+
+  @override
+  String get tunerOpenMarketsSubtitle =>
+      'Springer nye køb over om aftenen og i weekenden.';
+
+  @override
+  String get tunerExpertModeTitle => 'Avanceret: Skift grundstrategi';
+
+  @override
+  String get tunerApplyWithIdeas => 'Gem indstillinger';
+
+  @override
+  String get tunerPreviewReadyLabel => 'forslag klar med disse valg';
+
+  @override
+  String get homeMoreControlsCta => 'Flere parametre';
+
+  @override
+  String get homeRunIdeasCta => 'Gennemfør AI-forslag nu';
+
+  @override
+  String get homeAdjustRulesCta => 'Skru på risiko & tempo';
+
+  @override
+  String get homeProposalsTitle => 'AI\'ens forslag lige nu';
+
+  @override
+  String get homeRecentActivityTitle => 'Seneste handlinger & aktivitet';
+
+  @override
+  String get homeSeeFullBrainCta => 'Se log & detaljer';
+
+  @override
+  String get homePopularIdeasTitle => 'Udforsk idéer i markedet';
+
+  @override
+  String get homeAvgBuyPriceLabel => 'Købt i snit for';
+
+  @override
+  String get aiBottomBarOpenLabel => 'AI-status';
 }

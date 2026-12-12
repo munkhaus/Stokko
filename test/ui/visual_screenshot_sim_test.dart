@@ -174,5 +174,19 @@ void main() {
     );
     await tester.pumpAndSettle();
     await _captureBoundary(tester, key6, '$outDir/06_portfolio_da_dark.png');
+
+    // 7. Airbnb-style AI Assistant Tuner Sheet (DA, Light Mode)
+    await activeCtrl.setThemeMode(ThemeMode.light);
+    final key7 = GlobalKey();
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: key7,
+        child: StokkoApp(controller: activeCtrl, initialTabIndex: 0),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('home_tune_ai_button')));
+    await tester.pumpAndSettle();
+    await _captureBoundary(tester, key7, '$outDir/07_ai_tuner_da_light.png');
   });
 }

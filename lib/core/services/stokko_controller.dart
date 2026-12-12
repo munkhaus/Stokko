@@ -98,10 +98,22 @@ class StokkoController extends ChangeNotifier {
       _isRefreshing || _isAnalyzingNews || _isLookingUpTicker;
   String get currentActivityText =>
       _locale.languageCode == 'da' ? _currentActivityDa : _currentActivityEn;
-  InvestmentProfileConfig get activeProfileConfig =>
+  InvestmentProfileConfig get baseProfileConfig =>
       _portfolio.profileType == InvestmentProfileType.localAiDynamic
           ? _localAiDecision.effectiveConfig
           : InvestmentProfileConfig.forStatic(_portfolio.profileType);
+  InvestmentProfileConfig get activeProfileConfig =>
+      _portfolio.tuning.applyTo(baseProfileConfig);
+  AiAssistantStatusSnapshot get aiAssistantStatus =>
+      AiAssistantDiagnostics.evaluate(
+        state: _portfolio,
+        quotes: _quotes,
+        assessments: _assessments,
+        wealthPlan: _wealthPlan,
+        effectiveConfig: activeProfileConfig,
+        fx: _fxRates,
+        isBusy: isEngineBusy,
+      );
   MarketApiConfig get apiConfig => _apiConfig;
   Map<String, StockQuote> get quotes => _quotes;
   Map<String, CompanyFundamentals> get fundamentals => _fundamentals;
@@ -114,19 +126,15 @@ class StokkoController extends ChangeNotifier {
   bool get isLookingUpTicker => _isLookingUpTicker;
   bool get canUndoLastTrade => _undoSnapshot != null;
   int get liveRefreshCount => _liveRefreshCount;
-
   int get totalWealthMinor => _portfolio.totalWealthMinor(_quotes, _fxRates);
-  int get holdingsValueMinor =>
-      _portfolio.holdingsMarketValueMinor(_quotes, _fxRates);
+  int get holdingsValueMinor => _portfolio.holdingsMarketValueMinor(_quotes, _fxRates);
   int get totalReturnMinor => _portfolio.totalReturnMinor(_quotes, _fxRates);
   double get totalReturnPct => _portfolio.totalReturnPct(_quotes, _fxRates);
   int get todayChangeMinor => _portfolio.todayChangeMinor(_quotes, _fxRates);
   double get todayChangePct => _portfolio.todayChangePct(_quotes, _fxRates);
-  List<double> get portfolioTrendSeriesMajor =>
-      _portfolio.portfolioTrendSeriesMajor(_quotes, _fxRates);
+  List<double> get portfolioTrendSeriesMajor => _portfolio.portfolioTrendSeriesMajor(_quotes, _fxRates);
   double get alphaVsSpyPct => _portfolio.alphaVsSpyPct(_quotes, _fxRates);
-  double get cashAllocationPct =>
-      _portfolio.cashAllocationPct(_quotes, _fxRates);
+  double get cashAllocationPct => _portfolio.cashAllocationPct(_quotes, _fxRates);
 
   bool isWatchlisted(String symbol) => _portfolio.watchlist.contains(symbol);
 
@@ -213,28 +221,25 @@ class StokkoController extends ChangeNotifier {
   }
 
   final Set<String> _aiFavoritePicks = <String>{};
-
   bool isAiFavoritePick(String symbol) => _aiFavoritePicks.contains(symbol);
 
   /// Lets the on-device Local AI engine automatically star the top-scoring
   /// Buy/Strong Buy stocks for the active horizon & profile into the Watchlist.
   Future<List<String>> applyAiFavoritePicks({int count = 5}) async {
     final cfg = activeProfileConfig;
-    final candidates = quotesSortedByScore.where((q) {
-      final a = _assessments[q.symbol];
-      if (a == null) return false;
-      return a.score >= cfg.minBuyScoreThreshold &&
-          (a.stance == SignalStance.strongBuy || a.stance == SignalStance.buy);
-    }).take(count);
-
-    final picked = candidates.map((q) => q.symbol).toList(growable: false);
+    final picked = quotesSortedByScore
+        .where((q) {
+          final a = _assessments[q.symbol];
+          return a != null &&
+              a.score >= cfg.minBuyScoreThreshold &&
+              (a.stance == SignalStance.strongBuy || a.stance == SignalStance.buy);
+        })
+        .take(count)
+        .map((q) => q.symbol)
+        .toList(growable: false);
     if (picked.isEmpty) return const <String>[];
-
-    final next = Set<String>.from(_portfolio.watchlist)..addAll(picked);
-    _aiFavoritePicks
-      ..clear()
-      ..addAll(picked);
-    _portfolio = _portfolio.copyWith(watchlist: next);
+    _aiFavoritePicks..clear()..addAll(picked);
+    _portfolio = _portfolio.copyWith(watchlist: <String>{..._portfolio.watchlist, ...picked});
     _appendReasoning(
       category: 'analysis',
       messageDa: 'AI markerede ${picked.length} top-favoritter: ${picked.join(', ')}.',
@@ -246,22 +251,11 @@ class StokkoController extends ChangeNotifier {
   }
 
   /// Sets or clears automatic simulated Stop-Loss / Take-Profit guardrails on an open holding.
-  Future<void> setPositionGuardrails({
-    required String symbol,
-    int? stopLossBaseMinor,
-    int? takeProfitBaseMinor,
-    bool clear = false,
-  }) async {
+  Future<void> setPositionGuardrails({required String symbol, int? stopLossBaseMinor, int? takeProfitBaseMinor, bool clear = false}) async {
     final existing = _portfolio.positions[symbol];
     if (existing == null) return;
-    final updatedPositions = Map<String, HoldingPosition>.from(
-      _portfolio.positions,
-    );
-    updatedPositions[symbol] = existing.copyWith(
-      stopLossBaseMinor: stopLossBaseMinor,
-      takeProfitBaseMinor: takeProfitBaseMinor,
-      clearGuardrails: clear,
-    );
+    final updatedPositions = Map<String, HoldingPosition>.from(_portfolio.positions)
+      ..[symbol] = existing.copyWith(stopLossBaseMinor: stopLossBaseMinor, takeProfitBaseMinor: takeProfitBaseMinor, clearGuardrails: clear);
     _portfolio = _portfolio.copyWith(positions: updatedPositions);
     notifyListeners();
     await _persist();
@@ -277,6 +271,30 @@ class StokkoController extends ChangeNotifier {
           : _portfolio.horizon,
     );
     _recomputeSignals();
+    notifyListeners();
+    await _persist();
+  }
+
+  /// Updates consumer AI dials (risk appetite, tempo, cash buffer, max stock, safety net) and recalculates immediately.
+  Future<void> updateAiTuning(
+    AiAssistantTuning tuning, {
+    InvestmentHorizon? horizon,
+    bool? autoTradeEnabled,
+  }) async {
+    _portfolio = _portfolio.copyWith(
+      tuning: tuning,
+      horizon: horizon ?? _portfolio.horizon,
+      aiAutoTradeEnabled: autoTradeEnabled ?? _portfolio.aiAutoTradeEnabled,
+    );
+    _recomputeSignals();
+    final cfg = activeProfileConfig;
+    _appendReasoning(
+      category: 'analysis',
+      messageDa:
+          'Indstillinger opdateret: Risiko ${tuning.riskLevel}/5 · Buffer ${cfg.minCashReservePct.toStringAsFixed(0)}% → ${_wealthPlan.length} forslag klar.',
+      messageEn:
+          'Settings updated: Risk ${tuning.riskLevel}/5 · Buffer ${cfg.minCashReservePct.toStringAsFixed(0)}% → ${_wealthPlan.length} ideas ready.',
+    );
     notifyListeners();
     await _persist();
   }
@@ -309,6 +327,8 @@ class StokkoController extends ChangeNotifier {
       startingCapitalMinor: clamped,
       horizon: _portfolio.horizon,
       profileType: _portfolio.profileType,
+      aiAutoTradeEnabled: _portfolio.aiAutoTradeEnabled,
+      tuning: _portfolio.tuning,
       watchlist: _portfolio.watchlist,
       benchmarkStartPriceMinor: _quotes['SPY']?.priceMinor,
       onboardingCompleted: true,
@@ -794,9 +814,7 @@ class StokkoController extends ChangeNotifier {
       }.take(limit).toList(growable: false);
       for (final sym in targets) {
         await refreshStockIntelligence(sym);
-        if (_newsSentiment[sym] != null) {
-          analyzed++;
-        }
+        if (_newsSentiment[sym] != null) analyzed++;
       }
     } finally {
       _isAnalyzingNews = false;
@@ -863,10 +881,8 @@ class StokkoController extends ChangeNotifier {
         _newsSentiment[symbol] = enriched;
         _appendReasoning(
           category: 'analysis',
-          messageDa:
-              'Qwen2.5-0.5B tolkede nyheder for $symbol (score ${enriched.score}/100): ${enriched.aiSummary}',
-          messageEn:
-              'Qwen2.5-0.5B interpreted $symbol news (score ${enriched.score}/100): ${enriched.aiSummary}',
+          messageDa: 'Qwen2.5-0.5B tolkede nyheder for $symbol (score ${enriched.score}/100): ${enriched.aiSummary}',
+          messageEn: 'Qwen2.5-0.5B interpreted $symbol news (score ${enriched.score}/100): ${enriched.aiSummary}',
         );
         _recomputeSignals();
         notifyListeners();
@@ -879,7 +895,6 @@ class StokkoController extends ChangeNotifier {
     final sym = rawQuery.trim().toUpperCase();
     if (sym.isEmpty) return null;
     if (_quotes.containsKey(sym)) return _quotes[sym];
-
     _isLookingUpTicker = true;
     notifyListeners();
     try {
@@ -902,29 +917,16 @@ class StokkoController extends ChangeNotifier {
     }
   }
 
-  String exportLedgerCsv() =>
-      PaperTradingEngine.exportLedgerCsv(_portfolio.trades);
-
+  String exportLedgerCsv() => PaperTradingEngine.exportLedgerCsv(_portfolio.trades);
   int livePriceInBaseMinor(StockQuote quote) =>
       _fxRates.convertMinor(quote.priceMinor, quote.currency, _portfolio.baseCurrency);
 
-  void _appendReasoning({
-    required String category,
-    required String messageDa,
-    required String messageEn,
-  }) {
+  void _appendReasoning({required String category, required String messageDa, required String messageEn}) {
     _reasoningLog.insert(
       0,
-      AiReasoningEntry(
-        timestampUtc: DateTime.now().toUtc(),
-        category: category,
-        messageDa: messageDa,
-        messageEn: messageEn,
-      ),
+      AiReasoningEntry(timestampUtc: DateTime.now().toUtc(), category: category, messageDa: messageDa, messageEn: messageEn),
     );
-    if (_reasoningLog.length > 25) {
-      _reasoningLog.removeRange(25, _reasoningLog.length);
-    }
+    if (_reasoningLog.length > 25) _reasoningLog.removeRange(25, _reasoningLog.length);
   }
 
   /// Resets the on-device AI learning loop back to neutral baseline weights.
@@ -942,25 +944,20 @@ class StokkoController extends ChangeNotifier {
 
   void _recomputeSignals() {
     _lastEvaluationUtc = DateTime.now().toUtc();
-    _localAiDecision = LocalAiEngine.analyze(
-      quotes: _quotes,
-      macro: _macroContext,
-      userHorizon: _portfolio.horizon,
-    );
+    _localAiDecision = LocalAiEngine.analyze(quotes: _quotes, macro: _macroContext, userHorizon: _portfolio.horizon);
     final profileCfg = activeProfileConfig;
-    final nextAssessments = <String, StockSignalAssessment>{};
-    for (final q in _quotes.values) {
-      nextAssessments[q.symbol] = QuantitativeSignalEngine.evaluate(
-        q,
-        _portfolio.horizon,
-        macro: _macroContext,
-        fundamentals: _fundamentals[q.symbol],
-        newsSentiment: _newsSentiment[q.symbol],
-        profileConfig: profileCfg,
-        learningState: _portfolio.learningState,
-      );
-    }
-    _assessments = nextAssessments;
+    _assessments = <String, StockSignalAssessment>{
+      for (final q in _quotes.values)
+        q.symbol: QuantitativeSignalEngine.evaluate(
+          q,
+          _portfolio.horizon,
+          macro: _macroContext,
+          fundamentals: _fundamentals[q.symbol],
+          newsSentiment: _newsSentiment[q.symbol],
+          profileConfig: profileCfg,
+          learningState: _portfolio.learningState,
+        ),
+    };
     _wealthPlan = PaperTradingEngine.buildWealthPlan(
       state: _portfolio,
       quotes: _quotes,
