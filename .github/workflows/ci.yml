@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [main]
 
+concurrency:
+  group: app-ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   hygiene-and-tier:
     runs-on: ubuntu-latest
@@ -14,6 +18,13 @@ jobs:
       flutter_version: ${{ steps.cfg.outputs.flutter_version }}
       needs_analyze: ${{ steps.classify.outputs.needs_analyze }}
       needs_test_suite: ${{ steps.classify.outputs.needs_test_suite }}
+      ci_test_mode: ${{ steps.classify.outputs.ci_test_mode }}
+      run_selective_tests: ${{ steps.classify.outputs.run_selective_tests }}
+      run_full_shards: ${{ steps.classify.outputs.run_full_shards }}
+      selective_tests: ${{ steps.classify.outputs.selective_tests }}
+      impacted_test_count: ${{ steps.classify.outputs.impacted_test_count }}
+      shard_count: ${{ steps.classify.outputs.shard_count }}
+      shard_matrix: ${{ steps.classify.outputs.shard_matrix }}
       needs_android_smoke: ${{ steps.classify.outputs.needs_android_smoke }}
       needs_ios_smoke: ${{ steps.classify.outputs.needs_ios_smoke }}
     steps:
@@ -35,13 +46,27 @@ jobs:
             echo "Forbidden secret or lockfile tracked in git!"
             exit 1
           fi
-      - name: Classify change tier (app_factory.yaml SSoT)
+      - name: Classify change tier & Import-Graph TIA Scope (app_factory.yaml SSoT)
         id: classify
-        run: python3 tool/classify_change_tier.py --config app_factory.yaml --base-ref origin/main --github-output >> "$GITHUB_OUTPUT"
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE_SHA: ${{ github.event.before }}
+        run: |
+          BASE_REF="origin/main"
+          if [[ "${GITHUB_EVENT_NAME}" == "pull_request" && -n "${PR_BASE_SHA:-}" ]]; then
+            BASE_REF="$PR_BASE_SHA"
+          elif [[ "${GITHUB_EVENT_NAME}" == "push" && -n "${PUSH_BEFORE_SHA:-}" && "${PUSH_BEFORE_SHA}" != "0000000000000000000000000000000000000000" ]]; then
+            BASE_REF="$PUSH_BEFORE_SHA"
+          fi
+          python3 tool/classify_change_tier.py \
+            --config app_factory.yaml \
+            --base-ref "$BASE_REF" \
+            --event-name "${GITHUB_EVENT_NAME}" \
+            --github-output >> "$GITHUB_OUTPUT"
 
   analyze:
     needs: hygiene-and-tier
-    if: needs.hygiene-and-tier.outputs.needs_analyze == 'true'
+    if: needs.hygiene-and-tier.outputs.needs_analyze == 'true' && needs.hygiene-and-tier.outputs.ci_test_mode != 'dedup_post_full_pr'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -49,29 +74,54 @@ jobs:
         with:
           flutter-version: ${{ needs.hygiene-and-tier.outputs.flutter_version }}
           channel: stable
+          cache: true
       - run: flutter pub get && flutter gen-l10n
-      - run: flutter analyze --fatal-infos --fatal-warnings
+      - run: flutter analyze --no-pub --fatal-infos --fatal-warnings
+
+  selective-tests:
+    needs: hygiene-and-tier
+    if: needs.hygiene-and-tier.outputs.run_selective_tests == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ needs.hygiene-and-tier.outputs.flutter_version }}
+          channel: stable
+          cache: true
+      - run: flutter pub get && flutter gen-l10n
+      - name: Run TIA-affected tests & guards (${{ needs.hygiene-and-tier.outputs.impacted_test_count }} suites)
+        env:
+          SELECTIVE_TESTS: ${{ needs.hygiene-and-tier.outputs.selective_tests }}
+        run: |
+          if [[ -n "${SELECTIVE_TESTS// /}" ]]; then
+            # shellcheck disable=SC2086
+            python3 tool/run_bundled_tests.py --no-pub --concurrency=4 --exclude-tags live $SELECTIVE_TESTS
+          else
+            echo "0 runtime tests impacted (covered by static guards & analyze)."
+          fi
 
   test-suite:
     needs: hygiene-and-tier
-    if: needs.hygiene-and-tier.outputs.needs_test_suite == 'true'
+    if: needs.hygiene-and-tier.outputs.run_full_shards == 'true'
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: ${{ fromJSON(needs.hygiene-and-tier.outputs.shard_matrix) }}
     steps:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{ needs.hygiene-and-tier.outputs.flutter_version }}
           channel: stable
+          cache: true
       - run: flutter pub get && flutter gen-l10n
-      - run: bash tool/run_test_shard.sh ${{ matrix.shard }} 3
+      - run: bash tool/run_test_shard.sh ${{ matrix.shard }} ${{ needs.hygiene-and-tier.outputs.shard_count }}
 
   android-compile-smoke:
     needs: [hygiene-and-tier, analyze]
-    if: needs.hygiene-and-tier.outputs.needs_android_smoke == 'true'
+    if: github.event_name == 'pull_request' && needs.hygiene-and-tier.outputs.needs_android_smoke == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -79,16 +129,18 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+          cache: gradle
       - uses: subosito/flutter-action@v2
         with:
           flutter-version: ${{ needs.hygiene-and-tier.outputs.flutter_version }}
           channel: stable
+          cache: true
       - run: flutter pub get && flutter gen-l10n
-      - run: flutter build apk --debug --target-platform android-arm64
+      - run: flutter build apk --debug --target-platform android-arm64 --no-pub
 
   ios-compile-smoke:
     needs: [hygiene-and-tier, analyze]
-    if: needs.hygiene-and-tier.outputs.needs_ios_smoke == 'true'
+    if: github.event_name == 'pull_request' && needs.hygiene-and-tier.outputs.needs_ios_smoke == 'true'
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
@@ -96,5 +148,6 @@ jobs:
         with:
           flutter-version: ${{ needs.hygiene-and-tier.outputs.flutter_version }}
           channel: stable
+          cache: true
       - run: flutter pub get && flutter gen-l10n
-      - run: flutter build ios --debug --no-codesign
+      - run: flutter build ios --debug --no-codesign --no-pub

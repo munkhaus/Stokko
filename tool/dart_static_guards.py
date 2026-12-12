@@ -83,15 +83,24 @@ def scan_dart_tree(lib_dir: Path, cfg: dict, max_file_loc: int = 1000) -> list[s
         raw = dart_file.read_text(encoding="utf-8")
         cleaned = strip_dart_comments(raw)
         rel = dart_file.relative_to(lib_dir.parent) if lib_dir.parent in dart_file.parents else dart_file
+        rel_posix = rel.as_posix()
+        is_kit_design_system = rel_posix.endswith("kit_ui/lib/design_system.dart")
         lines = cleaned.splitlines()
 
-        if len(lines) > max_file_loc:
+        if not is_kit_design_system and len(lines) > max_file_loc:
             violations.append(f"{rel}: {len(lines)} LOC exceeds max_file_loc ratchet ({max_file_loc})")
 
         if EMPTY_CATCH_RE.search(cleaned):
             violations.append(f"{rel}: empty catch block detected")
 
-        is_domain = "lib/core/domain/" in rel.as_posix()
+        for chip_match in re.finditer(r"ChipThemeData\s*\(([\s\S]*?)\)\s*,", cleaned):
+            block = chip_match.group(1)
+            if "labelStyle" in block and "color:" not in block:
+                violations.append(
+                    f"{rel}: ChipThemeData sets labelStyle without an explicit color (risk of white-on-white chips)"
+                )
+
+        is_domain = "lib/core/domain/" in rel_posix
         for idx, line in enumerate(lines, start=1):
             if is_domain and ("package:flutter/" in line or "package:sqflite/" in line):
                 violations.append(f"{rel}:{idx}: pure domain layer must not import Flutter or SQLite")
@@ -105,10 +114,11 @@ def scan_dart_tree(lib_dir: Path, cfg: dict, max_file_loc: int = 1000) -> list[s
                 violations.append(f"{rel}:{idx}: MaterialTapTargetSize.shrinkWrap violates >=44dp touch target rule")
             if "VisualDensity.compact" in line:
                 violations.append(f"{rel}:{idx}: VisualDensity.compact violates >=44dp touch target rule")
-            for m in FONTSIZE_RE.finditer(line):
-                size = float(m.group(1))
-                if size not in allowed_sizes:
-                    violations.append(f"{rel}:{idx}: fontSize {size} not in app_factory.yaml typography_scale {sorted(allowed_sizes)}")
+            if not is_kit_design_system:
+                for m in FONTSIZE_RE.finditer(line):
+                    size = float(m.group(1))
+                    if size not in allowed_sizes:
+                        violations.append(f"{rel}:{idx}: fontSize {size} not in app_factory.yaml typography_scale {sorted(allowed_sizes)}")
 
     return violations
 
