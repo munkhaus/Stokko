@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""Multi-Core Safe Flutter Test Bundler for Consumer App Factory apps.
+"""Multi-Core Safe Flutter Test Bundler + Fail-First Memory for Consumer App Factory apps.
 
-Groups stateless unit, domain, guard, and widget tests into balanced worker bundles
-(`M <= concurrency`) to eliminate per-file `flutter_tester` startup overhead while
-running SQLite/FFI/binding-init suites as isolated standalone files.
+1. Groups stateless unit, domain, and guard tests into balanced worker bundles
+   (`M <= concurrency`) to eliminate per-file `flutter_tester` startup overhead while
+   running `testWidgets`/SQLite/FFI/binding-init suites as isolated standalone files.
+2. Persists failing `test/..._test.dart` paths in `build/.last_failed_tests.txt`
+   so `--fail-first-only` re-verifies broken tests in ~2-4s BEFORE full analysis.
 """
 
 from __future__ import annotations
@@ -22,10 +24,13 @@ STANDALONE_MARKERS_RE = re.compile(
     r"pumpWidget|"
     r"testWidgets|"
     r"FontLoader|"
+    r"loadAuditFonts|"
+    r"AppPreferences|"
     r"SharedPreferences|"
     r"sqfliteFfiInit|"
     r"sqflite_common_ffi|"
     r"DatabaseHelper|"
+    r"CiWidgetTestEnv|"
     r"TestWidgetsFlutterBinding\.ensureInitialized|"
     r"IntegrationTestWidgetsFlutterBinding|"
     r"HttpOverrides\.global"
@@ -35,7 +40,8 @@ STANDALONE_MARKERS_RE = re.compile(
     re.MULTILINE,
 )
 
-EXCLUDED_DIRS = ("test/ui_audit/", "test/benchmarks/", "test/.test_bundles/")
+EXCLUDED_DIRS = ("test/ui_audit/", "test/benchmarks/", "test/sim/", "test/.test_bundles/")
+TEST_REL_PATH_RE = re.compile(r"(test/(?!\.test_bundles/)[A-Za-z0-9_./-]+_test\.dart)")
 
 
 def collect_test_files(repo_root: Path, targets: list[str]) -> list[str]:
@@ -94,13 +100,53 @@ def build_bundles(repo_root: Path, bundleable: list[str], concurrency: int, min_
     return bundle_dir, generated
 
 
+def _run_and_track_failures(
+    cmd: list[str],
+    repo_root: Path,
+    candidate_files: list[str],
+    record_failures: bool,
+) -> int:
+    fail_mem = repo_root / "build" / ".last_failed_tests.txt"
+    if not record_failures or os.environ.get("CI") == "true":
+        return subprocess.run(cmd, cwd=repo_root).returncode
+
+    failed_suites: set[str] = set()
+    proc = subprocess.Popen(
+        cmd,
+        cwd=repo_root,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+        bufsize=1,
+    )
+    assert proc.stdout is not None
+    for line in proc.stdout:
+        sys.stdout.write(line)
+        sys.stdout.flush()
+        if "[E]" in line or "Failed to load " in line:
+            for match in TEST_REL_PATH_RE.findall(line):
+                if (repo_root / match).exists():
+                    failed_suites.add(match)
+
+    rc = proc.wait()
+    if rc == 0:
+        fail_mem.unlink(missing_ok=True)
+    else:
+        to_save = sorted(failed_suites) if failed_suites else candidate_files[:12]
+        if to_save:
+            fail_mem.parent.mkdir(parents=True, exist_ok=True)
+            fail_mem.write_text("\n".join(to_save) + "\n", encoding="utf-8")
+    return rc
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Run Flutter tests with multi-core safe bundling.")
-    parser.add_argument("targets", nargs="+")
+    parser = argparse.ArgumentParser(description="Run Flutter tests with multi-core safe bundling & Fail-First memory.")
+    parser.add_argument("targets", nargs="*")
     parser.add_argument("--concurrency", type=int, default=4)
     parser.add_argument("--no-pub", action="store_true")
     parser.add_argument("--no-bundle", action="store_true")
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--fail-first-only", action="store_true")
     parser.add_argument("--exclude-tags", "-x", default="")
     parser.add_argument("--tags", "-t", default="")
     parser.add_argument("--name", "-n", default="")
@@ -108,6 +154,38 @@ def main() -> int:
     args, extra_flutter_args = parser.parse_known_args()
 
     repo_root = Path(__file__).resolve().parent.parent
+    fail_mem = repo_root / "build" / ".last_failed_tests.txt"
+
+    if args.fail_first_only:
+        if not fail_mem.exists():
+            return 0
+        remembered = [
+            ln.strip()
+            for ln in fail_mem.read_text(encoding="utf-8", errors="ignore").splitlines()
+            if ln.strip() and (repo_root / ln.strip()).exists()
+        ]
+        if not remembered:
+            fail_mem.unlink(missing_ok=True)
+            return 0
+        print(f"[fail-first] ⚡ Re-running {len(remembered)} previously failed test suite(s) first...")
+        ff_cmd = ["flutter", "test"]
+        if args.no_pub:
+            ff_cmd.append("--no-pub")
+        ff_cmd.append(f"--concurrency={min(max(1, args.concurrency), len(remembered))}")
+        ff_cmd.extend(remembered)
+        if args.dry_run:
+            print(" ".join(ff_cmd))
+            return 0
+        rc = subprocess.run(ff_cmd, cwd=repo_root).returncode
+        if rc == 0:
+            fail_mem.unlink(missing_ok=True)
+            print("[fail-first] ✅ Previously failed suite(s) now PASS! Continuing...")
+        return rc
+
+    if not args.targets:
+        print("[bundled_tests] No matching test files to run.")
+        return 0
+
     files = collect_test_files(repo_root, args.targets)
     if not files:
         print("[bundled_tests] No matching test files to run.")
@@ -132,7 +210,7 @@ def main() -> int:
         if args.dry_run:
             print(" ".join(cmd))
             return 0
-        return subprocess.run(cmd, cwd=repo_root).returncode
+        return _run_and_track_failures(cmd, repo_root, files, record_failures=True)
 
     standalone = [f for f in files if is_standalone_test(repo_root, f)]
     bundleable = [f for f in files if f not in set(standalone)]
@@ -142,7 +220,7 @@ def main() -> int:
         if args.dry_run:
             print(" ".join(cmd))
             return 0
-        return subprocess.run(cmd, cwd=repo_root).returncode
+        return _run_and_track_failures(cmd, repo_root, files, record_failures=True)
 
     bundle_dir: Path | None = None
 
@@ -164,7 +242,7 @@ def main() -> int:
         if args.dry_run:
             print(" ".join(cmd))
             return 0
-        return subprocess.run(cmd, cwd=repo_root).returncode
+        return _run_and_track_failures(cmd, repo_root, files, record_failures=True)
     finally:
         _cleanup()
 

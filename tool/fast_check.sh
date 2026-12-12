@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # 4-Layer Local Verification Gate (Layer 1 --quick / Layer 2 pre-PR)
-# Powered by Import-Graph Test Impact Analysis (`select_affected_tests.py`) & `run_bundled_tests.py`.
+# Powered by Warm Dart Analyzer Daemon (`analyze_daemon.py`), Fail-First Memory, & Import-Graph TIA (`select_affected_tests.py`).
 set -euo pipefail
 
 QUICK=false
@@ -46,6 +46,9 @@ if [[ -f ".dart_tool/package_config.json" && ".dart_tool/package_config.json" -n
   NO_PUB_FLAG="--no-pub"
 fi
 
+# Fail-First Memory: if any test failed on the previous run, re-verify it in ~2-4s BEFORE running full analysis!
+python3 tool/run_bundled_tests.py ${NO_PUB_FLAG:+$NO_PUB_FLAG} --concurrency="$CORES" --fail-first-only
+
 read -r TIA_MODE IMPACTED_TESTS < <(
   python3 - "$BASE_REF" <<'PY'
 import json, subprocess, sys
@@ -67,14 +70,14 @@ PY
 ) || { TIA_MODE="full"; IMPACTED_TESTS=""; }
 
 if [[ "$QUICK" == "true" ]]; then
-  echo "[fast_check --quick] Layer-1: Scoped static analysis + TIA-affected tests (mode=${TIA_MODE})..."
+  echo "[fast_check --quick] Layer-1: Warm incremental analysis + TIA-affected tests (mode=${TIA_MODE})..."
   CHANGED_DART=()
   while IFS= read -r f; do
     [[ -n "$f" && -f "$f" ]] && CHANGED_DART+=("$f")
   done < <({ git diff --name-only "$BASE_REF" 2>/dev/null || true; git ls-files --others --exclude-standard 2>/dev/null || true; } | grep -E '\.dart$' | sort -u || true)
 
   if [[ "${#CHANGED_DART[@]}" -gt 0 ]]; then
-    flutter analyze ${NO_PUB_FLAG:+$NO_PUB_FLAG} --fatal-infos --fatal-warnings "${CHANGED_DART[@]}"
+    python3 tool/analyze_daemon.py check "${CHANGED_DART[@]}"
   fi
 
   if [[ "$TIA_MODE" == "selective" && -n "${IMPACTED_TESTS:-}" ]]; then
@@ -84,12 +87,12 @@ if [[ "$QUICK" == "true" ]]; then
     python3 tool/run_bundled_tests.py ${NO_PUB_FLAG:+$NO_PUB_FLAG} --concurrency="$CORES" --exclude-tags live test
   fi
 else
-  echo "[fast_check] Layer-2 Pre-PR: Full static analysis + CI guards + TIA-affected suites (mode=${TIA_MODE})..."
+  echo "[fast_check] Layer-2 Pre-PR: Warm full-workspace analysis + CI guards + TIA-affected suites (mode=${TIA_MODE})..."
   if [[ -z "$NO_PUB_FLAG" ]]; then
     flutter pub get && flutter gen-l10n
     NO_PUB_FLAG="--no-pub"
   fi
-  flutter analyze --no-pub --fatal-infos --fatal-warnings
+  python3 tool/analyze_daemon.py check
 
   TARGETS=()
   [[ -d test/guards ]] && TARGETS+=("test/guards")
