@@ -42,7 +42,7 @@
 
 ## 4-Layer Verification Economy & 95/5 Store Boundary
 
-- **Layer 1 — Inner Loop (`5–15 s`):** `bash tool/fast_check.sh --quick` (scoped analyze + affected feature tests).
-- **Layer 2 — Pre-PR Gate (`25–45 s`):** `bash tool/fast_check.sh` (tier-classified analyze + guards + affected suites).
-- **Layer 3 — PR CI (cloud):** Sharded tests + scope-smart UI audit + conditional Android & iOS compile smoke.
-- **Layer 4 — Release Shield:** Full multi-profile UI matrix (`>= 95%`, 0 S4/S3, Light/Dark + RTL + `2.0x`), firewalled External Analyst, compliance pack checks, and generated `docs/HUMAN_LAUNCH_HANDOFF.md` for the 5% Apple/Google-mandated human steps (developer accounts, DUNS/Trader verification, first store/IAP setup, closed testing, legal sign-off).
+- **Layer 1 — Inner Loop (`2–15 s`):** `bash tool/fast_check.sh --quick` (warm analyzer daemon via `tool/antigravity_warmup.sh` + Fail-First + TIA).
+- **Layer 2 — Pre-PR Gate (`15–45 s`):** `bash tool/fast_check.sh` (tier-classified analyze + guards + affected suites).
+- **Layer 3 — On-Demand Cloud CI (Antigravity-First):** `ci.yml` & `ui-audit.yml` run via `workflow_dispatch` only (0 Actions minutes on routine PRs; trigger manually for native changes).
+- **Layer 4 — Release Shield (`v*` version bump only):** `release.yml` runs full tests, multi-profile UI matrix (`>= 95%`, 0 S4/S3, Light/Dark + RTL + `2.0x`), heavy Android AAB & iOS IPA builds, compliance pack checks, and generated `docs/HUMAN_LAUNCH_HANDOFF.md` for the 5% Apple/Google-mandated human steps.
