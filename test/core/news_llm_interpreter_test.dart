@@ -1,4 +1,4 @@
-import 'package:flutter_test/flutter_test.dart';
+import 'package:test/test.dart';
 import 'package:stokko/core/domain/market_intelligence.dart';
 import 'package:stokko/core/domain/news_llm_interpreter.dart';
 

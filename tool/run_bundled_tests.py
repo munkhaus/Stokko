@@ -312,6 +312,48 @@ def main() -> int:
         print("[bundled_tests] No matching test files to run.")
         return 0
 
+    non_define_extra = [a for a in extra_flutter_args if not a.startswith("--dart-define")]
+
+    pure_dart: list[str] = []
+    flutter_files: list[str] = []
+    for f in files:
+        txt = (repo_root / f).read_text(encoding="utf-8", errors="ignore")
+        if (
+            "package:test/test.dart" in txt
+            and "package:flutter_test/flutter_test.dart" not in txt
+            and "package:flutter/" not in txt
+            and "package:material_ui/" not in txt
+            and "package:cupertino_ui/" not in txt
+            and not args.tags
+            and not args.exclude_tags
+            and not non_define_extra
+        ):
+            pure_dart.append(f)
+        else:
+            flutter_files.append(f)
+
+    if pure_dart:
+        dart_cmd = ["dart", "test", f"--concurrency={max(1, args.concurrency)}"]
+        if args.name:
+            dart_cmd.extend(["--name", args.name])
+        if args.plain_name:
+            dart_cmd.extend(["--plain-name", args.plain_name])
+        dart_cmd.extend(pure_dart)
+        print(
+            f"[bundled_tests] ⚡ Pure-Dart fast path: {len(pure_dart)} suite(s) via `dart test` "
+            f"(0 Flutter engine boot, concurrency={args.concurrency})"
+        )
+        if args.dry_run:
+            print(" ".join(dart_cmd))
+        else:
+            rc = _run_and_track_failures(dart_cmd, repo_root, pure_dart, record_failures=True)
+            if rc != 0:
+                return rc
+
+    if not flutter_files:
+        return 0
+
+    files = flutter_files
     standalone: list[str] = []
     bundleable_unit: list[str] = []
     bundleable_widget: list[str] = []
@@ -331,8 +373,22 @@ def main() -> int:
     skip_assets = not force_assets and not any_needs_assets
     no_bundle = args.no_bundle or os.environ.get("FACTORY_NO_BUNDLE") == "1" or len(files) < 3
 
+    pkg_cfg = repo_root / ".dart_tool" / "package_config.json"
+    pub_yaml = repo_root / "pubspec.yaml"
+    pub_lock = repo_root / "pubspec.lock"
+    auto_no_pub = (
+        args.no_pub
+        or (
+            pkg_cfg.exists()
+            and pub_yaml.exists()
+            and pub_lock.exists()
+            and pkg_cfg.stat().st_mtime >= pub_yaml.stat().st_mtime
+            and pkg_cfg.stat().st_mtime >= pub_lock.stat().st_mtime
+        )
+    )
+
     cmd = ["flutter", "test"]
-    if args.no_pub:
+    if auto_no_pub:
         cmd.append("--no-pub")
     if skip_assets:
         cmd.append("--no-test-assets")
