@@ -40,6 +40,42 @@ STANDALONE_MARKERS_RE = re.compile(
     re.MULTILINE,
 )
 
+WIDGET_MARKERS_RE = re.compile(r"\b(testWidgets|pumpWidget)\b")
+
+# Markers that disqualify a widget test file from sharing an isolate with other widget tests.
+WIDGET_UNSAFE_MARKERS_RE = re.compile(
+    r"\b("
+    r"FontLoader|"
+    r"loadAuditFonts|"
+    r"AppPreferences|"
+    r"SharedPreferences|"
+    r"sqfliteFfiInit|"
+    r"sqflite_common_ffi|"
+    r"DatabaseHelper|"
+    r"CiWidgetTestEnv|"
+    r"TestWidgetsFlutterBinding\.ensureInitialized|"
+    r"IntegrationTestWidgetsFlutterBinding|"
+    r"HttpOverrides\.global|"
+    r"setMockMethodCallHandler|"
+    r"TestDefaultBinaryMessengerBinding|"
+    r"FlutterError\.onError|"
+    r"ensureSemantics|"
+    r"meetsGuideline|"
+    r"rootBundle|"
+    r"DefaultAssetBundle|"
+    r"AssetImage"
+    r")\b"
+    r"|^@(?:Tags|TestOn|Timeout)\b"
+    r"|\bmain\s*\([^)]*\)\s*async\b",
+    re.MULTILINE,
+)
+
+# Only tests calling Flutter's AssetBundle/FontLoader APIs require the unit_test_assets bundle.
+ASSET_MARKERS_RE = re.compile(
+    r"\b(rootBundle|DefaultAssetBundle|AssetImage|FontLoader|loadAuditFonts)\b",
+    re.MULTILINE,
+)
+
 EXCLUDED_DIRS = ("test/ui_audit/", "test/benchmarks/", "test/sim/", "test/.test_bundles/")
 TEST_REL_PATH_RE = re.compile(r"(test/(?!\.test_bundles/)[A-Za-z0-9_./-]+_test\.dart)")
 
@@ -63,22 +99,39 @@ def collect_test_files(repo_root: Path, targets: list[str]) -> list[str]:
     return sorted(collected)
 
 
-def is_standalone_test(repo_root: Path, rel_path: str) -> bool:
+def classify_test_file(repo_root: Path, rel_path: str) -> tuple[str, bool]:
+    """Return (kind, needs_assets) where kind is 'unit', 'widget', or 'standalone'."""
     if rel_path.startswith(EXCLUDED_DIRS):
-        return True
+        return "standalone", True
     txt = (repo_root / rel_path).read_text(encoding="utf-8", errors="ignore")
-    return bool(STANDALONE_MARKERS_RE.search(txt))
+    needs_assets = bool(ASSET_MARKERS_RE.search(txt))
+    if not STANDALONE_MARKERS_RE.search(txt):
+        return "unit", needs_assets
+    if WIDGET_MARKERS_RE.search(txt) and not WIDGET_UNSAFE_MARKERS_RE.search(txt) and not needs_assets:
+        return "widget", False
+    return "standalone", needs_assets
 
 
-def build_bundles(repo_root: Path, bundleable: list[str], concurrency: int, min_per_bundle: int = 3) -> tuple[Path, list[str]]:
-    bundle_dir = repo_root / "test" / ".test_bundles"
-    if bundle_dir.exists():
-        shutil.rmtree(bundle_dir, ignore_errors=True)
-    bundle_dir.mkdir(parents=True, exist_ok=True)
+def is_standalone_test(repo_root: Path, rel_path: str) -> bool:
+    kind, _ = classify_test_file(repo_root, rel_path)
+    return kind == "standalone"
 
-    num_bundles = min(max(1, concurrency), max(1, len(bundleable) // min_per_bundle))
+
+def _write_bundle_group(
+    repo_root: Path,
+    bundle_dir: Path,
+    files: list[str],
+    concurrency: int,
+    prefix: str,
+    is_widget_bundle: bool,
+    min_per_bundle: int = 3,
+) -> list[str]:
+    if len(files) < min_per_bundle:
+        return []
+
+    num_bundles = min(max(1, concurrency), max(1, len(files) // min_per_bundle))
     buckets: list[list[str]] = [[] for _ in range(num_bundles)]
-    sized = sorted(bundleable, key=lambda r: (repo_root / r).stat().st_size, reverse=True)
+    sized = sorted(files, key=lambda r: (repo_root / r).stat().st_size, reverse=True)
     for idx, rel in enumerate(sized):
         buckets[idx % num_bundles].append(rel)
 
@@ -86,18 +139,77 @@ def build_bundles(repo_root: Path, bundleable: list[str], concurrency: int, min_
     for b_idx, bucket in enumerate(buckets):
         if not bucket:
             continue
-        b_path = bundle_dir / f"_bundled_suite_{b_idx}_test.dart"
+        b_path = bundle_dir / f"_{prefix}_{b_idx}_test.dart"
         imports = ["import 'package:flutter_test/flutter_test.dart';"]
-        groups = []
+        groups: list[str] = []
         for f_idx, target_rel in enumerate(sorted(bucket)):
             rel_import = os.path.relpath(repo_root / target_rel, bundle_dir).replace("\\", "/")
             imports.append(f"import '{rel_import}' as t{f_idx};")
             escaped = target_rel.replace("'", r"\'")
-            groups.append(f"  group('{escaped}', t{f_idx}.main);")
-        b_path.write_text("\n".join([*imports, "", "void main() {", *groups, "}", ""]), encoding="utf-8")
+            if is_widget_bundle:
+                groups.append(
+                    f"  group('{escaped}', () {{\n"
+                    f"    tearDown(_resetTestView);\n"
+                    f"    t{f_idx}.main();\n"
+                    f"  }});"
+                )
+            else:
+                groups.append(f"  group('{escaped}', t{f_idx}.main);")
+
+        helper_block = (
+            [
+                "",
+                "void _resetTestView() {",
+                "  final views = TestWidgetsFlutterBinding.instance.platformDispatcher.views;",
+                "  if (views.isNotEmpty) {",
+                "    views.first.reset();",
+                "  }",
+                "}",
+            ]
+            if is_widget_bundle
+            else []
+        )
+
+        b_path.write_text("\n".join([*imports, *helper_block, "", "void main() {", *groups, "}", ""]), encoding="utf-8")
         generated.append(b_path.relative_to(repo_root).as_posix())
 
-    return bundle_dir, generated
+    return generated
+
+
+def build_bundles(
+    repo_root: Path,
+    bundleable_unit: list[str],
+    bundleable_widget: list[str],
+    concurrency: int,
+    min_per_bundle: int = 3,
+) -> tuple[Path, list[str], list[str]]:
+    bundle_dir = repo_root / "test" / ".test_bundles" / f"run_{os.getpid()}"
+    if bundle_dir.exists():
+        shutil.rmtree(bundle_dir, ignore_errors=True)
+    bundle_dir.mkdir(parents=True, exist_ok=True)
+
+    generated: list[str] = []
+    leftovers: list[str] = []
+
+    if len(bundleable_unit) >= min_per_bundle:
+        generated.extend(
+            _write_bundle_group(
+                repo_root, bundle_dir, bundleable_unit, concurrency, "bundled_unit", False, min_per_bundle
+            )
+        )
+    else:
+        leftovers.extend(bundleable_unit)
+
+    if len(bundleable_widget) >= min_per_bundle:
+        generated.extend(
+            _write_bundle_group(
+                repo_root, bundle_dir, bundleable_widget, concurrency, "bundled_widget", True, min_per_bundle
+            )
+        )
+    else:
+        leftovers.extend(bundleable_widget)
+
+    return bundle_dir, generated, leftovers
 
 
 def _run_and_track_failures(
@@ -145,6 +257,7 @@ def main() -> int:
     parser.add_argument("--concurrency", type=int, default=4)
     parser.add_argument("--no-pub", action="store_true")
     parser.add_argument("--no-bundle", action="store_true")
+    parser.add_argument("--with-test-assets", action="store_true", help="Force Flutter unit_test_assets build")
     parser.add_argument("--dry-run", action="store_true")
     parser.add_argument("--fail-first-only", action="store_true")
     parser.add_argument("--exclude-tags", "-x", default="")
@@ -155,6 +268,12 @@ def main() -> int:
 
     repo_root = Path(__file__).resolve().parent.parent
     fail_mem = repo_root / "build" / ".last_failed_tests.txt"
+    force_assets = (
+        args.with_test_assets
+        or os.environ.get("FACTORY_WITH_TEST_ASSETS") == "1"
+        or "--test-assets" in extra_flutter_args
+        or "--no-test-assets" in extra_flutter_args
+    )
 
     if args.fail_first_only:
         if not fail_mem.exists():
@@ -171,6 +290,8 @@ def main() -> int:
         ff_cmd = ["flutter", "test"]
         if args.no_pub:
             ff_cmd.append("--no-pub")
+        if not force_assets and not any(classify_test_file(repo_root, f)[1] for f in remembered):
+            ff_cmd.append("--no-test-assets")
         ff_cmd.append(f"--concurrency={min(max(1, args.concurrency), len(remembered))}")
         ff_cmd.extend(remembered)
         if args.dry_run:
@@ -191,9 +312,30 @@ def main() -> int:
         print("[bundled_tests] No matching test files to run.")
         return 0
 
+    standalone: list[str] = []
+    bundleable_unit: list[str] = []
+    bundleable_widget: list[str] = []
+    any_needs_assets = False
+
+    for f in files:
+        kind, needs_assets = classify_test_file(repo_root, f)
+        if needs_assets:
+            any_needs_assets = True
+        if kind == "unit":
+            bundleable_unit.append(f)
+        elif kind == "widget":
+            bundleable_widget.append(f)
+        else:
+            standalone.append(f)
+
+    skip_assets = not force_assets and not any_needs_assets
+    no_bundle = args.no_bundle or os.environ.get("FACTORY_NO_BUNDLE") == "1" or len(files) < 3
+
     cmd = ["flutter", "test"]
     if args.no_pub:
         cmd.append("--no-pub")
+    if skip_assets:
+        cmd.append("--no-test-assets")
     cmd.append(f"--concurrency={max(1, args.concurrency)}")
     if args.exclude_tags:
         cmd.extend(["--exclude-tags", args.exclude_tags])
@@ -205,18 +347,11 @@ def main() -> int:
         cmd.extend(["--plain-name", args.plain_name])
     cmd.extend(extra_flutter_args)
 
-    if args.no_bundle or os.environ.get("FACTORY_NO_BUNDLE") == "1" or len(files) < 5:
-        cmd.extend(files)
-        if args.dry_run:
-            print(" ".join(cmd))
-            return 0
-        return _run_and_track_failures(cmd, repo_root, files, record_failures=True)
+    assets_note = ", --no-test-assets" if skip_assets else ""
 
-    standalone = [f for f in files if is_standalone_test(repo_root, f)]
-    bundleable = [f for f in files if f not in set(standalone)]
-
-    if len(bundleable) < 3:
+    if no_bundle or (len(bundleable_unit) < 3 and len(bundleable_widget) < 3):
         cmd.extend(files)
+        print(f"[bundled_tests] Direct run ({len(files)} file(s), concurrency={args.concurrency}{assets_note})")
         if args.dry_run:
             print(" ".join(cmd))
             return 0
@@ -232,12 +367,17 @@ def main() -> int:
     signal.signal(signal.SIGTERM, lambda s, f: (_cleanup(), sys.exit(143)))
 
     try:
-        bundle_dir, generated = build_bundles(repo_root, bundleable, args.concurrency)
-        all_targets = [*generated, *standalone]
+        bundle_dir, generated, leftovers = build_bundles(
+            repo_root, bundleable_unit, bundleable_widget, args.concurrency
+        )
+        isolated = [*leftovers, *standalone]
+        all_targets = [*generated, *isolated]
         cmd.extend(all_targets)
+        bundled_count = len(files) - len(isolated)
         print(
-            f"[bundled_tests] Running {len(files)} suites via {len(generated)} bundle(s) + "
-            f"{len(standalone)} isolated file(s) (isolates {len(files)} -> {len(all_targets)})"
+            f"[bundled_tests] Running {len(files)} suites via {len(generated)} bundle(s) "
+            f"({bundled_count} suites: {len(bundleable_unit)} unit, {len(bundleable_widget)} widget) + "
+            f"{len(isolated)} isolated file(s) (isolates {len(files)} -> {len(all_targets)}{assets_note})"
         )
         if args.dry_run:
             print(" ".join(cmd))

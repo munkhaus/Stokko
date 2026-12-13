@@ -49,14 +49,17 @@ fi
 # Fail-First Memory: if any test failed on the previous run, re-verify it in ~2-4s BEFORE running full analysis!
 python3 tool/run_bundled_tests.py ${NO_PUB_FLAG:+$NO_PUB_FLAG} --concurrency="$CORES" --fail-first-only
 
+QUICK_CAP="${FACTORY_QUICK_CAP:-16}"
 read -r TIA_MODE IMPACTED_TESTS < <(
-  python3 - "$BASE_REF" <<'PY'
-import json, subprocess, sys
+  python3 - "$BASE_REF" "$QUICK" "$QUICK_CAP" <<'PY'
+import subprocess, sys
 from pathlib import Path
 sys.path.insert(0, "tool")
 from select_affected_tests import compute_impact
 
 base_ref = sys.argv[1]
+quick = sys.argv[2] == "true"
+quick_cap = int(sys.argv[3]) if quick else 0
 root = Path.cwd()
 p1 = subprocess.run(["git", "diff", "--name-only", base_ref], capture_output=True, text=True)
 p2 = subprocess.run(["git", "ls-files", "--others", "--exclude-standard"], capture_output=True, text=True)
@@ -64,8 +67,11 @@ files = sorted({ln.strip() for ln in [*p1.stdout.splitlines(), *p2.stdout.splitl
 if not files:
     print("none ")
 else:
-    res = compute_impact(root, files, base_ref=base_ref, has_git_context=True)
-    print(f"{res['mode']} {' '.join(res['impacted_tests'])}")
+    res = compute_impact(root, files, base_ref=base_ref, has_git_context=True, quick_cap=quick_cap)
+    if quick and res["mode"] == "full" and res.get("quick_tests"):
+        print(f"quick_capped {' '.join(res['quick_tests'])}")
+    else:
+        print(f"{res['mode']} {' '.join(res['impacted_tests'])}")
 PY
 ) || { TIA_MODE="full"; IMPACTED_TESTS=""; }
 
@@ -80,7 +86,10 @@ if [[ "$QUICK" == "true" ]]; then
     python3 tool/analyze_daemon.py check "${CHANGED_DART[@]}"
   fi
 
-  if [[ "$TIA_MODE" == "selective" && -n "${IMPACTED_TESTS:-}" ]]; then
+  if [[ ( "$TIA_MODE" == "selective" || "$TIA_MODE" == "quick_capped" ) && -n "${IMPACTED_TESTS:-}" ]]; then
+    if [[ "$TIA_MODE" == "quick_capped" ]]; then
+      echo "[fast_check --quick] Capped to closest ${QUICK_CAP} direct-impact tests (full suite runs in Layer-2 without --quick)."
+    fi
     # shellcheck disable=SC2086
     python3 tool/run_bundled_tests.py ${NO_PUB_FLAG:+$NO_PUB_FLAG} --concurrency="$CORES" --exclude-tags live $IMPACTED_TESTS
   elif [[ "$TIA_MODE" == "full" && -d test ]]; then
