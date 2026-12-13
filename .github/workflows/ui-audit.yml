@@ -1,12 +1,7 @@
 name: UI & Flow Audit
 
+# Antigravity-First UI Audit: run locally in Antigravity; full audit runs on version bumps in `release.yml`.
 on:
-  pull_request:
-    paths:
-      - "lib/**"
-      - "assets/**"
-      - "test/ui_audit/**"
-      - "app_factory.yaml"
   workflow_dispatch:
 
 concurrency:

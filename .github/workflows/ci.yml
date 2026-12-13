@@ -1,10 +1,9 @@
 name: App CI
 
+# Antigravity-First CI: daily analyze, guards & tests run locally via `bash tool/fast_check.sh`.
+# Heavy iOS/Android builds run ONLY on version bumps (`v*` tags) in `release.yml`.
 on:
-  push:
-    branches: [main]
-  pull_request:
-    branches: [main]
+  workflow_dispatch:
 
 concurrency:
   group: app-ci-${{ github.ref }}
