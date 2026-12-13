@@ -129,7 +129,7 @@ void main() {
     await tester.pumpWidget(
       RepaintBoundary(
         key: key3,
-        child: StokkoApp(controller: activeCtrl, initialTabIndex: 1),
+        child: StokkoApp(controller: activeCtrl, initialTabIndex: 2),
       ),
     );
     await tester.pumpAndSettle();
@@ -140,7 +140,7 @@ void main() {
     await tester.pumpWidget(
       RepaintBoundary(
         key: key4,
-        child: StokkoApp(controller: activeCtrl, initialTabIndex: 2),
+        child: StokkoApp(controller: activeCtrl, initialTabIndex: 3),
       ),
     );
     await tester.pumpAndSettle();
@@ -151,11 +151,22 @@ void main() {
     await tester.pumpWidget(
       RepaintBoundary(
         key: key5,
-        child: StokkoApp(controller: activeCtrl, initialTabIndex: 1),
+        child: StokkoApp(controller: activeCtrl, initialTabIndex: 2),
       ),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const Key('market_tile_META')));
+    final metaTile = find.byKey(const Key('market_tile_META'));
+    final verticalScrollable = find
+        .byWidgetPredicate(
+          (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+        )
+        .first;
+    await tester.scrollUntilVisible(
+      metaTile,
+      300,
+      scrollable: verticalScrollable,
+    );
+    await tester.tap(metaTile);
     await tester.pumpAndSettle();
     await _captureBoundary(
       tester,
