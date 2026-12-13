@@ -188,7 +188,7 @@ class AnalyzerDaemonServer:
         self._send_and_wait(
             "analysis.setAnalysisRoots",
             {"included": [str(self.repo_root)], "excluded": excluded},
-            timeout=30.0,
+            timeout=120.0,
         )
 
     def wait_until_settled(self, timeout: float = 180.0) -> None:
@@ -262,7 +262,7 @@ class AnalyzerDaemonServer:
     def check(self, scoped_files: list[str]) -> dict:
         t0 = time.perf_counter()
         self.last_activity = time.monotonic()
-        if not self.boot_done.wait(timeout=60.0) or self.boot_error:
+        if not self.boot_done.wait(timeout=120.0) or self.boot_error:
             return {"fallback": True, "error": self.boot_error or "boot_timeout"}
         self.wait_until_settled()
         delta_count = self.sync_modified_files()

@@ -109,16 +109,24 @@ def extract_changed_arb_keys(repo_root: Path, arb_rel_path: str, base_ref: str) 
     return keys
 
 
-def transitive_dependents(reverse_deps: dict[str, set[str]], seeds: set[str]) -> set[str]:
-    visited = set(seeds)
+def transitive_dependents_with_distance(
+    reverse_deps: dict[str, set[str]],
+    seeds: set[str],
+) -> dict[str, int]:
+    distances: dict[str, int] = {s: 0 for s in seeds}
     queue = deque(seeds)
     while queue:
         cur = queue.popleft()
+        cur_dist = distances[cur]
         for dep in reverse_deps.get(cur, ()):
-            if dep not in visited:
-                visited.add(dep)
+            if dep not in distances:
+                distances[dep] = cur_dist + 1
                 queue.append(dep)
-    return visited
+    return distances
+
+
+def transitive_dependents(reverse_deps: dict[str, set[str]], seeds: set[str]) -> set[str]:
+    return set(transitive_dependents_with_distance(reverse_deps, seeds).keys())
 
 
 def compute_impact(
@@ -127,6 +135,7 @@ def compute_impact(
     base_ref: str = "origin/main",
     has_git_context: bool = True,
     max_selective: int = 60,
+    quick_cap: int = 0,
 ) -> dict:
     reverse_deps, dart_sources, all_offline_tests = build_import_graph(repo_root)
     total_tests = len(all_offline_tests) + len(
@@ -138,6 +147,7 @@ def compute_impact(
             "mode": "selective",
             "impacted_tests": [],
             "impacted_test_count": 0,
+            "quick_tests": [],
             "total_tests": total_tests,
             "reached_lib_files": [],
         }
@@ -176,7 +186,8 @@ def compute_impact(
                 else:
                     force_full = True
 
-    reached = transitive_dependents(reverse_deps, seeds)
+    reached_dist = transitive_dependents_with_distance(reverse_deps, seeds)
+    reached = set(reached_dist.keys())
     impacted_tests = sorted(
         rel
         for rel in reached
@@ -200,12 +211,17 @@ def compute_impact(
         impacted_tests = sorted(set(impacted_tests))
 
     mode = "full" if (force_full or len(impacted_tests) > max_selective) else "selective"
+    quick_tests: list[str] = []
+    if quick_cap > 0:
+        ranked = sorted(impacted_tests, key=lambda rel: (reached_dist.get(rel, 999), rel))
+        quick_tests = ranked[:quick_cap]
     reached_lib = sorted(r for r in (reached | {f for f in changed_files if f.startswith("lib/")}) if r.startswith("lib/"))
 
     return {
         "mode": mode,
         "impacted_tests": impacted_tests,
         "impacted_test_count": len(impacted_tests),
+        "quick_tests": quick_tests,
         "total_tests": total_tests,
         "reached_lib_files": reached_lib,
     }
@@ -216,6 +232,12 @@ def main() -> int:
     parser.add_argument("--base-ref", default="origin/main")
     parser.add_argument("--files", nargs="*", default=None)
     parser.add_argument("--max-selective", type=int, default=60)
+    parser.add_argument(
+        "--quick-cap",
+        type=int,
+        default=0,
+        help="Optional Layer-1 inner-loop cap: emit closest N impacted tests by BFS hop distance as quick_tests",
+    )
     args = parser.parse_args()
 
     repo_root = Path(__file__).resolve().parent.parent
@@ -237,7 +259,14 @@ def main() -> int:
         )
         files = sorted({ln.strip() for ln in [*proc.stdout.splitlines(), *untracked.stdout.splitlines()] if ln.strip()})
 
-    res = compute_impact(repo_root, files, base_ref=args.base_ref, has_git_context=has_git, max_selective=args.max_selective)
+    res = compute_impact(
+        repo_root,
+        files,
+        base_ref=args.base_ref,
+        has_git_context=has_git,
+        max_selective=args.max_selective,
+        quick_cap=args.quick_cap,
+    )
     print(json.dumps(res, indent=2))
     return 0
 
