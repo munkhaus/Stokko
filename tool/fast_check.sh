@@ -49,7 +49,7 @@ fi
 # Fail-First Memory: if any test failed on the previous run, re-verify it in ~2-4s BEFORE running full analysis!
 python3 tool/run_bundled_tests.py ${NO_PUB_FLAG:+$NO_PUB_FLAG} --concurrency="$CORES" --fail-first-only
 
-QUICK_CAP="${FACTORY_QUICK_CAP:-16}"
+QUICK_CAP="${FACTORY_QUICK_CAP:-12}"
 read -r TIA_MODE IMPACTED_TESTS < <(
   python3 - "$BASE_REF" "$QUICK" "$QUICK_CAP" <<'PY'
 import subprocess, sys
@@ -68,7 +68,7 @@ if not files:
     print("none ")
 else:
     res = compute_impact(root, files, base_ref=base_ref, has_git_context=True, quick_cap=quick_cap)
-    if quick and res["mode"] == "full" and res.get("quick_tests"):
+    if quick and res.get("quick_tests") and (res["mode"] == "full" or len(res.get("impacted_tests", [])) > quick_cap):
         print(f"quick_capped {' '.join(res['quick_tests'])}")
     else:
         print(f"{res['mode']} {' '.join(res['impacted_tests'])}")
