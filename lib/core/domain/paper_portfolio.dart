@@ -758,6 +758,8 @@ abstract final class PaperTradingEngine {
 
     // 1. Check existing holdings for Trim / Sell signals or over-concentration.
     for (final pos in state.positions.values) {
+      // Respect Roborock/Monzo-style locked holdings: never sell or trim locked stocks.
+      if (state.tuning.lockedSymbols.contains(pos.symbol)) continue;
       final q = quotes[pos.symbol];
       final a = assessments[pos.symbol];
       if (q == null || a == null) continue;
@@ -811,10 +813,14 @@ abstract final class PaperTradingEngine {
       }
     }
 
-    // Day Trading daily loss limit halt (-3.0%): stop all new buys for the session.
+    // Day Trading daily loss limit halt (-3.0%) or Sleep-Safe drop guard: stop new buys.
     final isDayTrading = state.profileType == InvestmentProfileType.dayTrading;
-    if (isDayTrading &&
-        state.todayChangePct(quotes, fx) <= DayTradingEngine.dailyLossLimitPct) {
+    final todayPct = state.todayChangePct(quotes, fx);
+    if (isDayTrading && todayPct <= DayTradingEngine.dailyLossLimitPct) {
+      return suggestions.take(maxActions).toList(growable: false);
+    }
+    if (state.tuning.pauseOnMarketDrop &&
+        todayPct <= -state.tuning.sleepSafeDailyDropPct) {
       return suggestions.take(maxActions).toList(growable: false);
     }
 
@@ -824,15 +830,32 @@ abstract final class PaperTradingEngine {
         state.tuning.effectiveOnlyOpenMarkets(state.profileType);
     final effectiveMinBuyScore =
         profile.minBuyScoreThreshold + state.learningState.buyThresholdOffset;
+    int tasteAdjustedRank(StockSignalAssessment a) {
+      final q = quotes[a.symbol];
+      if (q == null) return a.score;
+      return switch (state.tuning.tasteFocus) {
+        AiTasteFocus.balanced => a.score,
+        AiTasteFocus.dividend =>
+          a.score + (q.dividendYieldPct >= 2.0 ? 5 : 0),
+        AiTasteFocus.steadyGiants =>
+          a.score + (q.peRatio > 0 && q.peRatio <= 26 ? 4 : 0),
+        AiTasteFocus.growth =>
+          a.score + (q.revenueGrowthPct >= 10.0 ? 5 : 0),
+      };
+    }
+
     final buyCandidates = assessments.values
-        .where(
-          (a) =>
-              a.score >= effectiveMinBuyScore &&
+        .where((a) {
+          final q = quotes[a.symbol];
+          if (q == null) return false;
+          if (state.tuning.blockedCategories.contains(q.category)) return false;
+          if (state.tuning.blockedSymbols.contains(a.symbol)) return false;
+          return a.score >= effectiveMinBuyScore &&
               (a.stance == SignalStance.strongBuy ||
-                  a.stance == SignalStance.buy),
-        )
+                  a.stance == SignalStance.buy);
+        })
         .toList()
-      ..sort((a, b) => b.score.compareTo(a.score));
+      ..sort((a, b) => tasteAdjustedRank(b).compareTo(tasteAdjustedRank(a)));
 
     for (final a in buyCandidates) {
       if (deployableCash <= minFeeMinorFor(state.baseCurrency) * 4) break;

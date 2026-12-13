@@ -114,6 +114,17 @@ class StokkoController extends ChangeNotifier {
         fx: _fxRates,
         isBusy: isEngineBusy,
       );
+  AgentCockpitMetrics get cockpitMetrics => AgentCockpitCalculator.compute(
+        state: _portfolio,
+        quotes: _quotes,
+        assessments: _assessments,
+        wealthPlan: _wealthPlan,
+        effectiveConfig: activeProfileConfig,
+        localAiDecision: _localAiDecision,
+        macro: _macroContext,
+        fx: _fxRates,
+        isBusy: isEngineBusy,
+      );
   MarketApiConfig get apiConfig => _apiConfig;
   Map<String, StockQuote> get quotes => _quotes;
   Map<String, CompanyFundamentals> get fundamentals => _fundamentals;
@@ -281,22 +292,159 @@ class StokkoController extends ChangeNotifier {
     InvestmentHorizon? horizon,
     bool? autoTradeEnabled,
   }) async {
+    final resolvedAuto = autoTradeEnabled ?? _portfolio.aiAutoTradeEnabled;
+    final syncedTuning = autoTradeEnabled != null
+        ? tuning.copyWith(
+            autonomyMode: autoTradeEnabled
+                ? AiAutonomyMode.autopilot
+                : (tuning.autonomyMode == AiAutonomyMode.autopilot
+                    ? AiAutonomyMode.copilot
+                    : tuning.autonomyMode),
+          )
+        : tuning;
     _portfolio = _portfolio.copyWith(
-      tuning: tuning,
+      tuning: syncedTuning,
       horizon: horizon ?? _portfolio.horizon,
-      aiAutoTradeEnabled: autoTradeEnabled ?? _portfolio.aiAutoTradeEnabled,
+      aiAutoTradeEnabled: resolvedAuto,
     );
     _recomputeSignals();
     final cfg = activeProfileConfig;
     _appendReasoning(
       category: 'analysis',
       messageDa:
-          'Indstillinger opdateret: Risiko ${tuning.riskLevel}/5 · Buffer ${cfg.minCashReservePct.toStringAsFixed(0)}% → ${_wealthPlan.length} forslag klar.',
+          'Indstillinger opdateret: Risiko ${syncedTuning.riskLevel}/5 · Buffer ${cfg.minCashReservePct.toStringAsFixed(0)}% → ${_wealthPlan.length} forslag klar.',
       messageEn:
-          'Settings updated: Risk ${tuning.riskLevel}/5 · Buffer ${cfg.minCashReservePct.toStringAsFixed(0)}% → ${_wealthPlan.length} ideas ready.',
+          'Settings updated: Risk ${syncedTuning.riskLevel}/5 · Buffer ${cfg.minCashReservePct.toStringAsFixed(0)}% → ${_wealthPlan.length} ideas ready.',
     );
     notifyListeners();
     await _persist();
+  }
+
+  /// Applies an EV-style Drive Mode preset in one tap.
+  Future<void> applyDriveMode(AiDriveMode mode) async {
+    final nextTuning = AiAssistantTuning.forDriveMode(
+      mode,
+      current: _portfolio.tuning,
+    );
+    final labelDa = switch (mode) {
+      AiDriveMode.safeSavings => 'Tryg Opsparing',
+      AiDriveMode.allround => 'Allround',
+      AiDriveMode.growth => 'Fart på',
+      AiDriveMode.shield => 'Stormskjold',
+    };
+    final labelEn = switch (mode) {
+      AiDriveMode.safeSavings => 'Safe Savings',
+      AiDriveMode.allround => 'Allround',
+      AiDriveMode.growth => 'Growth',
+      AiDriveMode.shield => 'Storm Shield',
+    };
+    _portfolio = _portfolio.copyWith(tuning: nextTuning);
+    _recomputeSignals();
+    _appendReasoning(
+      category: 'analysis',
+      messageDa:
+          'Køreprogram skiftet til $labelDa (arbejdsbudget ${nextTuning.agentBudgetPct.round()}%).',
+      messageEn:
+          'Drive mode switched to $labelEn (working budget ${nextTuning.agentBudgetPct.round()}%).',
+    );
+    notifyListeners();
+    await _persist();
+  }
+
+  /// Switches cruise-control autonomy tier (Observer / Co-pilot / Autopilot).
+  Future<void> setAutonomyMode(AiAutonomyMode mode) async {
+    final nextAuto = mode == AiAutonomyMode.autopilot;
+    final nextTuning = _portfolio.tuning.copyWith(autonomyMode: mode);
+    _portfolio = _portfolio.copyWith(
+      tuning: nextTuning,
+      aiAutoTradeEnabled: nextAuto,
+    );
+    _recomputeSignals();
+    final labelDa = switch (mode) {
+      AiAutonomyMode.observer => 'Kig med (kun forslag)',
+      AiAutonomyMode.copilot => 'Spørg mig først (Co-pilot)',
+      AiAutonomyMode.autopilot => 'Fuld Autopilot',
+    };
+    final labelEn = switch (mode) {
+      AiAutonomyMode.observer => 'Observer (ideas only)',
+      AiAutonomyMode.copilot => 'Ask me first (Co-pilot)',
+      AiAutonomyMode.autopilot => 'Full Autopilot',
+    };
+    _appendReasoning(
+      category: nextAuto ? 'analysis' : 'pause',
+      messageDa: 'Autonomi ændret til: $labelDa.',
+      messageEn: 'Autonomy switched to: $labelEn.',
+    );
+    notifyListeners();
+    await _persist();
+  }
+
+  /// Toggles a Roborock-style No-Go market category zone.
+  Future<void> toggleCategoryZone(MarketCategory category) async {
+    final next = Set<MarketCategory>.from(_portfolio.tuning.blockedCategories);
+    final blocked = next.add(category);
+    if (!blocked) {
+      next.remove(category);
+    }
+    await updateAiTuning(_portfolio.tuning.copyWith(blockedCategories: next));
+  }
+
+  /// Toggles a lock on an owned holding so the agent will never sell or trim it.
+  Future<void> toggleLockSymbol(String symbol) async {
+    final next = Set<String>.from(_portfolio.tuning.lockedSymbols);
+    final locked = next.add(symbol);
+    if (!locked) {
+      next.remove(symbol);
+    }
+    await updateAiTuning(_portfolio.tuning.copyWith(lockedSymbols: next));
+  }
+
+  /// Toggles a No-Go block on a stock so the agent will never buy it.
+  Future<void> toggleBlockSymbol(String symbol) async {
+    final next = Set<String>.from(_portfolio.tuning.blockedSymbols);
+    final blocked = next.add(symbol);
+    if (!blocked) {
+      next.remove(symbol);
+    }
+    await updateAiTuning(_portfolio.tuning.copyWith(blockedSymbols: next));
+  }
+
+  /// Executes a single approved WealthActionSuggestion (Co-pilot 1-tap approval / Boost).
+  Future<bool> executeSingleSuggestion(WealthActionSuggestion action) async {
+    final quote = _quotes[action.symbol];
+    final assessment = _assessments[action.symbol];
+    if (quote == null || assessment == null) return false;
+    final preview = PaperTradingEngine.previewOrder(
+      state: _portfolio,
+      quote: quote,
+      side: action.side,
+      shares: action.suggestedShares,
+      fx: _fxRates,
+      allQuotes: _quotes,
+    );
+    if (!preview.canExecute) return false;
+    _undoSnapshot = _portfolio;
+    _portfolio = PaperTradingEngine.executeOrder(
+      state: _portfolio,
+      quote: quote,
+      side: action.side,
+      shares: action.suggestedShares,
+      fx: _fxRates,
+      allQuotes: _quotes,
+      assessment: assessment,
+      nowUtc: DateTime.now().toUtc(),
+    );
+    _appendReasoning(
+      category: 'trade',
+      messageDa:
+          'Godkendte ${action.side == TradeSide.buy ? 'køb' : 'salg'} af ${action.suggestedShares.toStringAsFixed(1)} stk. ${quote.name} (${action.symbol}).',
+      messageEn:
+          'Approved ${action.side == TradeSide.buy ? 'buy' : 'sell'} of ${action.suggestedShares.toStringAsFixed(1)} sh ${quote.name} (${action.symbol}).',
+    );
+    _recomputeSignals();
+    notifyListeners();
+    await _persist();
+    return true;
   }
 
   /// Switches investment time horizon and immediately recalculates all signals & wealth plan.
@@ -752,7 +900,15 @@ class StokkoController extends ChangeNotifier {
   /// Toggles automatic execution on live refresh cycles (Running vs. Paused).
   Future<void> setAiAutoTradeEnabled(bool enabled) async {
     if (_portfolio.aiAutoTradeEnabled == enabled) return;
-    _portfolio = _portfolio.copyWith(aiAutoTradeEnabled: enabled);
+    final syncedMode = enabled
+        ? AiAutonomyMode.autopilot
+        : (_portfolio.tuning.autonomyMode == AiAutonomyMode.autopilot
+            ? AiAutonomyMode.copilot
+            : _portfolio.tuning.autonomyMode);
+    _portfolio = _portfolio.copyWith(
+      aiAutoTradeEnabled: enabled,
+      tuning: _portfolio.tuning.copyWith(autonomyMode: syncedMode),
+    );
     _appendReasoning(
       category: enabled ? 'analysis' : 'pause',
       messageDa: enabled

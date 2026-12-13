@@ -33,6 +33,55 @@ enum AiSafetyNetPreset {
   tight,
 }
 
+/// Cruise-control inspired autonomy level ("Observer -> Co-pilot -> Autopilot").
+enum AiAutonomyMode {
+  /// Never trades automatically; only monitors and shows ideas.
+  observer,
+
+  /// Prepares actionable 1-tap approval cards and waits for the user's go-ahead.
+  copilot,
+
+  /// Trades automatically within the user's budget, safety net, and No-Go zones.
+  autopilot,
+}
+
+/// EV-inspired 1-tap Drive Modes that configure risk, tempo, safety net, and budget coherently.
+enum AiDriveMode {
+  /// Calm savings: low risk, tight safety net, generous locked safe pot.
+  safeSavings,
+
+  /// Balanced all-round growth & protection.
+  allround,
+
+  /// Faster growth: higher risk & tempo, larger active budget.
+  growth,
+
+  /// Storm shield: ultra-defensive, tight stop-loss, high locked cash pot.
+  shield,
+}
+
+/// Simple consumer "taste" focus tilting stock selection without jargon.
+enum AiTasteFocus {
+  /// Let the AI blend freely across all signals.
+  balanced,
+
+  /// Prefer dividend-paying companies.
+  dividend,
+
+  /// Prefer steadier, lower-volatility large companies.
+  steadyGiants,
+
+  /// Prefer faster-growing companies.
+  growth,
+}
+
+/// Market weather bucket derived from live VIX and cross-market breadth.
+enum MarketWeatherKind {
+  calm,
+  mixed,
+  stormy,
+}
+
 /// User-adjustable consumer dials sitting cleanly on top of the active profile.
 class AiAssistantTuning {
   const AiAssistantTuning({
@@ -42,6 +91,14 @@ class AiAssistantTuning {
     this.customMaxPositionPct,
     this.safetyNet = AiSafetyNetPreset.auto,
     this.onlyOpenMarkets = false,
+    this.autonomyMode = AiAutonomyMode.copilot,
+    this.agentBudgetPct = 100.0,
+    this.sleepSafeDailyDropPct = 4.0,
+    this.pauseOnMarketDrop = true,
+    this.tasteFocus = AiTasteFocus.balanced,
+    this.blockedCategories = const <MarketCategory>{},
+    this.lockedSymbols = const <String>{},
+    this.blockedSymbols = const <String>{},
   });
 
   static const AiAssistantTuning defaults = AiAssistantTuning();
@@ -64,23 +121,122 @@ class AiAssistantTuning {
   /// When true, new buys wait until the stock's exchange is open for live trading.
   final bool onlyOpenMarkets;
 
+  /// Cruise-control autonomy tier (Observer / Co-pilot / Autopilot).
+  final AiAutonomyMode autonomyMode;
+
+  /// Monzo Pots-inspired working budget in [20..100]% of total wealth.
+  /// The remaining (100 - agentBudgetPct)% stays locked in the user's safe pot.
+  final double agentBudgetPct;
+
+  /// Nest-inspired daily drop pause limit in [1..10]% (shown in currency in UI).
+  final double sleepSafeDailyDropPct;
+
+  /// Homey-inspired "If market drops sharply -> Pause buys" safety rule.
+  final bool pauseOnMarketDrop;
+
+  /// Consumer taste preference (Balanced, Dividend, Steady Giants, Growth).
+  final AiTasteFocus tasteFocus;
+
+  /// Roborock-inspired No-Go zones: categories the agent must never buy.
+  final Set<MarketCategory> blockedCategories;
+
+  /// Locked holdings the agent must never trim or sell.
+  final Set<String> lockedSymbols;
+
+  /// Excluded tickers the agent must never buy.
+  final Set<String> blockedSymbols;
+
   bool get isDefault =>
       riskLevel == 3 &&
       activityTempo == 3 &&
       customCashBufferPct == null &&
       customMaxPositionPct == null &&
       safetyNet == AiSafetyNetPreset.auto &&
-      !onlyOpenMarkets;
+      !onlyOpenMarkets &&
+      autonomyMode == AiAutonomyMode.copilot &&
+      agentBudgetPct == 100.0 &&
+      sleepSafeDailyDropPct == 4.0 &&
+      pauseOnMarketDrop &&
+      tasteFocus == AiTasteFocus.balanced &&
+      blockedCategories.isEmpty &&
+      lockedSymbols.isEmpty &&
+      blockedSymbols.isEmpty;
+
+  /// Locked safe pot percentage (100 - agentBudgetPct), clamped to [0..80]%.
+  double get lockedSafePotPct => (100.0 - agentBudgetPct).clamp(0.0, 80.0);
+
+  /// Infers which EV-style Drive Mode best matches the current dials.
+  AiDriveMode get activeDriveMode {
+    if (safetyNet == AiSafetyNetPreset.tight && riskLevel <= 2) {
+      return AiDriveMode.shield;
+    }
+    if (riskLevel <= 2) return AiDriveMode.safeSavings;
+    if (riskLevel >= 4) return AiDriveMode.growth;
+    return AiDriveMode.allround;
+  }
+
+  /// Creates a coherent preset for an EV-style Drive Mode while preserving the
+  /// user's No-Go zones, locked holdings, taste focus, and autonomy tier.
+  factory AiAssistantTuning.forDriveMode(
+    AiDriveMode mode, {
+    AiAssistantTuning? current,
+  }) {
+    final base = current ?? defaults;
+    return switch (mode) {
+      AiDriveMode.safeSavings => base.copyWith(
+          riskLevel: 2,
+          activityTempo: 2,
+          safetyNet: AiSafetyNetPreset.standard,
+          agentBudgetPct: 70.0,
+          sleepSafeDailyDropPct: 2.5,
+          pauseOnMarketDrop: true,
+          clearCustomCashBuffer: true,
+          clearCustomMaxPosition: true,
+        ),
+      AiDriveMode.allround => base.copyWith(
+          riskLevel: 3,
+          activityTempo: 3,
+          safetyNet: AiSafetyNetPreset.standard,
+          agentBudgetPct: 85.0,
+          sleepSafeDailyDropPct: 4.0,
+          pauseOnMarketDrop: true,
+          clearCustomCashBuffer: true,
+          clearCustomMaxPosition: true,
+        ),
+      AiDriveMode.growth => base.copyWith(
+          riskLevel: 5,
+          activityTempo: 4,
+          safetyNet: AiSafetyNetPreset.gentle,
+          agentBudgetPct: 95.0,
+          sleepSafeDailyDropPct: 6.0,
+          pauseOnMarketDrop: true,
+          clearCustomCashBuffer: true,
+          clearCustomMaxPosition: true,
+        ),
+      AiDriveMode.shield => base.copyWith(
+          riskLevel: 1,
+          activityTempo: 1,
+          safetyNet: AiSafetyNetPreset.tight,
+          agentBudgetPct: 50.0,
+          sleepSafeDailyDropPct: 1.5,
+          pauseOnMarketDrop: true,
+          clearCustomCashBuffer: true,
+          clearCustomMaxPosition: true,
+        ),
+    };
+  }
 
   /// Applies user dials deterministically to [base] while strictly preserving
   /// baseline values when [isDefault] is true and enforcing the <= 25% cap.
   InvestmentProfileConfig applyTo(InvestmentProfileConfig base) {
     final clampedRisk = riskLevel.clamp(1, 5);
     final clampedTempo = activityTempo.clamp(1, 5);
+    final lockedFloor = lockedSafePotPct;
     if (clampedRisk == 3 &&
         clampedTempo == 3 &&
         customCashBufferPct == null &&
-        customMaxPositionPct == null) {
+        customMaxPositionPct == null &&
+        lockedFloor <= 0.0) {
       return base;
     }
 
@@ -101,7 +257,8 @@ class AiAssistantTuning {
       QuantitativeSignalEngine.maxSinglePositionWeightPct,
     );
 
-    final resolvedCash = (customCashBufferPct ?? nudgedCash).clamp(0.0, 50.0);
+    final baseCash = (customCashBufferPct ?? nudgedCash).clamp(0.0, 50.0);
+    final resolvedCash = math.max(baseCash, lockedFloor).clamp(0.0, 80.0);
     final resolvedMaxPos = (customMaxPositionPct ?? nudgedMaxPos).clamp(
       8.0,
       QuantitativeSignalEngine.maxSinglePositionWeightPct,
@@ -152,6 +309,14 @@ class AiAssistantTuning {
     bool clearCustomMaxPosition = false,
     AiSafetyNetPreset? safetyNet,
     bool? onlyOpenMarkets,
+    AiAutonomyMode? autonomyMode,
+    double? agentBudgetPct,
+    double? sleepSafeDailyDropPct,
+    bool? pauseOnMarketDrop,
+    AiTasteFocus? tasteFocus,
+    Set<MarketCategory>? blockedCategories,
+    Set<String>? lockedSymbols,
+    Set<String>? blockedSymbols,
   }) {
     return AiAssistantTuning(
       riskLevel: (riskLevel ?? this.riskLevel).clamp(1, 5),
@@ -167,6 +332,17 @@ class AiAssistantTuning {
             ),
       safetyNet: safetyNet ?? this.safetyNet,
       onlyOpenMarkets: onlyOpenMarkets ?? this.onlyOpenMarkets,
+      autonomyMode: autonomyMode ?? this.autonomyMode,
+      agentBudgetPct:
+          (agentBudgetPct ?? this.agentBudgetPct).clamp(20.0, 100.0),
+      sleepSafeDailyDropPct:
+          (sleepSafeDailyDropPct ?? this.sleepSafeDailyDropPct)
+              .clamp(1.0, 10.0),
+      pauseOnMarketDrop: pauseOnMarketDrop ?? this.pauseOnMarketDrop,
+      tasteFocus: tasteFocus ?? this.tasteFocus,
+      blockedCategories: blockedCategories ?? this.blockedCategories,
+      lockedSymbols: lockedSymbols ?? this.lockedSymbols,
+      blockedSymbols: blockedSymbols ?? this.blockedSymbols,
     );
   }
 
@@ -179,12 +355,38 @@ class AiAssistantTuning {
           'customMaxPositionPct': customMaxPositionPct,
         'safetyNet': safetyNet.name,
         'onlyOpenMarkets': onlyOpenMarkets,
+        'autonomyMode': autonomyMode.name,
+        'agentBudgetPct': agentBudgetPct,
+        'sleepSafeDailyDropPct': sleepSafeDailyDropPct,
+        'pauseOnMarketDrop': pauseOnMarketDrop,
+        'tasteFocus': tasteFocus.name,
+        if (blockedCategories.isNotEmpty)
+          'blockedCategories': blockedCategories.map((c) => c.name).toList(),
+        if (lockedSymbols.isNotEmpty) 'lockedSymbols': lockedSymbols.toList(),
+        if (blockedSymbols.isNotEmpty)
+          'blockedSymbols': blockedSymbols.toList(),
       };
 
   factory AiAssistantTuning.fromJson(Map<String, dynamic>? json) {
     if (json == null) return defaults;
     final rawCash = (json['customCashBufferPct'] as num?)?.toDouble();
     final rawMax = (json['customMaxPositionPct'] as num?)?.toDouble();
+    final rawBudget = (json['agentBudgetPct'] as num?)?.toDouble() ?? 100.0;
+    final rawDrop = (json['sleepSafeDailyDropPct'] as num?)?.toDouble() ?? 4.0;
+    final blockedCats = <MarketCategory>{
+      for (final raw
+          in (json['blockedCategories'] as List<dynamic>? ?? const []))
+        for (final cat in MarketCategory.values)
+          if (cat.name == raw) cat,
+    };
+    final lockedSyms = <String>{
+      for (final s in (json['lockedSymbols'] as List<dynamic>? ?? const []))
+        if (s is String && s.isNotEmpty) s,
+    };
+    final blockedSyms = <String>{
+      for (final s in (json['blockedSymbols'] as List<dynamic>? ?? const []))
+        if (s is String && s.isNotEmpty) s,
+    };
     return AiAssistantTuning(
       riskLevel: ((json['riskLevel'] as num?)?.toInt() ?? 3).clamp(1, 5),
       activityTempo:
@@ -199,6 +401,20 @@ class AiAssistantTuning {
         orElse: () => AiSafetyNetPreset.auto,
       ),
       onlyOpenMarkets: json['onlyOpenMarkets'] as bool? ?? false,
+      autonomyMode: AiAutonomyMode.values.firstWhere(
+        (m) => m.name == json['autonomyMode'],
+        orElse: () => AiAutonomyMode.copilot,
+      ),
+      agentBudgetPct: rawBudget.clamp(20.0, 100.0),
+      sleepSafeDailyDropPct: rawDrop.clamp(1.0, 10.0),
+      pauseOnMarketDrop: json['pauseOnMarketDrop'] as bool? ?? true,
+      tasteFocus: AiTasteFocus.values.firstWhere(
+        (t) => t.name == json['tasteFocus'],
+        orElse: () => AiTasteFocus.balanced,
+      ),
+      blockedCategories: blockedCats,
+      lockedSymbols: lockedSyms,
+      blockedSymbols: blockedSyms,
     );
   }
 }
@@ -484,5 +700,257 @@ abstract final class AiAssistantDiagnostics {
       SignalStance.trim || SignalStance.sell =>
         'Score ${assessment.score}/100 — consider trimming because ${dragEn(weakId)}.',
     };
+  }
+}
+
+/// A single stock on the Flighty-inspired Trade Radar showing how close it is
+/// to meeting the agent's buy threshold.
+class AgentRadarCandidate {
+  const AgentRadarCandidate({
+    required this.symbol,
+    required this.name,
+    required this.score,
+    required this.requiredScore,
+    required this.category,
+    required this.isReadyToTrade,
+    this.suggestion,
+  });
+
+  final String symbol;
+  final String name;
+  final int score;
+  final int requiredScore;
+  final MarketCategory category;
+  final bool isReadyToTrade;
+  final WealthActionSuggestion? suggestion;
+
+  double get progress => requiredScore > 0
+      ? (score / requiredScore).clamp(0.0, 1.0)
+      : 0.0;
+}
+
+/// Synthesized visual cockpit metrics powering the consumer Agent Dashboard:
+/// - 3 Oura-style Rings (Market Weather, Safety, Next Trade Readiness)
+/// - Gentler Streak Comfort Band position
+/// - Monzo Pots money breakdown (Locked Safe Pot, Protected Stocks, Free Stocks, Agent Cash)
+/// - Flighty 4-step Trade Radar
+/// - Wealthfront-style 12-month Fan Projection in base currency minor units
+class AgentCockpitMetrics {
+  const AgentCockpitMetrics({
+    required this.marketWeather,
+    required this.marketWeatherScore,
+    required this.safetyScore,
+    required this.nextTradeReadinessPct,
+    required this.comfortBandPosition,
+    required this.totalWealthMinor,
+    required this.lockedPotMinor,
+    required this.availableAgentCashMinor,
+    required this.protectedStocksMinor,
+    required this.freeStocksMinor,
+    required this.sleepSafeDropMinor,
+    required this.radarStep,
+    required this.radarCandidates,
+    required this.fanGoodYearDeltaMinor,
+    required this.fanTypicalYearDeltaMinor,
+    required this.fanBadYearDeltaMinor,
+    required this.estimatedMonthlySwingMinor,
+    required this.estimatedTradesPerMonth,
+  });
+
+  final MarketWeatherKind marketWeather;
+  final int marketWeatherScore; // 0..100 (100 = calmest)
+  final int safetyScore; // 0..100
+  final int nextTradeReadinessPct; // 0..100
+
+  /// 0.0 = ultra calm/room to push, 0.25..0.75 = balanced sweet spot, >0.75 = near upper risk edge.
+  final double comfortBandPosition;
+
+  final int totalWealthMinor;
+  final int lockedPotMinor;
+  final int availableAgentCashMinor;
+  final int protectedStocksMinor;
+  final int freeStocksMinor;
+  final int sleepSafeDropMinor;
+
+  /// 1 = Scanning, 2 = Evaluating, 3 = Safety Check, 4 = Ready to act.
+  final int radarStep;
+  final List<AgentRadarCandidate> radarCandidates;
+
+  final int fanGoodYearDeltaMinor;
+  final int fanTypicalYearDeltaMinor;
+  final int fanBadYearDeltaMinor;
+  final int estimatedMonthlySwingMinor;
+  final String estimatedTradesPerMonth;
+}
+
+/// Deterministic calculator for [AgentCockpitMetrics].
+abstract final class AgentCockpitCalculator {
+  static AgentCockpitMetrics compute({
+    required PaperPortfolioState state,
+    required Map<String, StockQuote> quotes,
+    required Map<String, StockSignalAssessment> assessments,
+    required List<WealthActionSuggestion> wealthPlan,
+    required InvestmentProfileConfig effectiveConfig,
+    required LocalAiDecision localAiDecision,
+    required MacroContext macro,
+    required FxRates fx,
+    required bool isBusy,
+  }) {
+    final totalWealth = math.max(1, state.totalWealthMinor(quotes, fx));
+    final tuning = state.tuning;
+
+    // 1. Market Weather Ring (VIX + Breadth -> 0..100 calm score)
+    final vixPenalty = ((macro.vixLevel - 13.0) * 3.0).clamp(0.0, 55.0);
+    final breadthBonus = ((localAiDecision.marketBreadthPct - 50) * 0.45)
+        .clamp(-25.0, 25.0);
+    final weatherScore = (75.0 - vixPenalty + breadthBonus).round().clamp(12, 98);
+    final weatherKind = weatherScore >= 65
+        ? MarketWeatherKind.calm
+        : weatherScore >= 40
+            ? MarketWeatherKind.mixed
+            : MarketWeatherKind.stormy;
+
+    // 2. Monzo Pots money breakdown
+    final targetLockedMinor =
+        (totalWealth * (tuning.lockedSafePotPct / 100.0)).round();
+    final lockedPotMinor = math.min(state.cashMinor, targetLockedMinor);
+    final availableAgentCashMinor = math.max(0, state.cashMinor - lockedPotMinor);
+
+    var protectedStocksMinor = 0;
+    var freeStocksMinor = 0;
+    for (final pos in state.positions.values) {
+      final q = quotes[pos.symbol];
+      if (q == null) continue;
+      final liveBase =
+          fx.convertMinor(q.priceMinor, q.currency, state.baseCurrency);
+      final val = pos.marketValueBaseMinor(liveBase);
+      if (pos.hasGuardrails || tuning.lockedSymbols.contains(pos.symbol)) {
+        protectedStocksMinor += val;
+      } else {
+        freeStocksMinor += val;
+      }
+    }
+
+    // 3. Safety Ring (0..100)
+    final cashShare = (state.cashMinor / totalWealth).clamp(0.0, 1.0);
+    final totalStocks = protectedStocksMinor + freeStocksMinor;
+    final guardedRatio =
+        totalStocks > 0 ? (protectedStocksMinor / totalStocks) : 1.0;
+    final safetyNetBonus = switch (tuning.safetyNet) {
+      AiSafetyNetPreset.tight => 24,
+      AiSafetyNetPreset.standard => 18,
+      AiSafetyNetPreset.gentle => 10,
+      AiSafetyNetPreset.auto => 12,
+      AiSafetyNetPreset.off => 0,
+    };
+    final dropGuardBonus = tuning.pauseOnMarketDrop ? 10 : 0;
+    final safetyScore = (32 +
+            (cashShare * 36) +
+            (guardedRatio * 14) +
+            safetyNetBonus +
+            dropGuardBonus -
+            ((tuning.riskLevel - 3) * 5))
+        .round()
+        .clamp(15, 99);
+
+    // 4. Flighty Radar & Next Trade Readiness Ring
+    final requiredScore = effectiveConfig.minBuyScoreThreshold +
+        state.learningState.buyThresholdOffset;
+    final planBySymbol = <String, WealthActionSuggestion>{
+      for (final a in wealthPlan) a.symbol: a,
+    };
+    final eligibleAssessments = assessments.values.where((a) {
+      final q = quotes[a.symbol];
+      if (q == null) return false;
+      if (tuning.blockedCategories.contains(q.category)) return false;
+      if (tuning.blockedSymbols.contains(a.symbol)) return false;
+      return true;
+    }).toList()
+      ..sort((a, b) => b.score.compareTo(a.score));
+
+    final radarCandidates = eligibleAssessments.take(3).map((a) {
+      final q = quotes[a.symbol]!;
+      final suggestion = planBySymbol[a.symbol];
+      return AgentRadarCandidate(
+        symbol: a.symbol,
+        name: q.name,
+        score: a.score,
+        requiredScore: requiredScore,
+        category: q.category,
+        isReadyToTrade: suggestion != null,
+        suggestion: suggestion,
+      );
+    }).toList(growable: false);
+
+    final nextTradeReadinessPct = wealthPlan.isNotEmpty
+        ? 100
+        : (radarCandidates.isNotEmpty
+            ? (radarCandidates.first.progress * 100).round().clamp(10, 98)
+            : 20);
+
+    final int radarStep;
+    if (isBusy) {
+      radarStep = 1;
+    } else if (wealthPlan.isNotEmpty) {
+      radarStep = 4;
+    } else if (nextTradeReadinessPct >= 82) {
+      radarStep = 3;
+    } else {
+      radarStep = 2;
+    }
+
+    // 5. Gentler Streak Comfort Band Position (0.0 .. 1.0)
+    // Combines invested exposure, user's risk level, and live market turbulence.
+    final investedShare = (totalStocks / totalWealth).clamp(0.0, 1.0);
+    final turbulencePush = ((100 - weatherScore) / 100.0) * 0.30;
+    final riskPush = ((tuning.riskLevel - 1) / 4.0) * 0.42;
+    final exposurePush = investedShare * 0.28;
+    final comfortBandPosition =
+        (0.10 + riskPush + exposurePush + turbulencePush).clamp(0.08, 0.94);
+
+    // 6. Wealthfront-style 12-month Fan Projection in base currency
+    final activeFraction = (tuning.agentBudgetPct / 100.0).clamp(0.2, 1.0);
+    final typicalAnnualPct =
+        (0.045 + (tuning.riskLevel - 1) * 0.016) * activeFraction;
+    final spreadAnnualPct =
+        (0.055 + (tuning.riskLevel - 1) * 0.032) * activeFraction;
+    final fanTypicalYearDeltaMinor = (totalWealth * typicalAnnualPct).round();
+    final fanGoodYearDeltaMinor =
+        (totalWealth * (typicalAnnualPct + spreadAnnualPct)).round();
+    final fanBadYearDeltaMinor =
+        (totalWealth * (typicalAnnualPct - spreadAnnualPct * 1.15)).round();
+    final estimatedMonthlySwingMinor =
+        ((totalWealth * spreadAnnualPct) / 3.46).round();
+    final estimatedTradesPerMonth = switch (tuning.activityTempo) {
+      1 => '0–1',
+      2 => '1–2',
+      3 => '2–4',
+      4 => '4–7',
+      _ => '7–12',
+    };
+
+    final sleepSafeDropMinor =
+        (totalWealth * (tuning.sleepSafeDailyDropPct / 100.0)).round();
+
+    return AgentCockpitMetrics(
+      marketWeather: weatherKind,
+      marketWeatherScore: weatherScore,
+      safetyScore: safetyScore,
+      nextTradeReadinessPct: nextTradeReadinessPct,
+      comfortBandPosition: comfortBandPosition,
+      totalWealthMinor: totalWealth,
+      lockedPotMinor: lockedPotMinor,
+      availableAgentCashMinor: availableAgentCashMinor,
+      protectedStocksMinor: protectedStocksMinor,
+      freeStocksMinor: freeStocksMinor,
+      sleepSafeDropMinor: sleepSafeDropMinor,
+      radarStep: radarStep,
+      radarCandidates: radarCandidates,
+      fanGoodYearDeltaMinor: fanGoodYearDeltaMinor,
+      fanTypicalYearDeltaMinor: fanTypicalYearDeltaMinor,
+      fanBadYearDeltaMinor: fanBadYearDeltaMinor,
+      estimatedMonthlySwingMinor: estimatedMonthlySwingMinor,
+      estimatedTradesPerMonth: estimatedTradesPerMonth,
+    );
   }
 }

@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import '../core/services/stokko_controller.dart';
 import '../core/theme/stokko_theme.dart';
+import '../features/ai/ai_investor_screen.dart';
 import '../features/home/portfolio_screen.dart';
 import '../features/market/market_screen.dart';
 import '../features/onboarding/onboarding_screen.dart';
@@ -82,11 +83,13 @@ class _MainShell extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
+    final isDa = controller.locale.languageCode == 'da';
     final pages = <Widget>[
       PortfolioScreen(
         controller: controller,
-        onExploreMarket: () => onTabSelected(1),
+        onExploreMarket: () => onTabSelected(2),
       ),
+      AiInvestorScreen(controller: controller),
       MarketScreen(controller: controller),
       SignalsScreen(controller: controller),
       TradesAndSettingsScreen(controller: controller),
@@ -110,6 +113,12 @@ class _MainShell extends StatelessWidget {
                 icon: const Icon(Icons.account_balance_wallet_outlined),
                 selectedIcon: const Icon(Icons.account_balance_wallet_rounded),
                 label: l10n.navPortfolio,
+              ),
+              NavigationDestination(
+                key: const Key('nav_agent'),
+                icon: const Icon(Icons.auto_awesome_outlined),
+                selectedIcon: const Icon(Icons.auto_awesome_rounded),
+                label: isDa ? 'Agent' : 'Agent',
               ),
               NavigationDestination(
                 key: const Key('nav_market'),
