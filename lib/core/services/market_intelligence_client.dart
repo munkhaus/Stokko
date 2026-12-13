@@ -173,6 +173,9 @@ class MarketIntelligenceClient {
     final upper = symbol.trim().toUpperCase();
     double? revGrowth;
     double? netMargin;
+    double? netMarginChangeYoy;
+    double? fcfMargin;
+    double? roicProxy;
     double? eps;
     double? analystBuyPct;
     final sources = <String>[];
@@ -183,6 +186,9 @@ class MarketIntelligenceClient {
       if (sec != null) {
         revGrowth = sec.revenueGrowthYoyPct;
         netMargin = sec.netMarginPct;
+        netMarginChangeYoy = sec.netMarginChangeYoyPct;
+        fcfMargin = sec.fcfMarginPct;
+        roicProxy = sec.roicProxyPct;
         eps = sec.epsTrailing;
         sources.add('SEC EDGAR XBRL');
       }
@@ -204,6 +210,9 @@ class MarketIntelligenceClient {
       symbol: upper,
       revenueGrowthYoyPct: revGrowth,
       netMarginPct: netMargin,
+      netMarginChangeYoyPct: netMarginChangeYoy,
+      fcfMarginPct: fcfMargin,
+      roicProxyPct: roicProxy,
       epsTrailing: eps,
       analystBuyPct: analystBuyPct,
       source: sources.join(' + '),
@@ -245,6 +254,40 @@ class MarketIntelligenceClient {
         const <String>['EarningsPerShareDiluted'],
         'USD/shares',
       );
+      final ocfSeries = _extractAnnualSeries(
+        usGaap,
+        const <String>['NetCashProvidedByUsedInOperatingActivities'],
+        'USD',
+      );
+      final capexSeries = _extractAnnualSeries(
+        usGaap,
+        const <String>[
+          'PaymentsToAcquirePropertyPlantAndEquipment',
+          'PaymentsToAcquireProductiveAssets',
+        ],
+        'USD',
+      );
+      final ebitSeries = _extractAnnualSeries(
+        usGaap,
+        const <String>['OperatingIncomeLoss'],
+        'USD',
+      );
+      final equitySeries = _extractAnnualSeries(
+        usGaap,
+        const <String>[
+          'StockholdersEquity',
+          'StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest',
+        ],
+        'USD',
+      );
+      final debtSeries = _extractAnnualSeries(
+        usGaap,
+        const <String>[
+          'LongTermDebtNoncurrent',
+          'LongTermDebt',
+        ],
+        'USD',
+      );
 
       double? revGrowth;
       if (revenues.length >= 2) {
@@ -256,8 +299,39 @@ class MarketIntelligenceClient {
       }
 
       double? netMargin;
+      double? netMarginChangeYoy;
       if (revenues.isNotEmpty && netIncomes.isNotEmpty && revenues.last > 0) {
         netMargin = (netIncomes.last / revenues.last) * 100.0;
+        if (revenues.length >= 2 &&
+            netIncomes.length >= 2 &&
+            revenues[revenues.length - 2] > 0) {
+          final prevMargin =
+              (netIncomes[netIncomes.length - 2] / revenues[revenues.length - 2]) *
+                  100.0;
+          netMarginChangeYoy = netMargin - prevMargin;
+        }
+      }
+
+      double? fcfMargin;
+      if (revenues.isNotEmpty &&
+          revenues.last > 0 &&
+          ocfSeries.isNotEmpty &&
+          capexSeries.isNotEmpty) {
+        final fcf = ocfSeries.last - capexSeries.last.abs();
+        fcfMargin = ((fcf / revenues.last) * 100.0).clamp(-100.0, 100.0);
+      }
+
+      double? roicProxy;
+      final profitNum = ebitSeries.isNotEmpty
+          ? ebitSeries.last
+          : (netIncomes.isNotEmpty ? netIncomes.last : null);
+      if (profitNum != null && equitySeries.isNotEmpty) {
+        final debt = debtSeries.isNotEmpty ? debtSeries.last.abs() : 0.0;
+        final investedCapital = equitySeries.last + debt;
+        if (investedCapital > 0) {
+          roicProxy =
+              ((profitNum / investedCapital) * 100.0).clamp(-100.0, 150.0);
+        }
       }
 
       final latestEps = epsSeries.isNotEmpty ? epsSeries.last : null;
@@ -272,6 +346,15 @@ class MarketIntelligenceClient {
             : null,
         netMarginPct: netMargin != null
             ? double.parse(netMargin.toStringAsFixed(1))
+            : null,
+        netMarginChangeYoyPct: netMarginChangeYoy != null
+            ? double.parse(netMarginChangeYoy.toStringAsFixed(1))
+            : null,
+        fcfMarginPct: fcfMargin != null
+            ? double.parse(fcfMargin.toStringAsFixed(1))
+            : null,
+        roicProxyPct: roicProxy != null
+            ? double.parse(roicProxy.toStringAsFixed(1))
             : null,
         epsTrailing: latestEps != null
             ? double.parse(latestEps.toStringAsFixed(2))

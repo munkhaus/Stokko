@@ -119,4 +119,38 @@ abstract final class StokkoLabels {
         'Sell signal for $horizonName: Weakness in ${weakest != null ? describe(weakest) : 'trend and momentum'} (score ${assessment.score}/100) — protect capital.',
     };
   }
+
+  /// Plain-language explanation of forward-looking divergence & growth-quality flags.
+  static String riskFlagExplanation(
+    SignalRiskFlag flag, {
+    required bool isDanish,
+  }) {
+    if (isDanish) {
+      return switch (flag) {
+        SignalRiskFlag.valueTrapDivergence =>
+          'Value-trap advarsel: Stærke bagudskuende nøgletal, men svag kursudvikling — markedet indpriser mulig fremtidig risiko.',
+        SignalRiskFlag.marginCompression =>
+          'Marginpres: Nettomarginen falder år-over-år trods toplinjevækst.',
+        SignalRiskFlag.capexCashDrain =>
+          'Kapitaltung vækst: Lav fri pengestrøm (FCF) pga. høje investeringer (CapEx).',
+        SignalRiskFlag.crowdedConsensus =>
+          'Crowded konsensus: Over 85% købsanbefalinger mens aktien falder under SMA50 — øget skuffelsesrisiko.',
+        SignalRiskFlag.structuralNewsRisk =>
+          'Nyhedsrisiko: Flere negative eller strukturelle risikonyheder tynger casen.',
+      };
+    }
+
+    return switch (flag) {
+      SignalRiskFlag.valueTrapDivergence =>
+        'Value-trap warning: Strong trailing financials, but weak price trend — the market may be pricing in future risk.',
+      SignalRiskFlag.marginCompression =>
+        'Margin pressure: Net margin is contracting year-over-year despite top-line growth.',
+      SignalRiskFlag.capexCashDrain =>
+        'Capital-heavy growth: Low free cash flow margin due to heavy CapEx spending.',
+      SignalRiskFlag.crowdedConsensus =>
+        'Crowded consensus: Over 85% Buy ratings while trading below SMA50 — elevated disappointment risk.',
+      SignalRiskFlag.structuralNewsRisk =>
+        'Headline risk: Multiple bearish or structural risk headlines weigh on the outlook.',
+    };
+  }
 }

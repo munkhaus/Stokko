@@ -6,6 +6,7 @@ import 'package:http/testing.dart';
 import 'package:stokko/core/data/seed_market_catalog.dart';
 import 'package:stokko/core/domain/market_intelligence.dart';
 import 'package:stokko/core/domain/signal_engine.dart';
+import 'package:stokko/core/domain/stock_quote.dart';
 import 'package:stokko/core/services/live_market_client.dart';
 import 'package:stokko/core/services/market_intelligence_client.dart';
 
@@ -259,6 +260,236 @@ void main() {
       expect(headline.title, isNot(contains('&amp;')));
       expect(headline.title, isNot(contains('Ã')));
       expect(headline.publisher, 'Børsen');
+    });
+
+    test('parses SEC EDGAR growth-quality metrics: margin trend, FCF margin, and ROIC proxy', () async {
+      final mockHttp = MockClient((request) async {
+        if (request.url.host == 'data.sec.gov') {
+          return http.Response(
+            jsonEncode({
+              'facts': {
+                'us-gaap': {
+                  'Revenues': {
+                    'units': {
+                      'USD': [
+                        {'form': '10-K', 'fp': 'FY', 'fy': 2024, 'val': 1000000000},
+                        {'form': '10-K', 'fp': 'FY', 'fy': 2025, 'val': 1200000000},
+                      ],
+                    },
+                  },
+                  'NetIncomeLoss': {
+                    'units': {
+                      'USD': [
+                        {'form': '10-K', 'fp': 'FY', 'fy': 2024, 'val': 260000000},
+                        {'form': '10-K', 'fp': 'FY', 'fy': 2025, 'val': 240000000},
+                      ],
+                    },
+                  },
+                  'NetCashProvidedByUsedInOperatingActivities': {
+                    'units': {
+                      'USD': [
+                        {'form': '10-K', 'fp': 'FY', 'fy': 2025, 'val': 300000000},
+                      ],
+                    },
+                  },
+                  'PaymentsToAcquirePropertyPlantAndEquipment': {
+                    'units': {
+                      'USD': [
+                        {'form': '10-K', 'fp': 'FY', 'fy': 2025, 'val': 264000000},
+                      ],
+                    },
+                  },
+                  'OperatingIncomeLoss': {
+                    'units': {
+                      'USD': [
+                        {'form': '10-K', 'fp': 'FY', 'fy': 2025, 'val': 280000000},
+                      ],
+                    },
+                  },
+                  'StockholdersEquity': {
+                    'units': {
+                      'USD': [
+                        {'form': '10-K', 'fp': 'FY', 'fy': 2025, 'val': 1600000000},
+                      ],
+                    },
+                  },
+                  'LongTermDebtNoncurrent': {
+                    'units': {
+                      'USD': [
+                        {'form': '10-K', 'fp': 'FY', 'fy': 2025, 'val': 400000000},
+                      ],
+                    },
+                  },
+                },
+              },
+            }),
+            200,
+          );
+        }
+        return http.Response('Not found', 404);
+      });
+
+      final client = MarketIntelligenceClient(httpClient: mockHttp);
+      final fund = await client.fetchFundamentals('GOOGL');
+      expect(fund, isNotNull);
+      expect(fund!.revenueGrowthYoyPct, 20.0);
+      expect(fund.netMarginPct, 20.0);
+      // 2024 margin = 26%, 2025 margin = 20% -> -6.0 pp compression
+      expect(fund.netMarginChangeYoyPct, -6.0);
+      // FCF = 300M - 264M = 36M / 1200M = 3.0%
+      expect(fund.fcfMarginPct, 3.0);
+      // ROIC proxy = 280M / (1600M + 400M) = 14.0%
+      expect(fund.roicProxyPct, 14.0);
+    });
+
+    test('flags value-trap divergence & crowded consensus when trailing fundamentals are strong but price falls 25%', () {
+      final quotes = SeedMarketCatalog.buildDefaultQuotes();
+      final base = quotes['GOOGL'] ?? quotes['AAPL']!;
+      // Simulate 65 trading days sliding ~25% from $360 down to $268.85.
+      final startDate = DateTime.utc(2026, 9, 1);
+      final fallingHistory = List<PriceCandle>.generate(65, (i) {
+        final pxMinor = ((360.0 - (i * (91.15 / 64.0))) * 100).round();
+        return PriceCandle(
+          dateUtc: startDate.add(Duration(days: i)),
+          openMinor: pxMinor + 50,
+          highMinor: pxMinor + 150,
+          lowMinor: pxMinor - 100,
+          closeMinor: pxMinor,
+          volume: 20000000,
+        );
+      });
+      final fallingQuote = StockQuote(
+        symbol: base.symbol,
+        name: base.name,
+        exchange: base.exchange,
+        currency: base.currency,
+        category: base.category,
+        priceMinor: 26885,
+        previousCloseMinor: 27100,
+        peRatio: 16.5,
+        dividendYieldPct: 0.4,
+        revenueGrowthPct: 16.1,
+        history: fallingHistory,
+        providerName: base.providerName,
+        freshness: base.freshness,
+        fetchedAtUtc: DateTime.utc(2026, 12, 13),
+        high52wMinor: 36000,
+        low52wMinor: 26000,
+      );
+      final strongTrailingFund = CompanyFundamentals(
+        symbol: fallingQuote.symbol,
+        revenueGrowthYoyPct: 16.1,
+        netMarginPct: 28.0,
+        netMarginChangeYoyPct: 0.5,
+        fcfMarginPct: 18.0,
+        roicProxyPct: 22.0,
+        epsTrailing: 16.2,
+        analystBuyPct: 92.0,
+        source: 'SEC EDGAR XBRL + Finnhub Consensus',
+        updatedAtUtc: DateTime.utc(2026, 12, 13),
+      );
+
+      final eval = QuantitativeSignalEngine.evaluate(
+        fallingQuote,
+        InvestmentHorizon.longTerm,
+        fundamentals: strongTrailingFund,
+      );
+
+      expect(eval.riskFlags, contains(SignalRiskFlag.valueTrapDivergence));
+      expect(eval.riskFlags, contains(SignalRiskFlag.crowdedConsensus));
+      // Long-term factor list includes news factor and still sums to 100%.
+      expect(eval.factors.any((f) => f.id == 'news'), isTrue);
+      expect(eval.factors.fold<int>(0, (s, f) => s + f.weightPct), 100);
+    });
+
+    test('growth quality differentiates high-ROIC/FCF growth from margin-compressing CapEx-heavy growth', () {
+      final quotes = SeedMarketCatalog.buildDefaultQuotes();
+      final aapl = quotes['AAPL']!;
+
+      final highQuality = CompanyFundamentals(
+        symbol: 'AAPL',
+        revenueGrowthYoyPct: 16.0,
+        netMarginPct: 26.0,
+        netMarginChangeYoyPct: 3.0,
+        fcfMarginPct: 24.0,
+        roicProxyPct: 32.0,
+        epsTrailing: aapl.priceMinor / 100.0 / 22.0,
+        analystBuyPct: 75.0,
+        source: 'SEC EDGAR XBRL',
+        updatedAtUtc: DateTime.utc(2026, 12, 13),
+      );
+      final lowQuality = CompanyFundamentals(
+        symbol: 'AAPL',
+        revenueGrowthYoyPct: 16.0,
+        netMarginPct: 26.0,
+        netMarginChangeYoyPct: -5.0,
+        fcfMarginPct: 2.0,
+        roicProxyPct: 8.0,
+        epsTrailing: aapl.priceMinor / 100.0 / 22.0,
+        analystBuyPct: 75.0,
+        source: 'SEC EDGAR XBRL',
+        updatedAtUtc: DateTime.utc(2026, 12, 13),
+      );
+
+      final evalHigh = QuantitativeSignalEngine.evaluate(
+        aapl,
+        InvestmentHorizon.longTerm,
+        fundamentals: highQuality,
+      );
+      final evalLow = QuantitativeSignalEngine.evaluate(
+        aapl,
+        InvestmentHorizon.longTerm,
+        fundamentals: lowQuality,
+      );
+
+      expect(evalHigh.score, greaterThan(evalLow.score));
+      expect(evalLow.riskFlags, contains(SignalRiskFlag.marginCompression));
+      expect(evalLow.riskFlags, contains(SignalRiskFlag.capexCashDrain));
+    });
+
+    test('structural risk headlines lower long-term score and trigger structuralNewsRisk flag', () {
+      final quotes = SeedMarketCatalog.buildDefaultQuotes();
+      final aapl = quotes['AAPL']!;
+      final score1 = NewsSentimentAnalyzer.scoreHeadlineText(
+        'Alphabet faces margin compression and capex surge amid AI disruption',
+      );
+      expect(score1, lessThan(0));
+
+      final riskNews = NewsSentimentSummary(
+        symbol: 'AAPL',
+        score: 22,
+        bullishCount: 0,
+        bearishCount: 3,
+        headlines: [
+          NewsHeadline(
+            title: 'Search faces AI disruption and market share loss headwinds',
+            publisher: 'Reuters',
+            publishedAtUtc: DateTime.utc(2026, 12, 13),
+            sentimentScore: -2,
+          ),
+          NewsHeadline(
+            title: 'Margin compression deepens on cloud capex surge',
+            publisher: 'FT',
+            publishedAtUtc: DateTime.utc(2026, 12, 13),
+            sentimentScore: -2,
+          ),
+        ],
+        source: 'Yahoo Finance RSS',
+        updatedAtUtc: DateTime.utc(2026, 12, 13),
+      );
+
+      final evalClean = QuantitativeSignalEngine.evaluate(
+        aapl,
+        InvestmentHorizon.longTerm,
+      );
+      final evalRisk = QuantitativeSignalEngine.evaluate(
+        aapl,
+        InvestmentHorizon.longTerm,
+        newsSentiment: riskNews,
+      );
+
+      expect(evalRisk.score, lessThan(evalClean.score));
+      expect(evalRisk.riskFlags, contains(SignalRiskFlag.structuralNewsRisk));
     });
   });
 }

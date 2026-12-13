@@ -28,6 +28,16 @@ enum RiskLevel {
   high,
 }
 
+/// Forward-looking risk flags highlighting divergences between trailing fundamentals
+/// and market price action (value traps, margin/ROIC erosion, crowded consensus).
+enum SignalRiskFlag {
+  valueTrapDivergence,
+  marginCompression,
+  capexCashDrain,
+  crowdedConsensus,
+  structuralNewsRisk,
+}
+
 /// Transparent factor contributing to the overall 0-100 quantitative score.
 class SignalFactor {
   const SignalFactor({
@@ -70,6 +80,7 @@ class StockSignalAssessment {
     required this.annualizedVolatilityPct,
     required this.factors,
     required this.dataSourcesUsed,
+    this.riskFlags = const <SignalRiskFlag>[],
   });
 
   final String symbol;
@@ -93,6 +104,9 @@ class StockSignalAssessment {
 
   /// Transparent list of free sources powering this evaluation (e.g. Yahoo, FRED, SEC EDGAR, RSS).
   final List<String> dataSourcesUsed;
+
+  /// Forward-looking divergence & growth-quality warnings (empty when clean).
+  final List<SignalRiskFlag> riskFlags;
 }
 
 /// 100% deterministic, pure-Dart horizon-aware quantitative signal engine.
@@ -140,6 +154,9 @@ abstract final class QuantitativeSignalEngine {
 
     final revGrowth = fundamentals?.revenueGrowthYoyPct ?? quote.revenueGrowthPct;
     final netMargin = fundamentals?.netMarginPct;
+    final netMarginChangeYoy = fundamentals?.netMarginChangeYoyPct;
+    final fcfMargin = fundamentals?.fcfMarginPct;
+    final roicProxy = fundamentals?.roicProxyPct;
     final analystBuyPct = fundamentals?.analystBuyPct;
     final effectivePe = (fundamentals?.epsTrailing != null &&
             fundamentals!.epsTrailing! > 0 &&
@@ -185,10 +202,57 @@ abstract final class QuantitativeSignalEngine {
           dividendYieldPct: quote.dividendYieldPct,
           revenueGrowthPct: revGrowth,
           netMarginPct: netMargin,
+          netMarginChangeYoyPct: netMarginChangeYoy,
+          fcfMarginPct: fcfMargin,
+          roicProxyPct: roicProxy,
           analystBuyPct: analystBuyPct,
+          newsScore: newsScore,
+          newsMetric: newsMetric,
           macro: activeMacro,
         ),
     };
+
+    // Detect forward-looking divergences between trailing fundamentals and price action.
+    final riskFlags = <SignalRiskFlag>[];
+    final valuationFactor = factors
+        .where((f) => f.id == 'valuation')
+        .cast<SignalFactor?>()
+        .firstWhere((_) => true, orElse: () => null);
+    final trendFactor = factors
+        .where((f) => f.id == 'trend')
+        .cast<SignalFactor?>()
+        .firstWhere((_) => true, orElse: () => null);
+
+    final hasValueTrapDivergence = (valuationFactor != null &&
+            valuationFactor.score >= 65 &&
+            ((trendFactor != null && trendFactor.score <= 42) ||
+                mom60Pct <= -12.0)) ||
+        (valuationFactor == null &&
+            effectivePe > 0 &&
+            effectivePe < 24 &&
+            revGrowth >= 10.0 &&
+            mom60Pct <= -15.0 &&
+            currentPrice < sma50);
+    if (hasValueTrapDivergence) {
+      riskFlags.add(SignalRiskFlag.valueTrapDivergence);
+    }
+    if (netMarginChangeYoy != null && netMarginChangeYoy <= -2.0) {
+      riskFlags.add(SignalRiskFlag.marginCompression);
+    }
+    if (fcfMargin != null && fcfMargin < 5.0 && revGrowth >= 8.0) {
+      riskFlags.add(SignalRiskFlag.capexCashDrain);
+    }
+    if (analystBuyPct != null &&
+        analystBuyPct >= 85.0 &&
+        sma50 > 0 &&
+        currentPrice < sma50) {
+      riskFlags.add(SignalRiskFlag.crowdedConsensus);
+    }
+    if (newsSentiment != null &&
+        newsSentiment.score <= 38 &&
+        newsSentiment.bearishCount >= 2) {
+      riskFlags.add(SignalRiskFlag.structuralNewsRisk);
+    }
 
     var weightedSum = 0.0;
     var totalWeight = 0.0;
@@ -202,8 +266,12 @@ abstract final class QuantitativeSignalEngine {
     final volAdj = (24.0 - volPct) * 0.25 * (profile.volatilityPenaltyWeight - 1.0);
     final momAdj = (mom60Pct.clamp(-25.0, 25.0) / 25.0) * profile.momentumTilt * 0.45;
     final valAdj = (quote.peRatio < 22 ? 1.0 : -0.6) * profile.valuationTilt * 0.4;
+    // Dampen trailing-valuation euphoria when price action strongly disagrees.
+    final divergencePenalty = hasValueTrapDivergence ? -7.0 : 0.0;
     final rawScore = totalWeight > 0 ? (weightedSum / totalWeight) : 50.0;
-    final score = (rawScore + volAdj + momAdj + valAdj).round().clamp(5, 98);
+    final score = (rawScore + volAdj + momAdj + valAdj + divergencePenalty)
+        .round()
+        .clamp(5, 98);
 
     final stance = _stanceFromScore(score);
 
@@ -230,9 +298,10 @@ abstract final class QuantitativeSignalEngine {
     }
     final stdDev = math.sqrt(variance / math.max(1, factors.length));
     final agreementFactor = (1.0 - (stdDev / 65.0)).clamp(0.45, 1.0);
+    final divergenceConfidencePenalty = hasValueTrapDivergence ? 8 : 0;
     final confidencePct =
-        ((dataDepthFactor * agreementFactor + sourceBonus) * 94.0)
-            .round()
+        (((dataDepthFactor * agreementFactor + sourceBonus) * 94.0).round() -
+                divergenceConfidencePenalty)
             .clamp(35, 95);
 
     // Target portfolio allocation respects profile max weight and FRED macro fear.
@@ -274,6 +343,7 @@ abstract final class QuantitativeSignalEngine {
       annualizedVolatilityPct: double.parse(volPct.toStringAsFixed(1)),
       factors: factors,
       dataSourcesUsed: dataSources,
+      riskFlags: List<SignalRiskFlag>.unmodifiable(riskFlags),
     );
   }
 
@@ -449,7 +519,12 @@ abstract final class QuantitativeSignalEngine {
     required double dividendYieldPct,
     required double revenueGrowthPct,
     required double? netMarginPct,
+    required double? netMarginChangeYoyPct,
+    required double? fcfMarginPct,
+    required double? roicProxyPct,
     required double? analystBuyPct,
+    required int newsScore,
+    required String newsMetric,
     required MacroContext macro,
   }) {
     final peComponent = peRatio <= 0
@@ -462,13 +537,39 @@ abstract final class QuantitativeSignalEngine {
                     ? 56.0
                     : 34.0;
     final marginAdj = netMarginPct != null ? (netMarginPct - 12.0) * 0.45 : 0.0;
-    final analystAdj =
-        analystBuyPct != null ? (analystBuyPct - 55.0) * 0.25 : 0.0;
+    // Growth quality: penalize margin compression & capital-heavy low-FCF/low-ROIC shifts.
+    final marginTrendAdj = netMarginChangeYoyPct != null
+        ? netMarginChangeYoyPct.clamp(-10.0, 10.0) * 1.1
+        : 0.0;
+    final fcfAdj = fcfMarginPct != null
+        ? (fcfMarginPct < 5.0
+            ? ((fcfMarginPct - 5.0) * 0.6).clamp(-8.0, 0.0)
+            : ((fcfMarginPct - 12.0) * 0.35).clamp(0.0, 6.0))
+        : 0.0;
+    final roicAdj = roicProxyPct != null
+        ? ((roicProxyPct - 14.0).clamp(-12.0, 16.0) * 0.45)
+        : 0.0;
+
+    // Cap analyst consensus bonus; extreme consensus (>85% Buy) while falling below SMA50
+    // signals a crowded trade rather than an extra buy tailwind.
+    final isFallingCrowdedConsensus = analystBuyPct != null &&
+        analystBuyPct >= 85.0 &&
+        sma50 > 0 &&
+        currentPrice < sma50;
+    final analystAdj = analystBuyPct == null
+        ? 0.0
+        : isFallingCrowdedConsensus
+            ? -3.0
+            : (analystBuyPct.clamp(20.0, 80.0) - 55.0) * 0.25;
+
     final valuationScore = _clampScore(
       peComponent +
           (dividendYieldPct * 3.5) +
           (revenueGrowthPct * 0.7) +
           marginAdj +
+          marginTrendAdj +
+          fcfAdj +
+          roicAdj +
           analystAdj -
           6.0,
     );
@@ -483,27 +584,29 @@ abstract final class QuantitativeSignalEngine {
 
     final marginStr =
         netMarginPct != null ? ' · Margin ${netMarginPct.toStringAsFixed(0)}%' : '';
+    final roicStr =
+        roicProxyPct != null ? ' · ROIC ${roicProxyPct.toStringAsFixed(0)}%' : '';
 
     return <SignalFactor>[
       SignalFactor(
         id: 'valuation',
         score: valuationScore,
-        weightPct: 35,
+        weightPct: 32,
         metricValue:
-            'P/E ${peRatio.toStringAsFixed(1)} · +${revenueGrowthPct.toStringAsFixed(0)}% rev$marginStr',
+            'P/E ${peRatio.toStringAsFixed(1)} · +${revenueGrowthPct.toStringAsFixed(0)}% rev$marginStr$roicStr',
         isBullish: valuationScore >= 58,
       ),
       SignalFactor(
         id: 'volatility',
         score: stabilityScore,
-        weightPct: 22,
+        weightPct: 20,
         metricValue: 'Vol ${volPct.toStringAsFixed(1)}%',
         isBullish: stabilityScore >= 58,
       ),
       SignalFactor(
         id: 'bollinger',
         score: valueZoneScore,
-        weightPct: 18,
+        weightPct: 15,
         metricValue: 'Range ${(rangePos * 100).round()}%',
         isBullish: valueZoneScore >= 55,
       ),
@@ -513,6 +616,13 @@ abstract final class QuantitativeSignalEngine {
         weightPct: 15,
         metricValue: 'SMA50 ${sma50.toStringAsFixed(1)}',
         isBullish: trendAlignment >= 55,
+      ),
+      SignalFactor(
+        id: 'news',
+        score: newsScore,
+        weightPct: 8,
+        metricValue: newsMetric,
+        isBullish: newsScore >= 55,
       ),
       SignalFactor(
         id: 'macro',
