@@ -1,6 +1,6 @@
 // Generic Consumer App Factory CI Guard: Code Hygiene, Security & Touch Targets.
 import 'dart:io';
-import 'package:flutter_test/flutter_test.dart';
+import 'package:test/test.dart';
 
 void main() {
   final libDir = Directory('lib');

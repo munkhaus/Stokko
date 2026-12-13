@@ -1,4 +1,4 @@
-import 'package:flutter_test/flutter_test.dart';
+import 'package:test/test.dart';
 import 'package:stokko/core/data/seed_market_catalog.dart';
 import 'package:stokko/core/domain/currency.dart';
 import 'package:stokko/core/domain/day_trading_engine.dart';
