@@ -1,0 +1,204 @@
+part of 'stokko_controller.dart';
+
+/// AI autopilot, on-device MediaPipe news LLM, and live ticker lookup methods
+/// split from [StokkoController] to stay under the 1,000-LOC file ratchet.
+extension StokkoControllerIntelligence on StokkoController {
+  /// Toggles automatic execution on live refresh cycles (Running vs. Paused).
+  Future<void> setAiAutoTradeEnabled(bool enabled) async {
+    if (_portfolio.aiAutoTradeEnabled == enabled) return;
+    final syncedMode = enabled
+        ? AiAutonomyMode.autopilot
+        : (_portfolio.tuning.autonomyMode == AiAutonomyMode.autopilot
+            ? AiAutonomyMode.copilot
+            : _portfolio.tuning.autonomyMode);
+    _portfolio = _portfolio.copyWith(
+      aiAutoTradeEnabled: enabled,
+      tuning: _portfolio.tuning.copyWith(autonomyMode: syncedMode),
+    );
+    _appendReasoning(
+      category: enabled ? 'analysis' : 'pause',
+      messageDa: enabled
+          ? 'Auto-pilot startet: Udfører automatisk godkendte regler ved hver 60s live-opdatering.'
+          : 'Auto-pilot sat på pause: Analyserer fortsat live, men handler kun ved manuelt tryk.',
+      messageEn: enabled
+          ? 'Auto-pilot started: Automatically executes rules on every 60s live refresh.'
+          : 'Auto-pilot paused: Continues live analysis, but trades only on manual tap.',
+    );
+    _notify();
+    await _persist();
+  }
+
+  /// Queries Android MediaPipe LLM download/installation status.
+  Future<void> refreshNewsLlmStatus() async {
+    _newsLlmStatus = await _newsLlm.getStatus();
+    if (!_newsLlmStatus.downloading) {
+      _newsLlmPollTimer?.cancel();
+      _newsLlmPollTimer = null;
+    }
+    _notify();
+  }
+
+  /// Starts downloading the public Qwen2.5-0.5B MediaPipe .task bundle on Android.
+  Future<void> downloadNewsLlmModel() async {
+    final started = await _newsLlm.startDownload();
+    if (!started) return;
+    await refreshNewsLlmStatus();
+    _newsLlmPollTimer?.cancel();
+    _newsLlmPollTimer = Timer.periodic(
+      const Duration(seconds: 1),
+      (_) => unawaited(refreshNewsLlmStatus()),
+    );
+  }
+
+  /// Removes the downloaded on-device MediaPipe model to reclaim storage.
+  Future<void> deleteNewsLlmModel() async {
+    _newsLlmPollTimer?.cancel();
+    _newsLlmPollTimer = null;
+    await _newsLlm.deleteModel();
+    await refreshNewsLlmStatus();
+  }
+
+
+  /// Fetches and systematically analyzes news for up to [limit] priority stocks
+  /// (open holdings first, then watchlist, then top-ranked symbols).
+  Future<int> analyzeTopStocksNews({int limit = 4}) async {
+    if (_isAnalyzingNews) return 0;
+    _isAnalyzingNews = true;
+    _notify();
+    var analyzed = 0;
+    try {
+      final targets = <String>{
+        ..._portfolio.positions.keys,
+        ..._portfolio.watchlist,
+        ...quotesSortedByScore.map((q) => q.symbol),
+      }.take(limit).toList(growable: false);
+      for (final sym in targets) {
+        await refreshStockIntelligence(sym);
+        if (_newsSentiment[sym] != null) analyzed++;
+      }
+    } finally {
+      _isAnalyzingNews = false;
+      _currentActivityDa = 'Klar · Analyserede nyheder for $analyzed aktier';
+      _currentActivityEn = 'Ready · Analyzed news for $analyzed stocks';
+      _notify();
+    }
+    return analyzed;
+  }
+
+  /// Fetches live SEC EDGAR XBRL fundamentals, Yahoo/Google News RSS sentiment,
+  /// optional Finnhub analyst consensus, and (when downloaded) runs the on-device
+  /// MediaPipe LLM to interpret financial news nuance.
+  Future<void> refreshStockIntelligence(String symbol) async {
+    final quote = _quotes[symbol];
+    if (quote == null) return;
+    await Future<void>.microtask(() {});
+    _setEngineActivity(
+      da: 'Henter nyheder & regnskabstal for $symbol...',
+      en: 'Fetching news & fundamentals for $symbol...',
+      log: true,
+      category: 'fetch',
+    );
+    final results = await Future.wait<dynamic>(<Future<dynamic>>[
+      _intelligenceClient.fetchFundamentals(symbol, config: _apiConfig),
+      _intelligenceClient.fetchNewsSentiment(symbol, companyName: quote.name),
+    ]);
+    final fund = results[0] as CompanyFundamentals?;
+    final news = results[1] as NewsSentimentSummary?;
+    var changed = false;
+    if (fund != null) {
+      _fundamentals[symbol] = fund;
+      changed = true;
+    }
+    if (news != null) {
+      _newsSentiment[symbol] = news.copyWith(
+        structuredAnalysis: NewsLlmInterpreter.buildDeterministicAnalysis(
+          news,
+          isDanish: _locale.languageCode == 'da',
+        ),
+      );
+      changed = true;
+    }
+    if (changed) {
+      _recomputeSignals();
+      _notify();
+    }
+
+    // If on-device MediaPipe LLM is installed, enrich news with nuanced interpretation.
+    if (news != null && _newsLlmStatus.isReady) {
+      _setEngineActivity(
+        da: 'Qwen2.5-0.5B (MediaPipe) tolker nyheder for $symbol...',
+        en: 'Qwen2.5-0.5B (MediaPipe) interpreting news for $symbol...',
+        log: true,
+        category: 'analysis',
+      );
+      final enriched = await _newsLlm.interpretNews(
+        symbol: symbol,
+        companyName: quote.name,
+        baseSummary: news,
+        languageCode: _locale.languageCode,
+      );
+      if (enriched != null) {
+        _newsSentiment[symbol] = enriched;
+        _appendReasoning(
+          category: 'analysis',
+          messageDa: 'Qwen2.5-0.5B tolkede nyheder for $symbol (score ${enriched.score}/100): ${enriched.aiSummary}',
+          messageEn: 'Qwen2.5-0.5B interpreted $symbol news (score ${enriched.score}/100): ${enriched.aiSummary}',
+        );
+        _recomputeSignals();
+        _notify();
+      }
+    }
+  }
+
+  /// Looks up any custom global ticker OR company name (e.g. 'PLTR', 'Spotify', 'BMW') live.
+  Future<StockQuote?> lookupCustomTicker(String rawQuery) async {
+    final sym = rawQuery.trim().toUpperCase();
+    if (sym.isEmpty) return null;
+    if (_quotes.containsKey(sym)) return _quotes[sym];
+    _isLookingUpTicker = true;
+    _notify();
+    try {
+      var fetched = await _marketClient.fetchQuote(sym, config: _apiConfig);
+      if (fetched == null) {
+        final resolved = await _marketClient.searchGlobalSymbol(rawQuery);
+        if (resolved != null && resolved.isNotEmpty) {
+          fetched = await _marketClient.fetchQuote(resolved, config: _apiConfig);
+        }
+      }
+      if (fetched != null) {
+        _quotes = Map<String, StockQuote>.from(_quotes)..[fetched.symbol] = fetched;
+        _recomputeSignals();
+        _notify();
+      }
+      return fetched;
+    } finally {
+      _isLookingUpTicker = false;
+      _notify();
+    }
+  }
+
+  String exportLedgerCsv() => PaperTradingEngine.exportLedgerCsv(_portfolio.trades);
+  int livePriceInBaseMinor(StockQuote quote) =>
+      _fxRates.convertMinor(quote.priceMinor, quote.currency, _portfolio.baseCurrency);
+
+  void _appendReasoning({required String category, required String messageDa, required String messageEn}) {
+    _reasoningLog.insert(
+      0,
+      AiReasoningEntry(timestampUtc: DateTime.now().toUtc(), category: category, messageDa: messageDa, messageEn: messageEn),
+    );
+    if (_reasoningLog.length > 25) _reasoningLog.removeRange(25, _reasoningLog.length);
+  }
+
+  /// Resets the on-device AI learning loop back to neutral baseline weights.
+  Future<void> resetAiLearning() async {
+    _portfolio = _portfolio.copyWith(learningState: const AiLearningState());
+    _appendReasoning(
+      category: 'analysis',
+      messageDa: 'AI lærings-loop nulstillet til standardvægte.',
+      messageEn: 'AI learning loop reset to baseline weights.',
+    );
+    _recomputeSignals();
+    _notify();
+    await _persist();
+  }
+}
