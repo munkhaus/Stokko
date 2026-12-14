@@ -184,6 +184,17 @@ class SystematicNewsAnalysisCard extends StatelessWidget {
             ),
           ),
 
+          if (analysis.bearCase != null && analysis.bearCase!.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              '${isDanish ? 'Modargument / Risiko' : 'Bear case / Risk'}: ${analysis.bearCase!}',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: StokkoColors.warning(b),
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+
           // 3. Key drivers extracted by Qwen2.5-0.5B
           if (analysis.keyDrivers.isNotEmpty) ...[
             const SizedBox(height: 8),

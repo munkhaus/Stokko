@@ -704,6 +704,58 @@ class _StockDetailSheetState extends State<StockDetailSheet> {
               ),
             ),
           ],
+          if (assessment.riskFlags.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Container(
+              key: const Key('detail_risk_flags_box'),
+              padding: const EdgeInsetsDirectional.all(10),
+              decoration: BoxDecoration(
+                color: StokkoColors.warning(b).withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: StokkoColors.warning(b).withValues(alpha: 0.35),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(
+                        Icons.warning_amber_rounded,
+                        size: 16,
+                        color: StokkoColors.warning(b),
+                      ),
+                      const SizedBox(width: 6),
+                      Expanded(
+                        child: Text(
+                          isDa
+                              ? 'Hvad markedet priser ind (risikotjek)'
+                              : 'What the market may be pricing in',
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: StokkoColors.warning(b),
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  ...assessment.riskFlags.take(3).map(
+                    (flag) => Padding(
+                      padding: const EdgeInsetsDirectional.only(top: 3),
+                      child: Text(
+                        '• ${StokkoLabels.riskFlagExplanation(flag, isDanish: isDa)}',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: StokkoColors.ink(b),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );

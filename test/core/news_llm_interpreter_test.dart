@@ -128,6 +128,26 @@ void main() {
       expect(det.groupedItems, hasLength(3));
       expect(det.byCategory[NewsCategory.earnings], hasLength(1));
       expect(det.byCategory[NewsCategory.analyst], hasLength(1));
+      expect(det.bearCase, contains('pricing review'));
+    });
+
+    test('parseResponse extracts optional forward-looking RISK line as bearCase', () {
+      final parsed = NewsLlmInterpreter.parseResponse(
+        'SCORE: 74\n'
+        'STANCE: BULLISH\n'
+        'THEME: EARNINGS\n'
+        'DRIVERS: Stærk vækst | Opjustering\n'
+        'GROUPS: 1:EARNINGS:+, 2:ANALYST:+, 3:RISK:-\n'
+        'RISK: Regulatorisk prispres i EU kan dæmpe marginen på sigt.\n'
+        'SUMMARY: Stærk vækst og opjustering driver casen.\n',
+        fallbackScore: 65,
+        headlines: sampleHeadlines,
+      );
+      expect(parsed, isNotNull);
+      expect(
+        parsed!.bearCase,
+        'Regulatorisk prispres i EU kan dæmpe marginen på sigt.',
+      );
     });
   });
 }

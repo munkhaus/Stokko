@@ -81,6 +81,9 @@ class CompanyFundamentals {
     required this.analystBuyPct,
     required this.source,
     required this.updatedAtUtc,
+    this.netMarginChangeYoyPct,
+    this.fcfMarginPct,
+    this.roicProxyPct,
   });
 
   final String symbol;
@@ -90,6 +93,15 @@ class CompanyFundamentals {
   final double? analystBuyPct;
   final String source;
   final DateTime updatedAtUtc;
+
+  /// Year-over-year net margin change in percentage points (negative = margin compression).
+  final double? netMarginChangeYoyPct;
+
+  /// Free cash flow margin: (Operating Cash Flow - CapEx) / Revenue * 100.
+  final double? fcfMarginPct;
+
+  /// Capital efficiency proxy: Operating Income / (Equity + Long-Term Debt) * 100.
+  final double? roicProxyPct;
 }
 
 /// Single news headline fetched from Google News RSS or Yahoo Finance RSS.
@@ -222,6 +234,14 @@ abstract final class NewsSentimentAnalyzer {
     'bearish',
     'fine',
     'antitrust',
+    'margin compression',
+    'capex surge',
+    'market share loss',
+    'disruption',
+    'slowing growth',
+    'headwind',
+    'headwinds',
+    'pricing pressure',
     'nedjusterer',
     'fald',
     'falder',
@@ -230,6 +250,8 @@ abstract final class NewsSentimentAnalyzer {
     'salgsanbefaling',
     'sænker kursmål',
     'advarsel',
+    'marginpres',
+    'modvind',
   ];
 
   static int scoreHeadlineText(String title) {

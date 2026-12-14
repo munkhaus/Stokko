@@ -46,6 +46,7 @@ class NewsLlmAnalysis {
     required this.groupedItems,
     required this.modelName,
     required this.usedOnDeviceLlm,
+    this.bearCase,
   });
 
   /// Clamped 5-95 sentiment score.
@@ -63,6 +64,9 @@ class NewsLlmAnalysis {
   final List<NewsHeadlineInterpretation> groupedItems;
   final String modelName;
   final bool usedOnDeviceLlm;
+
+  /// Optional concise forward-looking bear case / market counterpoint.
+  final String? bearCase;
 
   /// Groups interpreted headlines cleanly by [NewsCategory] for UI display.
   Map<NewsCategory, List<NewsHeadlineInterpretation>> get byCategory {
@@ -95,8 +99,8 @@ abstract final class NewsLlmInterpreter {
       bulletLines.writeln('${i + 1}. ${top[i].title}');
     }
     final langInstruction = isDa
-        ? 'Write DRIVERS and SUMMARY in clear, simple Danish.'
-        : 'Write DRIVERS and SUMMARY in clear, simple English.';
+        ? 'Write DRIVERS, RISK, and SUMMARY in clear, simple Danish.'
+        : 'Write DRIVERS, RISK, and SUMMARY in clear, simple English.';
 
     return 'You are a systematic financial news analyst. '
         'Analyze these headlines for $companyName ($symbol):\n'
@@ -109,6 +113,7 @@ abstract final class NewsLlmInterpreter {
         'THEME: <primary theme from allowed list>\n'
         'DRIVERS: <short driver 1> | <short driver 2>\n'
         'GROUPS: 1:<THEME>:<+/-/=>, 2:<THEME>:<+/-/=>\n'
+        'RISK: <one short forward-looking bear-case risk max 18 words>\n'
         'SUMMARY: <one short sentence max 25 words>';
   }
 
@@ -182,6 +187,15 @@ abstract final class NewsLlmInterpreter {
       }
     }
 
+    final riskMatch = RegExp(
+      r'^\s*RISK\s*[:=]\s*(.+)',
+      caseSensitive: false,
+      multiLine: true,
+    ).firstMatch(trimmed);
+    final parsedBearCase = riskMatch != null
+        ? _sanitizeText(riskMatch.group(1)!, maxLen: 140)
+        : null;
+
     String? summary;
     final summaryMatch = RegExp(
       r'SUMMARY\s*[:=]\s*(.+)',
@@ -197,7 +211,7 @@ abstract final class NewsLlmInterpreter {
             (l) =>
                 l.isNotEmpty &&
                 !RegExp(
-                  r'^(SCORE|STANCE|THEME|DRIVERS|GROUPS)\s*[:=]',
+                  r'^(SCORE|STANCE|THEME|DRIVERS|GROUPS|RISK)\s*[:=]',
                   caseSensitive: false,
                 ).hasMatch(l),
           )
@@ -240,6 +254,9 @@ abstract final class NewsLlmInterpreter {
       groupedItems: groupedItems,
       modelName: modelName,
       usedOnDeviceLlm: true,
+      bearCase: (parsedBearCase != null && parsedBearCase.length >= 6)
+          ? parsedBearCase
+          : null,
     );
   }
 
@@ -266,6 +283,14 @@ abstract final class NewsLlmInterpreter {
         ? '${base.bullishCount} positive og ${base.bearishCount} negative overskrifter (score ${base.score}/100).'
         : '${base.bullishCount} positive and ${base.bearishCount} negative headlines (score ${base.score}/100).';
 
+    final bearishItem = grouped
+        .where((g) => g.stance == NewsStance.bearish || g.category == NewsCategory.risk)
+        .cast<NewsHeadlineInterpretation?>()
+        .firstWhere((_) => true, orElse: () => null);
+    final bearCase = bearishItem != null
+        ? _sanitizeText(bearishItem.title, maxLen: 120)
+        : null;
+
     return NewsLlmAnalysis(
       score: base.score,
       stance: stance,
@@ -275,6 +300,7 @@ abstract final class NewsLlmInterpreter {
       groupedItems: grouped,
       modelName: isDanish ? 'Leksikon-baseline' : 'Lexicon baseline',
       usedOnDeviceLlm: false,
+      bearCase: bearCase,
     );
   }
 
@@ -295,6 +321,7 @@ abstract final class NewsLlmInterpreter {
       groupedItems: analysis.groupedItems,
       modelName: analysis.modelName,
       usedOnDeviceLlm: analysis.usedOnDeviceLlm,
+      bearCase: analysis.bearCase,
     );
     return base.copyWith(
       score: blendedScore,
