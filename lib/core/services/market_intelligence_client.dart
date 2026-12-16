@@ -4,21 +4,29 @@ import 'package:http/http.dart' as http;
 
 import '../domain/market_intelligence.dart';
 import 'live_market_client.dart';
+import 'multi_source_news_fetcher.dart';
 
 /// Fetches free, relevant external intelligence feeds for Stokko's evaluation engine:
 /// 1. FRED (Federal Reserve Bank of St. Louis) CSV — VIX, 10Y Treasury, 10Y-2Y curve (zero key)
 /// 2. SEC EDGAR XBRL CompanyFacts API — audited Revenue growth, Net Margin, EPS (zero key)
-/// 3. Yahoo Finance RSS + Google News RSS — live financial headlines + deterministic sentiment (zero key)
+/// 3. Multi-Source News & Filings — Seeking Alpha, Yahoo Search JSON & RSS, Google News 14d,
+///    Børsen, DR Erhverv, Cision DK, SEC EDGAR 8-K/10-Q/10-K, and optional Finnhub News
 /// 4. Optional Finnhub Analyst Consensus — Wall Street Buy/Hold/Sell ratings (free 60 req/min key)
 class MarketIntelligenceClient {
   MarketIntelligenceClient({
     http.Client? httpClient,
     Duration timeout = const Duration(seconds: 7),
   })  : _http = httpClient ?? http.Client(),
-        _timeout = timeout;
+        _timeout = timeout {
+    _newsFetcher = MultiSourceNewsFetcher(
+      httpClient: _http,
+      timeout: _timeout,
+    );
+  }
 
   final http.Client _http;
   final Duration _timeout;
+  late final MultiSourceNewsFetcher _newsFetcher;
 
   /// SEC EDGAR requires an honest contact User-Agent header (zero API key).
   static const Map<String, String> _secHeaders = <String, String>{
@@ -31,7 +39,7 @@ class MarketIntelligenceClient {
     'Accept': 'application/xml,text/csv,application/json,*/*',
   };
 
-  /// Built-in 10-digit SEC CIK mapping for major US stocks (instant zero-lookup).
+  /// Built-in 10-digit SEC CIK mapping for major US & ADR-listed global stocks (instant zero-lookup).
   static const Map<String, String> knownSecCiks = <String, String>{
     'AAPL': '0000320193',
     'MSFT': '0000789019',
@@ -40,16 +48,25 @@ class MarketIntelligenceClient {
     'AMZN': '0001018724',
     'META': '0001326801',
     'TSLA': '0001318605',
+    'TSM': '0001046179',
+    'TM': '0001094517',
+    'SONY': '0000313838',
+    'NOVO-B.CO': '0000353278',
+    'ASML.AS': '0000937966',
+    'SAP.DE': '0001000184',
+    'AZN.L': '0000901832',
+    'SHEL.L': '0001306965',
+    'EQNR.OL': '0001140625',
   };
 
   Map<String, String>? _dynamicCikCache;
 
-  /// Resolves any US ticker to its 10-digit SEC CIK using SEC's free public
-  /// company_tickers.json directory (zero API key, cached in memory).
+  /// Resolves any US or ADR-mapped ticker to its 10-digit SEC CIK using SEC's free
+  /// public company_tickers.json directory (zero API key, cached in memory).
   Future<String?> resolveSecCik(String symbol) async {
     final upper = symbol.trim().toUpperCase();
-    if (upper.contains('.')) return null;
     if (knownSecCiks.containsKey(upper)) return knownSecCiks[upper];
+    if (upper.contains('.')) return null;
     if (_dynamicCikCache == null) {
       final uri = Uri.parse('https://www.sec.gov/files/company_tickers.json');
       try {
@@ -426,144 +443,37 @@ class MarketIntelligenceClient {
     }
   }
 
-  /// Fetches live financial news headlines from Yahoo Finance RSS or Google News RSS
-  /// (100% free, zero API key) and scores them deterministically.
+  /// Fetches live financial news & regulatory headlines across multiple external
+  /// sources in parallel (Seeking Alpha, Yahoo Search JSON & RSS, Google News 14d,
+  /// Børsen, DR Erhverv, Cision DK, SEC EDGAR 8-K/10-Q/10-K, and optional Finnhub),
+  /// filters out competitor/SEO noise, deduplicates syndicated stories, and scores deterministically.
   Future<NewsSentimentSummary?> fetchNewsSentiment(
     String symbol, {
     required String companyName,
+    MarketApiConfig config = const MarketApiConfig(),
+    DateTime? nowUtc,
   }) async {
     final upper = symbol.trim().toUpperCase();
-    final yahooUri = Uri.parse(
-      'https://feeds.finance.yahoo.com/rss/2.0/headline?s=${Uri.encodeComponent(upper)}&region=US&lang=en-US',
-    );
-    var headlines = await _fetchRssHeadlines(yahooUri, defaultPublisher: 'Yahoo Finance');
-    var source = 'Yahoo Finance RSS';
-
-    if (headlines.isEmpty) {
-      final isDanish = upper.endsWith('.CO');
-      final query = Uri.encodeComponent(
-        isDanish ? '$companyName aktie' : '$upper $companyName stock',
-      );
-      final googleUri = Uri.parse(
-        isDanish
-            ? 'https://news.google.com/rss/search?q=$query&hl=da&gl=DK&ceid=DK:da'
-            : 'https://news.google.com/rss/search?q=$query&hl=en-US&gl=US&ceid=US:en',
-      );
-      headlines = await _fetchRssHeadlines(googleUri, defaultPublisher: 'Google News');
-      source = isDanish ? 'Google News DK RSS' : 'Google News RSS';
-    }
-
-    if (headlines.isEmpty) return null;
-    return NewsSentimentAnalyzer.summarize(
-      symbol: upper,
-      headlines: headlines,
-      source: source,
-      updatedAtUtc: DateTime.now().toUtc(),
+    final secCik = knownSecCiks[upper] ?? _dynamicCikCache?[upper];
+    return _newsFetcher.fetchAggregatedNews(
+      upper,
+      companyName: companyName,
+      config: config,
+      secCik10: secCik,
+      nowUtc: nowUtc,
     );
   }
 
-  Future<List<NewsHeadline>> _fetchRssHeadlines(
-    Uri uri, {
-    required String defaultPublisher,
-  }) async {
-    try {
-      final resp =
-          await _http.get(uri, headers: _generalHeaders).timeout(_timeout);
-      if (resp.statusCode != 200) return const <NewsHeadline>[];
-      final xmlBody = utf8.decode(resp.bodyBytes, allowMalformed: true);
-      return parseRssXmlHeadlines(xmlBody, defaultPublisher: defaultPublisher);
-    } on Exception {
-      return const <NewsHeadline>[];
-    }
-  }
-
-  /// Pure-Dart lightweight RSS `<item><title>` extractor (zero external XML deps).
+  /// Pure-Dart lightweight RSS `<item>` extractor (delegates to [MultiSourceNewsFetcher]).
   static List<NewsHeadline> parseRssXmlHeadlines(
     String xml, {
     required String defaultPublisher,
     int limit = 6,
   }) {
-    final itemRegex = RegExp(r'<item>([\s\S]*?)</item>', caseSensitive: false);
-    final titleRegex = RegExp(
-      r'<title>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?</title>',
-      caseSensitive: false,
+    return MultiSourceNewsFetcher.parseRssXmlHeadlines(
+      xml,
+      defaultPublisher: defaultPublisher,
+      limit: limit,
     );
-    final sourceRegex = RegExp(
-      r'<source[^>]*>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?</source>',
-      caseSensitive: false,
-    );
-
-    final out = <NewsHeadline>[];
-    final now = DateTime.now().toUtc();
-    for (final match in itemRegex.allMatches(xml)) {
-      if (out.length >= limit) break;
-      final block = match.group(1) ?? '';
-      final rawTitle = titleRegex.firstMatch(block)?.group(1)?.trim();
-      if (rawTitle == null || rawTitle.isEmpty) continue;
-      final cleanTitle = _unescapeXml(rawTitle);
-      final rawPub = sourceRegex.firstMatch(block)?.group(1)?.trim();
-      final publisher =
-          (rawPub != null && rawPub.isNotEmpty) ? _unescapeXml(rawPub) : defaultPublisher;
-      out.add(
-        NewsHeadline(
-          title: cleanTitle,
-          publisher: publisher,
-          publishedAtUtc: now,
-          sentimentScore: NewsSentimentAnalyzer.scoreHeadlineText(cleanTitle),
-        ),
-      );
-    }
-    return out;
-  }
-
-  static final RegExp _numericDecEntity = RegExp(r'&#(\d+);');
-  static final RegExp _numericHexEntity = RegExp(r'&#x([0-9a-fA-F]+);');
-
-  static const Map<String, String> _namedEntities = <String, String>{
-    '&nbsp;': ' ',
-    '&quot;': '"',
-    '&apos;': "'",
-    '&lt;': '<',
-    '&gt;': '>',
-    '&lsquo;': '\u2018',
-    '&rsquo;': '\u2019',
-    '&ldquo;': '\u201C',
-    '&rdquo;': '\u201D',
-    '&ndash;': '\u2013',
-    '&mdash;': '\u2014',
-    '&hellip;': '\u2026',
-    '&euro;': '\u20AC',
-    '&pound;': '\u00A3',
-    '&aelig;': 'æ',
-    '&oslash;': 'ø',
-    '&aring;': 'å',
-    '&AElig;': 'Æ',
-    '&Oslash;': 'Ø',
-    '&Aring;': 'Å',
-    '&eacute;': 'é',
-    '&uuml;': 'ü',
-    '&ouml;': 'ö',
-  };
-
-  static String _unescapeXml(String input) {
-    var out = input;
-    // Unwrap up to two layers of double-encoded &amp; entities from RSS feeds.
-    for (var pass = 0; pass < 2; pass++) {
-      out = out.replaceAll('&amp;', '&');
-    }
-    out = out.replaceAllMapped(_numericDecEntity, (m) {
-      final code = int.tryParse(m.group(1) ?? '');
-      if (code == null || code <= 0 || code > 0x10FFFF) return m.group(0)!;
-      return String.fromCharCode(code);
-    });
-    out = out.replaceAllMapped(_numericHexEntity, (m) {
-      final code = int.tryParse(m.group(1) ?? '', radix: 16);
-      if (code == null || code <= 0 || code > 0x10FFFF) return m.group(0)!;
-      return String.fromCharCode(code);
-    });
-    _namedEntities.forEach((entity, replacement) {
-      out = out.replaceAll(entity, replacement);
-    });
-    return out.replaceAll(RegExp(r'\s+'), ' ').trim();
   }
 }

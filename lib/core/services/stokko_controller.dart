@@ -503,6 +503,7 @@ class StokkoController extends ChangeNotifier {
 
   Future<void> setLocale(Locale locale) async {
     _locale = locale;
+    rebuildDeterministicNewsForLocale();
     notifyListeners();
     await _persist();
   }
@@ -837,7 +838,10 @@ class StokkoController extends ChangeNotifier {
           notifyListeners();
         }
       }
-      if (updated > 0) _liveRefreshCount++;
+      if (updated > 0) {
+        _liveRefreshCount++;
+        if (symbols == null) unawaited(refreshPriorityIntelligenceIfStale());
+      }
       _setEngineActivity(
         da: 'Analyserer signaler & tjekker Stop-Loss / Take-Profit...',
         en: 'Analyzing signals & checking Stop-Loss / Take-Profit...',
