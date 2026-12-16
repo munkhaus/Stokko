@@ -54,6 +54,8 @@ class AiInvestorScreen extends StatelessWidget {
         final mm = evalTime.minute.toString().padLeft(2, '0');
         final ss = evalTime.second.toString().padLeft(2, '0');
 
+        final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+
         return Scaffold(
           appBar: AppBar(
             title: Text(isDa ? 'Min Agent' : 'My Agent'),
@@ -64,11 +66,23 @@ class AiInvestorScreen extends StatelessWidget {
                 onPressed: () =>
                     showAiAssistantTunerSheet(context, controller: controller),
               ),
-              TextButton(
-                onPressed: () =>
-                    showProfileSelectorSheet(context, controller: controller),
-                child: Text(l10n.strategySwitchModeCta),
-              ),
+              if (textScale < 1.55)
+                TextButton(
+                  onPressed: () => showProfileSelectorSheet(
+                    context,
+                    controller: controller,
+                  ),
+                  child: Text(l10n.strategySwitchModeCta),
+                )
+              else
+                IconButton(
+                  tooltip: l10n.strategySwitchModeCta,
+                  icon: const Icon(Icons.swap_horiz_rounded),
+                  onPressed: () => showProfileSelectorSheet(
+                    context,
+                    controller: controller,
+                  ),
+                ),
             ],
           ),
           body: ListView(

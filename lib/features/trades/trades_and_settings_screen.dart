@@ -8,6 +8,8 @@ import '../../core/services/live_market_client.dart';
 import '../../core/services/stokko_controller.dart';
 import '../../core/theme/stokko_theme.dart';
 import '../../l10n/app_localizations.dart';
+import '../../shared/widgets/trade_explanation_visuals.dart';
+import '../trade/stock_detail_sheet.dart';
 
 /// Tab 4: Simulated Trade Ledger, CSV Export, Fictional Wealth Controls & Free API Config.
 class TradesAndSettingsScreen extends StatefulWidget {
@@ -118,6 +120,9 @@ class _TradesAndSettingsScreenState extends State<TradesAndSettingsScreen> {
     final portfolio = widget.controller.portfolio;
     final currency = portfolio.baseCurrency;
     final trades = portfolio.trades;
+    final textScale = MediaQuery.textScalerOf(context).scale(1.0);
+    final requiredBuyScore =
+        widget.controller.aiAssistantStatus.requiredBuyScore;
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.navTrades)),
@@ -150,86 +155,110 @@ class _TradesAndSettingsScreenState extends State<TradesAndSettingsScreen> {
               final isBuy = t.side == TradeSide.buy;
               final sideColor =
                   isBuy ? StokkoColors.positive(b) : StokkoColors.negative(b);
-              return Padding(
-                padding: const EdgeInsetsDirectional.only(bottom: 8),
-                child: Card(
-                  child: Padding(
-                    padding: const EdgeInsetsDirectional.all(12),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Wrap(
-                                spacing: 6,
-                                runSpacing: 4,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                children: [
-                                  Text(
-                                    '${isBuy ? l10n.buyTab : l10n.sellTab} · ${t.symbol}',
-                                    style: theme.textTheme.titleMedium
-                                        ?.copyWith(color: sideColor),
-                                  ),
-                                  if (t.executedByAi)
-                                    Container(
-                                      padding:
-                                          const EdgeInsetsDirectional.symmetric(
-                                        horizontal: 7,
-                                        vertical: 2,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: scheme.primary
-                                            .withValues(alpha: 0.14),
-                                        borderRadius: BorderRadius.circular(6),
-                                      ),
-                                      child: Text(
-                                        '✦ ${l10n.aiTradeBadgeLabel}',
-                                        style: theme.textTheme.labelMedium
-                                            ?.copyWith(
-                                          color: scheme.primary,
-                                        ),
-                                      ),
-                                    ),
-                                ],
-                              ),
-                              Text(
-                                '${t.shares.toStringAsFixed(2)} ${l10n.sharesUnit} @ ${MoneyFormatter.format(t.executionPriceNativeMinor, t.nativeCurrency)}',
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: scheme.onSurfaceVariant,
-                                ),
-                              ),
-                              if (t.decisionRationale.isNotEmpty) ...[
-                                const SizedBox(height: 3),
-                                Text(
-                                  t.decisionRationale,
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: scheme.onSurfaceVariant,
-                                  ),
-                                ),
-                              ],
-                            ],
+              final leftInfo = Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        '${isBuy ? l10n.buyTab : l10n.sellTab} · ${t.symbol}',
+                        style: theme.textTheme.titleMedium
+                            ?.copyWith(color: sideColor),
+                      ),
+                      if (t.executedByAi)
+                        Container(
+                          padding: const EdgeInsetsDirectional.symmetric(
+                            horizontal: 7,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: scheme.primary.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            '✦ ${l10n.aiTradeBadgeLabel}',
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: scheme.primary,
+                            ),
                           ),
                         ),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
-                          children: [
-                            Text(
-                              MoneyFormatter.format(t.netBaseMinor, currency),
-                              style: theme.textTheme.titleMedium,
+                    ],
+                  ),
+                  Text(
+                    '${t.shares.toStringAsFixed(2)} ${l10n.sharesUnit} @ ${MoneyFormatter.format(t.executionPriceNativeMinor, t.nativeCurrency)}',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ],
+              );
+              final rightAmounts = Column(
+                crossAxisAlignment: textScale >= 1.5
+                    ? CrossAxisAlignment.start
+                    : CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    MoneyFormatter.format(t.netBaseMinor, currency),
+                    style: theme.textTheme.titleMedium,
+                  ),
+                  if (!isBuy)
+                    Text(
+                      '${l10n.realizedPnl}: ${MoneyFormatter.format(t.realizedPnlBaseMinor, currency, showSign: true)}',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: t.realizedPnlBaseMinor >= 0
+                            ? StokkoColors.positive(b)
+                            : StokkoColors.negative(b),
+                      ),
+                    ),
+                ],
+              );
+              return Padding(
+                padding: const EdgeInsetsDirectional.only(bottom: 10),
+                child: Card(
+                  child: InkWell(
+                    key: Key('trade_history_card_${t.id}'),
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: () => showTradeExplanationSheet(
+                      context,
+                      controller: widget.controller,
+                      trade: t,
+                      onOpenStockDetail: () => showStockDetailSheet(
+                        context,
+                        controller: widget.controller,
+                        symbol: t.symbol,
+                      ),
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsetsDirectional.all(12),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (textScale >= 1.5) ...[
+                            leftInfo,
+                            const SizedBox(height: 4),
+                            rightAmounts,
+                          ] else
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Expanded(child: leftInfo),
+                                const SizedBox(width: 8),
+                                rightAmounts,
+                              ],
                             ),
-                            if (!isBuy)
-                              Text(
-                                '${l10n.realizedPnl}: ${MoneyFormatter.format(t.realizedPnlBaseMinor, currency, showSign: true)}',
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: t.realizedPnlBaseMinor >= 0
-                                      ? StokkoColors.positive(b)
-                                      : StokkoColors.negative(b),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ],
+                          const SizedBox(height: 10),
+                          TradeScoreThresholdSlider.forExecutedTrade(
+                            trade: t,
+                            requiredBuyScore: requiredBuyScore,
+                            l10n: l10n,
+                            liveAssessment:
+                                widget.controller.assessments[t.symbol],
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),

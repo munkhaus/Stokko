@@ -313,5 +313,22 @@
   "homeSeeFullBrainCta": "Full log & details",
   "homePopularIdeasTitle": "Explore market ideas",
   "homeAvgBuyPriceLabel": "Avg buy price",
-  "aiBottomBarOpenLabel": "AI status"
+  "aiBottomBarOpenLabel": "AI status",
+  "tradeBuyRequirementLabel": "Buy bar",
+  "tradeSellThresholdLabel": "Sell bar",
+  "tradeAboveRequirementShort": "above bar",
+  "tradeBelowRequirementShort": "below bar",
+  "tradeMeetsRequirementShort": "meets bar",
+  "tradeBelowSellThresholdShort": "below sell bar",
+  "tradeSafetyNetTriggeredShort": "Safety net triggered",
+  "tradeRebalanceOrProfitShort": "Profit / rebalance",
+  "tradeManualOrderShort": "Manual trade",
+  "tradeExplainSheetTitle": "Why this trade?",
+  "tradeExplainTapHint": "Tap for visual breakdown",
+  "tradeExplainFactorsTitle": "Factor sliders (0–100)",
+  "tradeExplainOpenStockCta": "Open stock & price chart",
+  "tradeHorizonAtExecutionLabel": "Horizon at trade",
+  "tradeWaitOpenMarketReason": "Above bar — waiting for open exchange, weight cap, or free cash",
+  "tradeHeldBackByLabel": "Held below bar by",
+  "tradeLiftedByLabel": "Lifted above bar by"
 }

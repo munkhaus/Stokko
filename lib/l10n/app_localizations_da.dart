@@ -1006,4 +1006,56 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get aiBottomBarOpenLabel => 'AI-status';
+
+  @override
+  String get tradeBuyRequirementLabel => 'Købskrav';
+
+  @override
+  String get tradeSellThresholdLabel => 'Salgsgrænse';
+
+  @override
+  String get tradeAboveRequirementShort => 'over kravet';
+
+  @override
+  String get tradeBelowRequirementShort => 'under kravet';
+
+  @override
+  String get tradeMeetsRequirementShort => 'opfylder kravet';
+
+  @override
+  String get tradeBelowSellThresholdShort => 'under grænsen';
+
+  @override
+  String get tradeSafetyNetTriggeredShort => 'Sikkerhedsnet udløst';
+
+  @override
+  String get tradeRebalanceOrProfitShort => 'Gevinst / tilpasning';
+
+  @override
+  String get tradeManualOrderShort => 'Manuel handel';
+
+  @override
+  String get tradeExplainSheetTitle => 'Hvorfor denne handel?';
+
+  @override
+  String get tradeExplainTapHint => 'Tryk for visuel forklaring';
+
+  @override
+  String get tradeExplainFactorsTitle => 'Faktor-sliders (0–100)';
+
+  @override
+  String get tradeExplainOpenStockCta => 'Åbn aktie & kursgraf';
+
+  @override
+  String get tradeHorizonAtExecutionLabel => 'Tidsperspektiv ved handel';
+
+  @override
+  String get tradeWaitOpenMarketReason =>
+      'Over kravet — afventer åben børs, målvægt eller fri kontantpulje';
+
+  @override
+  String get tradeHeldBackByLabel => 'Holdes under kravet af';
+
+  @override
+  String get tradeLiftedByLabel => 'Løftes over kravet af';
 }

@@ -313,5 +313,22 @@
   "homeSeeFullBrainCta": "Se log & detaljer",
   "homePopularIdeasTitle": "Udforsk idéer i markedet",
   "homeAvgBuyPriceLabel": "Købt i snit for",
-  "aiBottomBarOpenLabel": "AI-status"
+  "aiBottomBarOpenLabel": "AI-status",
+  "tradeBuyRequirementLabel": "Købskrav",
+  "tradeSellThresholdLabel": "Salgsgrænse",
+  "tradeAboveRequirementShort": "over kravet",
+  "tradeBelowRequirementShort": "under kravet",
+  "tradeMeetsRequirementShort": "opfylder kravet",
+  "tradeBelowSellThresholdShort": "under grænsen",
+  "tradeSafetyNetTriggeredShort": "Sikkerhedsnet udløst",
+  "tradeRebalanceOrProfitShort": "Gevinst / tilpasning",
+  "tradeManualOrderShort": "Manuel handel",
+  "tradeExplainSheetTitle": "Hvorfor denne handel?",
+  "tradeExplainTapHint": "Tryk for visuel forklaring",
+  "tradeExplainFactorsTitle": "Faktor-sliders (0–100)",
+  "tradeExplainOpenStockCta": "Åbn aktie & kursgraf",
+  "tradeHorizonAtExecutionLabel": "Tidsperspektiv ved handel",
+  "tradeWaitOpenMarketReason": "Over kravet — afventer åben børs, målvægt eller fri kontantpulje",
+  "tradeHeldBackByLabel": "Holdes under kravet af",
+  "tradeLiftedByLabel": "Løftes over kravet af"
 }

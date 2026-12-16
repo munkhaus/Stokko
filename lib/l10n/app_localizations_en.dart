@@ -1004,4 +1004,56 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aiBottomBarOpenLabel => 'AI status';
+
+  @override
+  String get tradeBuyRequirementLabel => 'Buy bar';
+
+  @override
+  String get tradeSellThresholdLabel => 'Sell bar';
+
+  @override
+  String get tradeAboveRequirementShort => 'above bar';
+
+  @override
+  String get tradeBelowRequirementShort => 'below bar';
+
+  @override
+  String get tradeMeetsRequirementShort => 'meets bar';
+
+  @override
+  String get tradeBelowSellThresholdShort => 'below sell bar';
+
+  @override
+  String get tradeSafetyNetTriggeredShort => 'Safety net triggered';
+
+  @override
+  String get tradeRebalanceOrProfitShort => 'Profit / rebalance';
+
+  @override
+  String get tradeManualOrderShort => 'Manual trade';
+
+  @override
+  String get tradeExplainSheetTitle => 'Why this trade?';
+
+  @override
+  String get tradeExplainTapHint => 'Tap for visual breakdown';
+
+  @override
+  String get tradeExplainFactorsTitle => 'Factor sliders (0–100)';
+
+  @override
+  String get tradeExplainOpenStockCta => 'Open stock & price chart';
+
+  @override
+  String get tradeHorizonAtExecutionLabel => 'Horizon at trade';
+
+  @override
+  String get tradeWaitOpenMarketReason =>
+      'Above bar — waiting for open exchange, weight cap, or free cash';
+
+  @override
+  String get tradeHeldBackByLabel => 'Held below bar by';
+
+  @override
+  String get tradeLiftedByLabel => 'Lifted above bar by';
 }
