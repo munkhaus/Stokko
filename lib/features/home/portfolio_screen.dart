@@ -456,8 +456,10 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
                   l10n.homeRecentActivityTitle,
                   style: theme.textTheme.titleLarge,
                 ),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
+                Wrap(
+                  spacing: 4,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     if (controller.canUndoLastTrade)
                       TextButton(

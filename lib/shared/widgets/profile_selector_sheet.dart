@@ -16,6 +16,7 @@ abstract final class ProfileUiHelper {
   static String title(AppLocalizations l10n, InvestmentProfileType t) =>
       switch (t) {
         InvestmentProfileType.localAiDynamic => l10n.profileLocalAiTitle,
+        InvestmentProfileType.offensiveTrader => l10n.profileOffensiveTitle,
         InvestmentProfileType.conservative => l10n.profileConservativeTitle,
         InvestmentProfileType.balanced => l10n.profileBalancedTitle,
         InvestmentProfileType.growthMomentum => l10n.profileGrowthTitle,
@@ -26,6 +27,7 @@ abstract final class ProfileUiHelper {
   static String description(AppLocalizations l10n, InvestmentProfileType t) =>
       switch (t) {
         InvestmentProfileType.localAiDynamic => l10n.profileLocalAiDesc,
+        InvestmentProfileType.offensiveTrader => l10n.profileOffensiveDesc,
         InvestmentProfileType.conservative => l10n.profileConservativeDesc,
         InvestmentProfileType.balanced => l10n.profileBalancedDesc,
         InvestmentProfileType.growthMomentum => l10n.profileGrowthDesc,
@@ -35,6 +37,8 @@ abstract final class ProfileUiHelper {
 
   static IconData icon(InvestmentProfileType t) => switch (t) {
         InvestmentProfileType.localAiDynamic => Icons.auto_awesome_rounded,
+        InvestmentProfileType.offensiveTrader =>
+          Icons.local_fire_department_outlined,
         InvestmentProfileType.conservative => Icons.shield_outlined,
         InvestmentProfileType.balanced => Icons.balance_rounded,
         InvestmentProfileType.growthMomentum => Icons.rocket_launch_outlined,

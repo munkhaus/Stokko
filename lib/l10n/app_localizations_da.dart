@@ -1058,4 +1058,21 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get tradeLiftedByLabel => 'Løftes over kravet af';
+
+  @override
+  String get profileOffensiveTitle => 'Offensiv Trader';
+
+  @override
+  String get profileOffensiveDesc =>
+      '95% aktivt budget, købskrav 54 & aktiv rotation · Tvungent -6% Stop-Loss / +14% Take-Profit og maks. 20% pr. aktie.';
+
+  @override
+  String get offensiveRulesNote =>
+      'Offensiv-beskyttelse: Tvungent -6% SL / +14% TP (>1:2), maks. 20% pr. aktie, blokering ved regnskabs-/nyhedsrisiko og -3,5% dagligt tabsstop.';
+
+  @override
+  String get safetyNetActiveGuardLabel => 'Aktiv (-6% / +14%)';
+
+  @override
+  String get homeActiveHuntChipLabel => 'Aktiv Jagt (-6% / +14%)';
 }

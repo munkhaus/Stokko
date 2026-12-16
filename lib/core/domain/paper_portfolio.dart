@@ -6,14 +6,15 @@ import 'ai_assistant_tuning.dart';
 import 'ai_learning_loop.dart';
 import 'broker_fee_model.dart';
 import 'currency.dart';
-import 'day_trading_engine.dart';
 import 'investment_profile.dart';
 import 'signal_engine.dart';
 import 'stock_quote.dart';
 import 'trade_record.dart';
+import 'wealth_plan_builder.dart';
 
 export 'ai_assistant_tuning.dart';
 export 'trade_record.dart';
+export 'wealth_plan_builder.dart';
 
 /// Simulated open holding tracked with exact minor-unit GAK cost basis
 /// and optional automatic Stop-Loss / Take-Profit guardrails.
@@ -734,8 +735,8 @@ abstract final class PaperTradingEngine {
   }
 
   /// Generates ranked simulated Buy/Sell suggestions to maximize expected wealth
-  /// over [state.horizon] while respecting the active profile's concentration cap
-  /// and minimum cash reserve floor.
+  /// over [state.horizon] while respecting concentration caps, cash floors,
+  /// mandatory risk-flag guards, and active opportunity rotation.
   static List<WealthActionSuggestion> buildWealthPlan({
     required PaperPortfolioState state,
     required Map<String, StockQuote> quotes,
@@ -744,193 +745,16 @@ abstract final class PaperTradingEngine {
     InvestmentProfileConfig? profileConfig,
     int maxActions = 5,
     DateTime? nowUtc,
-  }) {
-    final totalWealth = state.totalWealthMinor(quotes, fx);
-    if (totalWealth <= 0) return const <WealthActionSuggestion>[];
-    final profile = profileConfig ??
-        state.tuning
-            .applyTo(InvestmentProfileConfig.forStatic(state.profileType));
-
-    final suggestions = <WealthActionSuggestion>[];
-    final minCashFloorMinor =
-        (totalWealth * (profile.minCashReservePct / 100.0)).round();
-    var deployableCash = math.max(0, state.cashMinor - minCashFloorMinor);
-
-    // 1. Check existing holdings for Trim / Sell signals or over-concentration.
-    for (final pos in state.positions.values) {
-      // Respect Roborock/Monzo-style locked holdings: never sell or trim locked stocks.
-      if (state.tuning.lockedSymbols.contains(pos.symbol)) continue;
-      final q = quotes[pos.symbol];
-      final a = assessments[pos.symbol];
-      if (q == null || a == null) continue;
-      final liveBase = fx.convertMinor(q.priceMinor, q.currency, state.baseCurrency);
-      if (liveBase <= 0) continue;
-      final currentVal = pos.marketValueBaseMinor(liveBase);
-      final currentWeight = (currentVal / totalWealth) * 100.0;
-
-      if (a.stance == SignalStance.sell ||
-          a.stance == SignalStance.trim ||
-          currentWeight > a.targetAllocationPct + 5.0) {
-        final targetVal = (totalWealth * (a.targetAllocationPct / 100.0)).round();
-        final excessMinor = math.max(0, currentVal - targetVal);
-        if (excessMinor >= liveBase * 0.25) {
-          final sharesToSell = math.min(
-            pos.shares,
-            double.parse((excessMinor / liveBase).toStringAsFixed(2)),
-          );
-          if (sharesToSell > 0) {
-            final grossSellMinor = (sharesToSell * liveBase).round();
-            final sellFeeMinor = calculateTradeFeeMinor(
-              grossBaseMinor: grossSellMinor,
-              quote: q,
-              baseCurrency: state.baseCurrency,
-              side: TradeSide.sell,
-              feeEnabled: state.feeEnabled,
-            );
-            final sellFeePct = grossSellMinor > 0
-                ? (sellFeeMinor / grossSellMinor) * 100.0
-                : 0.0;
-            // Skip tiny non-urgent trims where fees eat > 2.0% of the trade.
-            if (a.stance != SignalStance.sell &&
-                state.feeEnabled &&
-                sellFeePct > 2.0) {
-              continue;
-            }
-            suggestions.add(
-              WealthActionSuggestion(
-                symbol: pos.symbol,
-                side: TradeSide.sell,
-                suggestedAmountBaseMinor: grossSellMinor,
-                suggestedShares: sharesToSell,
-                signalScore: a.score,
-                stance: a.stance,
-                currentWeightPct: double.parse(currentWeight.toStringAsFixed(1)),
-                targetWeightPct: a.targetAllocationPct,
-              ),
-            );
-          }
-        }
-      }
-    }
-
-    // Day Trading daily loss limit halt (-3.0%) or Sleep-Safe drop guard: stop new buys.
-    final isDayTrading = state.profileType == InvestmentProfileType.dayTrading;
-    final todayPct = state.todayChangePct(quotes, fx);
-    if (isDayTrading && todayPct <= DayTradingEngine.dailyLossLimitPct) {
-      return suggestions.take(maxActions).toList(growable: false);
-    }
-    if (state.tuning.pauseOnMarketDrop &&
-        todayPct <= -state.tuning.sleepSafeDailyDropPct) {
-      return suggestions.take(maxActions).toList(growable: false);
-    }
-
-    // 2. Rank top Buy / Strong Buy candidates meeting the profile + learned threshold.
-    final evalUtc = nowUtc ?? DateTime.now().toUtc();
-    final requireOpenMarkets =
-        state.tuning.effectiveOnlyOpenMarkets(state.profileType);
-    final effectiveMinBuyScore =
-        profile.minBuyScoreThreshold + state.learningState.buyThresholdOffset;
-    int tasteAdjustedRank(StockSignalAssessment a) {
-      final q = quotes[a.symbol];
-      if (q == null) return a.score;
-      return switch (state.tuning.tasteFocus) {
-        AiTasteFocus.balanced => a.score,
-        AiTasteFocus.dividend =>
-          a.score + (q.dividendYieldPct >= 2.0 ? 5 : 0),
-        AiTasteFocus.steadyGiants =>
-          a.score + (q.peRatio > 0 && q.peRatio <= 26 ? 4 : 0),
-        AiTasteFocus.growth =>
-          a.score + (q.revenueGrowthPct >= 10.0 ? 5 : 0),
-      };
-    }
-
-    final buyCandidates = assessments.values
-        .where((a) {
-          final q = quotes[a.symbol];
-          if (q == null) return false;
-          if (state.tuning.blockedCategories.contains(q.category)) return false;
-          if (state.tuning.blockedSymbols.contains(a.symbol)) return false;
-          return a.score >= effectiveMinBuyScore &&
-              (a.stance == SignalStance.strongBuy ||
-                  a.stance == SignalStance.buy);
-        })
-        .toList()
-      ..sort((a, b) => tasteAdjustedRank(b).compareTo(tasteAdjustedRank(a)));
-
-    for (final a in buyCandidates) {
-      if (deployableCash <= minFeeMinorFor(state.baseCurrency) * 4) break;
-      final q = quotes[a.symbol];
-      if (q == null) continue;
-      if (requireOpenMarkets && !q.isMarketOpenAt(evalUtc)) continue;
-      final liveBase = fx.convertMinor(q.priceMinor, q.currency, state.baseCurrency);
-      if (liveBase <= 0) continue;
-
-      final existing = state.positions[a.symbol];
-      final currentVal =
-          existing == null ? 0 : existing.marketValueBaseMinor(liveBase);
-      final currentWeight = (currentVal / totalWealth) * 100.0;
-      if (currentWeight >= a.targetAllocationPct - 1.5) continue;
-
-      final targetVal = (totalWealth * (a.targetAllocationPct / 100.0)).round();
-      final gapMinor = math.max(0, targetVal - currentVal);
-      final estFeeMinor = calculateTradeFeeMinor(
-        grossBaseMinor: math.min(gapMinor, deployableCash),
-        quote: q,
-        baseCurrency: state.baseCurrency,
-        side: TradeSide.buy,
-        feeEnabled: state.feeEnabled,
+  }) =>
+      WealthPlanBuilder.build(
+        state: state,
+        quotes: quotes,
+        assessments: assessments,
+        fx: fx,
+        profileConfig: profileConfig,
+        maxActions: maxActions,
+        nowUtc: nowUtc,
       );
-      final budgetMinor =
-          math.min(gapMinor, math.max(0, deployableCash - estFeeMinor));
-      if (budgetMinor < liveBase * 0.25) continue;
-
-      final sharesToBuy =
-          double.parse((budgetMinor / liveBase).toStringAsFixed(2));
-      if (sharesToBuy <= 0) continue;
-
-      final grossBuyMinor = (sharesToBuy * liveBase).round();
-      final buyFeeMinor = calculateTradeFeeMinor(
-        grossBaseMinor: grossBuyMinor,
-        quote: q,
-        baseCurrency: state.baseCurrency,
-        side: TradeSide.buy,
-        feeEnabled: state.feeEnabled,
-      );
-      if (state.feeEnabled && grossBuyMinor > 0) {
-        final oneWayFeePct = (buyFeeMinor / grossBuyMinor) * 100.0;
-        final roundTripPct = roundTripFeeDragPct(
-          tradeValueBaseMinor: grossBuyMinor,
-          quote: q,
-          baseCurrency: state.baseCurrency,
-          feeEnabled: true,
-        );
-        // Fee-aware hurdle: skip micro-orders (>1.5% 1-way fee) or trades
-        // whose expected horizon upside does not clear round-trip fees + 1.0%.
-        if (oneWayFeePct > 1.5 ||
-            a.expectedHorizonReturnPct <= roundTripPct + 1.0) {
-          continue;
-        }
-      }
-
-      final spent = grossBuyMinor + buyFeeMinor;
-      deployableCash = math.max(0, deployableCash - spent);
-
-      suggestions.add(
-        WealthActionSuggestion(
-          symbol: a.symbol,
-          side: TradeSide.buy,
-          suggestedAmountBaseMinor: grossBuyMinor,
-          suggestedShares: sharesToBuy,
-          signalScore: a.score,
-          stance: a.stance,
-          currentWeightPct: double.parse(currentWeight.toStringAsFixed(1)),
-          targetWeightPct: a.targetAllocationPct,
-        ),
-      );
-    }
-
-    return suggestions.take(maxActions).toList(growable: false);
-  }
 
   /// Evaluates open holdings with active Stop-Loss or Take-Profit guardrails
   /// against live quotes, automatically executing full simulated sells when

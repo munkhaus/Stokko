@@ -262,10 +262,30 @@ abstract final class QuantitativeSignalEngine {
       weightedSum += f.score * effWeight;
       totalWeight += effWeight;
     }
-    // Apply profile-specific tilts (volatility penalty, momentum & valuation bias).
-    final volAdj = (24.0 - volPct) * 0.25 * (profile.volatilityPenaltyWeight - 1.0);
-    final momAdj = (mom60Pct.clamp(-25.0, 25.0) / 25.0) * profile.momentumTilt * 0.45;
-    final valAdj = (quote.peRatio < 22 ? 1.0 : -0.6) * profile.valuationTilt * 0.4;
+    // Apply profile-specific tilts (volatility penalty, asymmetric momentum + oversold quality bounce, valuation bias).
+    final volAdj =
+        (24.0 - volPct) * 0.25 * (profile.volatilityPenaltyWeight - 1.0);
+    final hasFundamentalOrNewsRisk =
+        riskFlags.contains(SignalRiskFlag.valueTrapDivergence) ||
+            riskFlags.contains(SignalRiskFlag.marginCompression) ||
+            riskFlags.contains(SignalRiskFlag.structuralNewsRisk);
+    final double momAdj;
+    if (mom60Pct >= 0 || profile.momentumTilt <= 0) {
+      momAdj =
+          (mom60Pct.clamp(-25.0, 25.0) / 25.0) * profile.momentumTilt * 0.45;
+    } else {
+      // Avoid inverting higher risk levels during broad pullbacks: soften negative
+      // momentum drag and reward oversold quality setups (RSI <= 40 with clean fundamentals).
+      final pullbackDrag =
+          (mom60Pct.clamp(-25.0, 0.0) / 25.0) * profile.momentumTilt * 0.14;
+      final oversoldBounceBonus = (!hasFundamentalOrNewsRisk && rsi <= 40.0)
+          ? ((40.0 - rsi) / 14.0).clamp(0.0, 1.0) *
+              (profile.momentumTilt * 0.42)
+          : 0.0;
+      momAdj = pullbackDrag + oversoldBounceBonus;
+    }
+    final valAdj =
+        (quote.peRatio < 22 ? 1.0 : -0.6) * profile.valuationTilt * 0.4;
     // Dampen trailing-valuation euphoria when price action strongly disagrees.
     final divergencePenalty = hasValueTrapDivergence ? -7.0 : 0.0;
     final rawScore = totalWeight > 0 ? (weightedSum / totalWeight) : 50.0;
@@ -304,29 +324,45 @@ abstract final class QuantitativeSignalEngine {
                 divergenceConfidencePenalty)
             .clamp(35, 95);
 
-    // Target portfolio allocation respects profile max weight and FRED macro fear.
+    // Target portfolio allocation respects profile max weight and FRED macro fear,
+    // without over-shrinking capital when the user explicitly selects a proactive profile.
+    final isProactiveProfile =
+        profile.type == InvestmentProfileType.offensiveTrader ||
+            profile.volatilityPenaltyWeight <= 0.85;
+    final macroSizing = isProactiveProfile
+        ? math.max(0.86, activeMacro.riskSizingMultiplier)
+        : activeMacro.riskSizingMultiplier;
     final riskMultiplier = switch (riskLevel) {
           RiskLevel.low => 1.0,
-          RiskLevel.medium => 0.85,
-          RiskLevel.high => 0.65,
+          RiskLevel.medium => isProactiveProfile ? 0.92 : 0.85,
+          RiskLevel.high => isProactiveProfile ? 0.78 : 0.65,
         } *
-        activeMacro.riskSizingMultiplier;
-    final rawTargetPct = switch (stance) {
-      SignalStance.strongBuy => profile.maxSinglePositionPct * riskMultiplier,
-      SignalStance.buy => (profile.maxSinglePositionPct * 0.68) * riskMultiplier,
-      SignalStance.hold => (profile.maxSinglePositionPct * 0.36) * riskMultiplier,
-      SignalStance.trim => (profile.maxSinglePositionPct * 0.18) * riskMultiplier,
-      SignalStance.sell => 0.0,
-    };
+        macroSizing;
+    final double convictionScale;
+    if (stance == SignalStance.strongBuy) {
+      convictionScale = 1.0;
+    } else if (stance == SignalStance.buy) {
+      convictionScale = 0.82;
+    } else if (score >= 52) {
+      convictionScale = 0.58;
+    } else if (stance == SignalStance.hold) {
+      convictionScale = 0.36;
+    } else if (stance == SignalStance.trim) {
+      convictionScale = 0.18;
+    } else {
+      convictionScale = 0.0;
+    }
+    final rawTargetPct =
+        profile.maxSinglePositionPct * convictionScale * riskMultiplier;
     final targetAllocationPct =
         rawTargetPct.clamp(0.0, profile.maxSinglePositionPct);
 
     final horizonScale = switch (horizon) {
-      InvestmentHorizon.shortTerm => 0.14,
-      InvestmentHorizon.mediumTerm => 0.32,
+      InvestmentHorizon.shortTerm => 0.26,
+      InvestmentHorizon.mediumTerm => 0.36,
       InvestmentHorizon.longTerm => 0.65,
     };
-    final expectedReturn = ((score - 48.0) * horizonScale);
+    final expectedReturn = ((score - 45.0) * horizonScale);
 
     return StockSignalAssessment(
       symbol: quote.symbol,

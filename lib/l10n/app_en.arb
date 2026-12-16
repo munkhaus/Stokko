@@ -330,5 +330,10 @@
   "tradeHorizonAtExecutionLabel": "Horizon at trade",
   "tradeWaitOpenMarketReason": "Above bar — waiting for open exchange, weight cap, or free cash",
   "tradeHeldBackByLabel": "Held below bar by",
-  "tradeLiftedByLabel": "Lifted above bar by"
+  "tradeLiftedByLabel": "Lifted above bar by",
+  "profileOffensiveTitle": "Offensive Trader",
+  "profileOffensiveDesc": "95% active budget, buy bar 54 & active rotation · Mandatory -6% Stop-Loss / +14% Take-Profit and max 20% per stock.",
+  "offensiveRulesNote": "Offensive guardrails: Mandatory -6% SL / +14% TP (>1:2), max 20% per stock, blocked on accounting/news risk flags, and -3.5% daily loss halt.",
+  "safetyNetActiveGuardLabel": "Active (-6% / +14%)",
+  "homeActiveHuntChipLabel": "Active Hunt (-6% / +14%)"
 }

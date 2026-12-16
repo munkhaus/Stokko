@@ -1056,4 +1056,21 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get tradeLiftedByLabel => 'Lifted above bar by';
+
+  @override
+  String get profileOffensiveTitle => 'Offensive Trader';
+
+  @override
+  String get profileOffensiveDesc =>
+      '95% active budget, buy bar 54 & active rotation · Mandatory -6% Stop-Loss / +14% Take-Profit and max 20% per stock.';
+
+  @override
+  String get offensiveRulesNote =>
+      'Offensive guardrails: Mandatory -6% SL / +14% TP (>1:2), max 20% per stock, blocked on accounting/news risk flags, and -3.5% daily loss halt.';
+
+  @override
+  String get safetyNetActiveGuardLabel => 'Active (-6% / +14%)';
+
+  @override
+  String get homeActiveHuntChipLabel => 'Active Hunt (-6% / +14%)';
 }

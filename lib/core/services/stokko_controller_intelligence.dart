@@ -3,7 +3,8 @@ part of 'stokko_controller.dart';
 /// AI autopilot, on-device MediaPipe news LLM, and live ticker lookup methods
 /// split from [StokkoController] to stay under the 1,000-LOC file ratchet.
 extension StokkoControllerIntelligence on StokkoController {
-  /// Toggles automatic execution on live refresh cycles (Running vs. Paused).
+  /// Toggles automatic execution on live refresh cycles (Running vs. Paused)
+  /// and immediately executes any ready suggestions when enabled.
   Future<void> setAiAutoTradeEnabled(bool enabled) async {
     if (_portfolio.aiAutoTradeEnabled == enabled) return;
     final syncedMode = enabled
@@ -15,15 +16,20 @@ extension StokkoControllerIntelligence on StokkoController {
       aiAutoTradeEnabled: enabled,
       tuning: _portfolio.tuning.copyWith(autonomyMode: syncedMode),
     );
+    _recomputeSignals();
     _appendReasoning(
       category: enabled ? 'analysis' : 'pause',
       messageDa: enabled
-          ? 'Auto-pilot startet: Udfører automatisk godkendte regler ved hver 60s live-opdatering.'
+          ? 'Auto-pilot startet: Udfører klarlagte handler straks og ved hver live-opdatering.'
           : 'Auto-pilot sat på pause: Analyserer fortsat live, men handler kun ved manuelt tryk.',
       messageEn: enabled
-          ? 'Auto-pilot started: Automatically executes rules on every 60s live refresh.'
+          ? 'Auto-pilot started: Executes ready trades immediately and on every live refresh.'
           : 'Auto-pilot paused: Continues live analysis, but trades only on manual tap.',
     );
+    if (enabled && _wealthPlan.isNotEmpty) {
+      await executeWealthPlan();
+      return;
+    }
     _notify();
     await _persist();
   }

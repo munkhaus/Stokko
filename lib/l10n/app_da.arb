@@ -330,5 +330,10 @@
   "tradeHorizonAtExecutionLabel": "Tidsperspektiv ved handel",
   "tradeWaitOpenMarketReason": "Over kravet — afventer åben børs, målvægt eller fri kontantpulje",
   "tradeHeldBackByLabel": "Holdes under kravet af",
-  "tradeLiftedByLabel": "Løftes over kravet af"
+  "tradeLiftedByLabel": "Løftes over kravet af",
+  "profileOffensiveTitle": "Offensiv Trader",
+  "profileOffensiveDesc": "95% aktivt budget, købskrav 54 & aktiv rotation · Tvungent -6% Stop-Loss / +14% Take-Profit og maks. 20% pr. aktie.",
+  "offensiveRulesNote": "Offensiv-beskyttelse: Tvungent -6% SL / +14% TP (>1:2), maks. 20% pr. aktie, blokering ved regnskabs-/nyhedsrisiko og -3,5% dagligt tabsstop.",
+  "safetyNetActiveGuardLabel": "Aktiv (-6% / +14%)",
+  "homeActiveHuntChipLabel": "Aktiv Jagt (-6% / +14%)"
 }

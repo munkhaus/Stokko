@@ -17,10 +17,10 @@ import 'stock_quote.dart';
 
 /// Consumer-friendly automatic Stop-Loss / Take-Profit safety net presets.
 enum AiSafetyNetPreset {
-  /// Uses profile default (-2% / +4% in Day Trading, off otherwise).
+  /// Uses profile default (-2%/+4% in Day Trading, -6%/+14% in Offensiv/Risk>=4, off otherwise).
   auto,
 
-  /// No automatic Stop-Loss / Take-Profit guardrails on new buys.
+  /// No automatic Stop-Loss / Take-Profit (overridden to -6%/+14% on Offensiv Trader).
   off,
 
   /// Wide room for fluctuations (-12% Stop-Loss / +25% Take-Profit).
@@ -28,6 +28,9 @@ enum AiSafetyNetPreset {
 
   /// Balanced downside & upside triggers (-8% Stop-Loss / +18% Take-Profit).
   standard,
+
+  /// Responsible offensive guardrails (-6% Stop-Loss / +14% Take-Profit, >1:2.3 R:R).
+  activeGuard,
 
   /// Tight downside protection (-4% Stop-Loss / +10% Take-Profit).
   tight,
@@ -55,6 +58,9 @@ enum AiDriveMode {
 
   /// Faster growth: higher risk & tempo, larger active budget.
   growth,
+
+  /// Proactive responsible hunting: high activity, max 20% per stock, mandatory -6% SL / +14% TP.
+  activeHunt,
 
   /// Storm shield: ultra-defensive, tight stop-loss, high locked cash pot.
   shield,
@@ -170,6 +176,11 @@ class AiAssistantTuning {
     if (safetyNet == AiSafetyNetPreset.tight && riskLevel <= 2) {
       return AiDriveMode.shield;
     }
+    if (riskLevel >= 5 &&
+        activityTempo >= 5 &&
+        safetyNet == AiSafetyNetPreset.activeGuard) {
+      return AiDriveMode.activeHunt;
+    }
     if (riskLevel <= 2) return AiDriveMode.safeSavings;
     if (riskLevel >= 4) return AiDriveMode.growth;
     return AiDriveMode.allround;
@@ -213,6 +224,16 @@ class AiAssistantTuning {
           clearCustomCashBuffer: true,
           clearCustomMaxPosition: true,
         ),
+      AiDriveMode.activeHunt => base.copyWith(
+          riskLevel: 5,
+          activityTempo: 5,
+          safetyNet: AiSafetyNetPreset.activeGuard,
+          agentBudgetPct: 95.0,
+          customMaxPositionPct: 20.0,
+          sleepSafeDailyDropPct: 3.5,
+          pauseOnMarketDrop: true,
+          clearCustomCashBuffer: true,
+        ),
       AiDriveMode.shield => base.copyWith(
           riskLevel: 1,
           activityTempo: 1,
@@ -227,7 +248,8 @@ class AiAssistantTuning {
   }
 
   /// Applies user dials deterministically to [base] while strictly preserving
-  /// baseline values when [isDefault] is true and enforcing the <= 25% cap.
+  /// baseline values when [isDefault] is true and enforcing the <= 25% cap
+  /// (and <= 20% responsible single-stock cap on [InvestmentProfileType.offensiveTrader]).
   InvestmentProfileConfig applyTo(InvestmentProfileConfig base) {
     final clampedRisk = riskLevel.clamp(1, 5);
     final clampedTempo = activityTempo.clamp(1, 5);
@@ -248,23 +270,26 @@ class AiAssistantTuning {
     final momTilt =
         (base.momentumTilt + (riskDelta * 3.5)).clamp(-12.0, 12.0);
     final valTilt =
-        (base.valuationTilt - (riskDelta * 2.5)).clamp(-10.0, 12.0);
+        (base.valuationTilt - (riskDelta * 1.5)).clamp(-6.0, 12.0);
 
     final nudgedCash =
         (base.minCashReservePct - (riskDelta * 4.0)).clamp(0.0, 50.0);
+    final profileHardMax = base.type == InvestmentProfileType.offensiveTrader
+        ? 20.0
+        : QuantitativeSignalEngine.maxSinglePositionWeightPct;
     final nudgedMaxPos = (base.maxSinglePositionPct + (riskDelta * 2.0)).clamp(
       8.0,
-      QuantitativeSignalEngine.maxSinglePositionWeightPct,
+      profileHardMax,
     );
 
     final baseCash = (customCashBufferPct ?? nudgedCash).clamp(0.0, 50.0);
     final resolvedCash = math.max(baseCash, lockedFloor).clamp(0.0, 80.0);
     final resolvedMaxPos = (customMaxPositionPct ?? nudgedMaxPos).clamp(
       8.0,
-      QuantitativeSignalEngine.maxSinglePositionWeightPct,
+      profileHardMax,
     );
     final resolvedMinScore =
-        (base.minBuyScoreThreshold - (tempoDelta * 4)).clamp(48, 78);
+        (base.minBuyScoreThreshold - (tempoDelta * 4)).clamp(50, 78);
 
     return InvestmentProfileConfig(
       type: base.type,
@@ -279,21 +304,28 @@ class AiAssistantTuning {
     );
   }
 
-  /// Resolves Stop-Loss and Take-Profit percentages for new buys, or null when off.
+  /// Resolves Stop-Loss and Take-Profit percentages for new buys.
+  /// Enforces mandatory -6% SL / +14% TP guardrails on [InvestmentProfileType.offensiveTrader]
+  /// and automatically enables -6% / +14% when [safetyNet] is `auto` and [riskLevel] >= 4.
   ({double stopLossPct, double takeProfitPct})? resolvedGuardrailPcts(
     InvestmentProfileType profileType,
   ) {
+    final isOffensive = profileType == InvestmentProfileType.offensiveTrader;
     return switch (safetyNet) {
-      AiSafetyNetPreset.off => null,
+      AiSafetyNetPreset.off =>
+        isOffensive ? (stopLossPct: 6.0, takeProfitPct: 14.0) : null,
       AiSafetyNetPreset.gentle => (stopLossPct: 12.0, takeProfitPct: 25.0),
       AiSafetyNetPreset.standard => (stopLossPct: 8.0, takeProfitPct: 18.0),
+      AiSafetyNetPreset.activeGuard => (stopLossPct: 6.0, takeProfitPct: 14.0),
       AiSafetyNetPreset.tight => (stopLossPct: 4.0, takeProfitPct: 10.0),
       AiSafetyNetPreset.auto => profileType == InvestmentProfileType.dayTrading
           ? (
               stopLossPct: DayTradingEngine.stopLossPct,
               takeProfitPct: DayTradingEngine.takeProfitPct,
             )
-          : null,
+          : (isOffensive || riskLevel >= 4)
+              ? (stopLossPct: 6.0, takeProfitPct: 14.0)
+              : null,
     };
   }
 
@@ -523,8 +555,9 @@ abstract final class AiAssistantDiagnostics {
           .where(
             (a) =>
                 a.score >= effectiveMinBuyScore &&
-                (a.stance == SignalStance.strongBuy ||
-                    a.stance == SignalStance.buy),
+                a.score >= 52 &&
+                a.stance != SignalStance.trim &&
+                a.stance != SignalStance.sell,
           )
           .toList(growable: false);
 
@@ -838,6 +871,7 @@ abstract final class AgentCockpitCalculator {
         totalStocks > 0 ? (protectedStocksMinor / totalStocks) : 1.0;
     final safetyNetBonus = switch (tuning.safetyNet) {
       AiSafetyNetPreset.tight => 24,
+      AiSafetyNetPreset.activeGuard => 21,
       AiSafetyNetPreset.standard => 18,
       AiSafetyNetPreset.gentle => 10,
       AiSafetyNetPreset.auto => 12,

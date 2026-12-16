@@ -2083,6 +2083,36 @@ abstract class AppLocalizations {
   /// In da, this message translates to:
   /// **'Løftes over kravet af'**
   String get tradeLiftedByLabel;
+
+  /// No description provided for @profileOffensiveTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Offensiv Trader'**
+  String get profileOffensiveTitle;
+
+  /// No description provided for @profileOffensiveDesc.
+  ///
+  /// In da, this message translates to:
+  /// **'95% aktivt budget, købskrav 54 & aktiv rotation · Tvungent -6% Stop-Loss / +14% Take-Profit og maks. 20% pr. aktie.'**
+  String get profileOffensiveDesc;
+
+  /// No description provided for @offensiveRulesNote.
+  ///
+  /// In da, this message translates to:
+  /// **'Offensiv-beskyttelse: Tvungent -6% SL / +14% TP (>1:2), maks. 20% pr. aktie, blokering ved regnskabs-/nyhedsrisiko og -3,5% dagligt tabsstop.'**
+  String get offensiveRulesNote;
+
+  /// No description provided for @safetyNetActiveGuardLabel.
+  ///
+  /// In da, this message translates to:
+  /// **'Aktiv (-6% / +14%)'**
+  String get safetyNetActiveGuardLabel;
+
+  /// No description provided for @homeActiveHuntChipLabel.
+  ///
+  /// In da, this message translates to:
+  /// **'Aktiv Jagt (-6% / +14%)'**
+  String get homeActiveHuntChipLabel;
 }
 
 class _AppLocalizationsDelegate

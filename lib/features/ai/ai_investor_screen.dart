@@ -766,6 +766,14 @@ class _ExactRulesCard extends StatelessWidget {
                 color: StokkoColors.warning(b),
               ),
             ),
+          ] else if (profileType == InvestmentProfileType.offensiveTrader) ...[
+            const SizedBox(height: 6),
+            Text(
+              l10n.offensiveRulesNote,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: StokkoColors.warning(b),
+              ),
+            ),
           ],
         ],
       ),

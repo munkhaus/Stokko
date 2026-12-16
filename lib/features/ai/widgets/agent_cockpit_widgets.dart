@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/domain/currency.dart';
+import '../../../core/domain/investment_profile.dart';
 import '../../../core/domain/paper_portfolio.dart';
 import '../../../core/domain/stock_quote.dart';
 import '../../../core/services/stokko_controller.dart';
@@ -539,6 +540,25 @@ class DriveModesAndAutonomyCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
+          _DriveModeTile(
+            key: const Key('drive_mode_activeHunt'),
+            icon: Icons.local_fire_department_outlined,
+            title: isDa
+                ? 'Aktiv Jagt · Offensiv + Sikkerhedsnet'
+                : 'Active Hunt · Offensive + Guardrails',
+            subtitle: isDa
+                ? '95% budget · Maks 20% pr. aktie · Auto -6% SL / +14% TP'
+                : '95% budget · Max 20% per stock · Auto -6% SL / +14% TP',
+            selected: activeMode == AiDriveMode.activeHunt ||
+                controller.portfolio.profileType ==
+                    InvestmentProfileType.offensiveTrader,
+            accent: StokkoColors.warning(b),
+            onTap: () {
+              HapticFeedback.selectionClick();
+              controller.applyDriveMode(AiDriveMode.activeHunt);
+            },
+          ),
+          const SizedBox(height: 8),
           GridView.count(
             crossAxisCount: 2,
             shrinkWrap: true,
