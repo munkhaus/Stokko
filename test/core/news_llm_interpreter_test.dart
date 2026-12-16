@@ -110,14 +110,19 @@ void main() {
       expect(blended.source, contains('MediaPipe LLM'));
     });
 
-    test('buildDeterministicAnalysis groups headlines into themes cleanly without LLM', () {
+    test('buildDeterministicAnalysis groups headlines into themes and extracts catalysts & multi-source summary without LLM', () {
       final base = NewsSentimentSummary(
         symbol: 'NOVO-B.CO',
         score: 65,
         bullishCount: 2,
         bearishCount: 1,
         headlines: sampleHeadlines,
-        source: 'Google News RSS',
+        source: 'Seeking Alpha + Børsen + Google News',
+        sourceProviders: const <String>[
+          'Seeking Alpha',
+          'Børsen',
+          'Google News',
+        ],
         updatedAtUtc: DateTime.utc(2026, 12, 8, 8, 5),
       );
       final det = NewsLlmInterpreter.buildDeterministicAnalysis(
@@ -125,7 +130,11 @@ void main() {
         isDanish: true,
       );
       expect(det.usedOnDeviceLlm, isFalse);
+      expect(det.modelName, 'Multi-kilde analyse');
       expect(det.groupedItems, hasLength(3));
+      expect(det.keyDrivers, isNotEmpty);
+      expect(det.keyDrivers.first, contains('Regnskab:'));
+      expect(det.summary, contains('3 kilder'));
       expect(det.byCategory[NewsCategory.earnings], hasLength(1));
       expect(det.byCategory[NewsCategory.analyst], hasLength(1));
       expect(det.bearCase, contains('pricing review'));

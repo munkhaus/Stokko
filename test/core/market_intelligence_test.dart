@@ -491,5 +491,202 @@ void main() {
       expect(evalRisk.score, lessThan(evalClean.score));
       expect(evalRisk.riskFlags, contains(SignalRiskFlag.structuralNewsRisk));
     });
+
+    test('aggregates Seeking Alpha ADR, Børsen, DR Erhverv, Yahoo JSON, SEC 8-K & Finnhub while filtering competitor/general noise and duplicates', () async {
+      final refNow = DateTime.utc(2026, 12, 16, 15, 0);
+      final mockHttp = MockClient((request) async {
+        final url = request.url.toString();
+        if (url.contains('seekingalpha.com/api/sa/combined/NVO.xml')) {
+          return http.Response(
+            '''
+            <rss version="2.0"><channel>
+              <item>
+                <title>Novo Nordisk gets FDA nod for 25 mg Ozempic oral dose</title>
+                <pubDate>Wed, 16 Dec 2026 09:00:00 -0500</pubDate>
+              </item>
+              <item>
+                <title>Novo signs \$260M deal with U.K. to expand obesity studies</title>
+                <pubDate>Tue, 15 Dec 2026 11:30:00 -0500</pubDate>
+              </item>
+            </channel></rss>
+            ''',
+            200,
+          );
+        }
+        if (url.contains('borsen.dk/rss')) {
+          return http.Response.bytes(
+            utf8.encode('''
+            <rss version="2.0"><channel>
+              <item>
+                <title>Tager du kunder med på skitur? Så venter der kæmpe skatteregning</title>
+                <pubDate>Wed, 16 Dec 2026 15:46:57 +0100</pubDate>
+              </item>
+              <item>
+                <title>Novo Nordisk opjusterer årsforventning efter rekordresultat</title>
+                <pubDate>Wed, 16 Dec 2026 15:20:00 +0100</pubDate>
+              </item>
+            </channel></rss>
+            '''),
+            200,
+          );
+        }
+        if (url.contains('dr.dk/nyheder/service/feeds/penge')) {
+          return http.Response.bytes(
+            utf8.encode('''
+            <rss version="2.0"><channel>
+              <item>
+                <title>Eli Lillys modsvar til Novos Wegovy-pille godkendt i EU</title>
+                <pubDate>Wed, 16 Dec 2026 06:43:34 GMT</pubDate>
+              </item>
+            </channel></rss>
+            '''),
+            200,
+          );
+        }
+        if (url.contains('feeds.finance.yahoo.com')) {
+          return http.Response(
+            '''
+            <rss version="2.0"><channel>
+              <item>
+                <title>Hims &amp; Hers Sinks 15% in a Week as Four Firms Slash Their Targets</title>
+                <pubDate>Wed, 16 Dec 2026 09:49:35 +0000</pubDate>
+              </item>
+              <item>
+                <title>Novo Nordisk gets FDA nod for 25 mg Ozempic oral dose</title>
+                <pubDate>Wed, 16 Dec 2026 14:05:00 +0000</pubDate>
+              </item>
+              <item>
+                <title>Novo Nordisk archive story from 2010</title>
+                <pubDate>Wed, 29 Dec 2010 02:41:00 GMT</pubDate>
+              </item>
+            </channel></rss>
+            ''',
+            200,
+          );
+        }
+        if (url.contains('query1.finance.yahoo.com/v1/finance/search')) {
+          return http.Response(
+            jsonEncode({
+              'news': [
+                {
+                  'title': 'Analysts lift price targets on Novo Nordisk shares',
+                  'publisher': 'Reuters',
+                  'providerPublishTime':
+                      refNow.subtract(const Duration(hours: 3)).millisecondsSinceEpoch ~/ 1000,
+                  'relatedTickers': ['NVO'],
+                },
+                {
+                  'title': 'Unrelated copper miner merger announced',
+                  'publisher': 'WSJ',
+                  'providerPublishTime':
+                      refNow.subtract(const Duration(hours: 2)).millisecondsSinceEpoch ~/ 1000,
+                  'relatedTickers': ['FCX'],
+                },
+              ],
+            }),
+            200,
+          );
+        }
+        if (url.contains('data.sec.gov/submissions/CIK0000353278.json')) {
+          return http.Response(
+            jsonEncode({
+              'filings': {
+                'recent': {
+                  'form': ['8-K', '8-K'],
+                  'filingDate': ['2026-12-14', '2024-01-10'],
+                  'items': [
+                    ['2.02', '9.01'],
+                    ['1.01'],
+                  ],
+                },
+              },
+            }),
+            200,
+          );
+        }
+        if (url.contains('finnhub.io/api/v1/company-news')) {
+          return http.Response(
+            jsonEncode([
+              {
+                'headline': 'Novo Nordisk announces share buyback expansion',
+                'summary': 'Strong free cash flow supports new buyback tranche.',
+                'source': 'Bloomberg',
+                'datetime':
+                    refNow.subtract(const Duration(hours: 1)).millisecondsSinceEpoch ~/ 1000,
+              },
+            ]),
+            200,
+          );
+        }
+        return http.Response('<rss><channel></channel></rss>', 200);
+      });
+
+      final client = MarketIntelligenceClient(httpClient: mockHttp);
+      final summary = await client.fetchNewsSentiment(
+        'NOVO-B.CO',
+        companyName: 'Novo Nordisk B',
+        config: const MarketApiConfig(finnhubApiKey: 'demo_key'),
+        nowUtc: refNow,
+      );
+
+      expect(summary, isNotNull);
+      expect(summary!.sourceProviders, containsAll(<String>[
+        'Seeking Alpha',
+        'Børsen',
+        'DR Erhverv',
+        'Yahoo News Search',
+        'SEC EDGAR',
+        'Finnhub News',
+      ]));
+      expect(summary.effectiveSourceCount, greaterThanOrEqualTo(5));
+
+      final titles = summary.headlines.map((h) => h.title).toList();
+      // Competitor noise ("Hims & Hers"), unrelated Børsen ski-tax article,
+      // unrelated FCX JSON item, and stale 2010 archive item are all excluded.
+      expect(titles.any((t) => t.contains('Hims & Hers')), isFalse);
+      expect(titles.any((t) => t.contains('skitur')), isFalse);
+      expect(titles.any((t) => t.contains('copper miner')), isFalse);
+      expect(titles.any((t) => t.contains('2010')), isFalse);
+
+      // Duplicate Ozempic story across Yahoo RSS & Seeking Alpha appears only ONCE.
+      expect(
+        titles.where((t) => t.contains('25 mg Ozempic')).length,
+        1,
+      );
+      // SEC 8-K item 2.02 is decoded into a material corporate event headline.
+      expect(
+        titles.any((t) => t.contains('SEC 8-K: Results of operations')),
+        isTrue,
+      );
+      // DR Erhverv competitive counter-launch ("modsvar til") is not scored +2 bullish.
+      final rivalItem = summary.headlines.firstWhere(
+        (h) => h.title.contains('modsvar til'),
+      );
+      expect(rivalItem.sentimentScore, lessThanOrEqualTo(0));
+    });
+
+    test('word-boundary and negation rules prevent false-negative substring bugs (stable/profitability/refined/afviser)', () {
+      // Previously 'tab' matched 'stable'/'profitability'/'tablet' and 'fine' matched 'refined'.
+      expect(
+        NewsSentimentAnalyzer.scoreHeadlineText(
+          'Apple delivers stable profitability with refined tablet lineup',
+        ),
+        greaterThanOrEqualTo(0),
+      );
+      // Refutation verb 'afviser' prevents 'vingeknæk' from penalizing Vestas.
+      expect(
+        NewsSentimentAnalyzer.scoreHeadlineText(
+          'Vestas afviser, at designfejl var skyld i vingeknæk',
+        ),
+        greaterThanOrEqualTo(0),
+      );
+      // English negation 'avoids' / 'without' prevents false bearish probe score.
+      expect(
+        NewsSentimentAnalyzer.scoreHeadlineText(
+          'Microsoft avoids antitrust probe without fine',
+        ),
+        greaterThanOrEqualTo(0),
+      );
+    });
   });
 }

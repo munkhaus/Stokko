@@ -374,7 +374,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get factorMacro => 'Macro regime (FRED)';
 
   @override
-  String get factorNews => 'News sentiment (RSS)';
+  String get factorNews => 'News sentiment (Multi-source)';
 
   @override
   String get macroCardTitle => 'Macro compass (Free FRED data)';
@@ -389,7 +389,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get macroRegimeElevatedFear => 'Elevated fear (Defensive sizing)';
 
   @override
-  String get newsSectionTitle => 'Latest news & sentiment';
+  String get newsSectionTitle => 'Multi-source news & analysis';
 
   @override
   String get sourcesUsedLabel => 'Data sources in score';

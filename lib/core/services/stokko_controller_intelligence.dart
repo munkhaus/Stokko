@@ -85,22 +85,69 @@ extension StokkoControllerIntelligence on StokkoController {
     return analyzed;
   }
 
-  /// Fetches live SEC EDGAR XBRL fundamentals, Yahoo/Google News RSS sentiment,
-  /// optional Finnhub analyst consensus, and (when downloaded) runs the on-device
-  /// MediaPipe LLM to interpret financial news nuance.
+  /// Refreshes multi-source news & fundamentals in the background for up to
+  /// [limit] priority stocks whose news snapshot is missing or older than 15 minutes.
+  Future<void> refreshPriorityIntelligenceIfStale({int limit = 3}) async {
+    if (_isAnalyzingNews) return;
+    final now = DateTime.now().toUtc();
+    final staleTargets = <String>{
+      ..._portfolio.positions.keys,
+      ..._portfolio.watchlist,
+      ...quotesSortedByScore.map((q) => q.symbol),
+    }.where((sym) {
+      final existing = _newsSentiment[sym];
+      if (existing == null) return true;
+      return now.difference(existing.updatedAtUtc).inMinutes >= 15;
+    }).take(limit).toList(growable: false);
+
+    if (staleTargets.isEmpty) return;
+    _isAnalyzingNews = true;
+    try {
+      for (final sym in staleTargets) {
+        await refreshStockIntelligence(sym);
+      }
+    } finally {
+      _isAnalyzingNews = false;
+      _notify();
+    }
+  }
+
+  /// Re-builds deterministic news summaries/drivers when the user switches app language.
+  void rebuildDeterministicNewsForLocale() {
+    if (_newsSentiment.isEmpty) return;
+    final isDa = _locale.languageCode == 'da';
+    for (final entry in _newsSentiment.entries.toList(growable: false)) {
+      if (entry.value.analyzedByLlm) continue;
+      _newsSentiment[entry.key] = entry.value.copyWith(
+        structuredAnalysis: NewsLlmInterpreter.buildDeterministicAnalysis(
+          entry.value,
+          isDanish: isDa,
+        ),
+      );
+    }
+  }
+
+  /// Fetches live SEC EDGAR XBRL fundamentals, multi-source financial news & filings
+  /// (Seeking Alpha, Yahoo Search JSON & RSS, Google News, Børsen, DR Erhverv,
+  /// Cision DK, SEC 8-K/10-Q/10-K, optional Finnhub), and (when downloaded) runs
+  /// the on-device MediaPipe LLM to interpret financial news nuance.
   Future<void> refreshStockIntelligence(String symbol) async {
     final quote = _quotes[symbol];
     if (quote == null) return;
     await Future<void>.microtask(() {});
     _setEngineActivity(
-      da: 'Henter nyheder & regnskabstal for $symbol...',
-      en: 'Fetching news & fundamentals for $symbol...',
+      da: 'Henter nyheder fra flere kilder & regnskabstal for $symbol...',
+      en: 'Fetching multi-source news & fundamentals for $symbol...',
       log: true,
       category: 'fetch',
     );
     final results = await Future.wait<dynamic>(<Future<dynamic>>[
       _intelligenceClient.fetchFundamentals(symbol, config: _apiConfig),
-      _intelligenceClient.fetchNewsSentiment(symbol, companyName: quote.name),
+      _intelligenceClient.fetchNewsSentiment(
+        symbol,
+        companyName: quote.name,
+        config: _apiConfig,
+      ),
     ]);
     final fund = results[0] as CompanyFundamentals?;
     final news = results[1] as NewsSentimentSummary?;

@@ -803,7 +803,7 @@ abstract class AppLocalizations {
   /// No description provided for @factorNews.
   ///
   /// In da, this message translates to:
-  /// **'Nyhedssentiment (RSS)'**
+  /// **'Nyhedssentiment (Multi-kilde)'**
   String get factorNews;
 
   /// No description provided for @macroCardTitle.
@@ -833,7 +833,7 @@ abstract class AppLocalizations {
   /// No description provided for @newsSectionTitle.
   ///
   /// In da, this message translates to:
-  /// **'Seneste nyheder & sentiment'**
+  /// **'Multi-kilde nyheder & analyse'**
   String get newsSectionTitle;
 
   /// No description provided for @sourcesUsedLabel.

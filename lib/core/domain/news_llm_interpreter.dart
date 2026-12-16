@@ -25,6 +25,8 @@ class NewsHeadlineInterpretation {
     required this.publisher,
     required this.category,
     required this.stance,
+    this.publishedAtUtc,
+    this.feedProvider,
   });
 
   final int headlineIndex;
@@ -32,10 +34,12 @@ class NewsHeadlineInterpretation {
   final String publisher;
   final NewsCategory category;
   final NewsStance stance;
+  final DateTime? publishedAtUtc;
+  final String? feedProvider;
 }
 
 /// Complete, systematic news interpretation produced by Qwen2.5-0.5B (MediaPipe)
-/// or the deterministic fallback engine.
+/// or the deterministic multi-source analysis engine.
 class NewsLlmAnalysis {
   const NewsLlmAnalysis({
     required this.score,
@@ -81,7 +85,7 @@ class NewsLlmAnalysis {
 }
 
 /// Pure-Dart prompt builder, strict response parser, deterministic theme grouper,
-/// and hybrid sentiment blender for small on-device MediaPipe LLMs (Qwen2.5-0.5B).
+/// catalyst extractor, and hybrid sentiment blender for multi-source financial news.
 abstract final class NewsLlmInterpreter {
   static const String defaultModelName = 'Qwen2.5-0.5B (MediaPipe)';
 
@@ -93,17 +97,17 @@ abstract final class NewsLlmInterpreter {
     required String languageCode,
   }) {
     final isDa = languageCode.toLowerCase() == 'da';
-    final top = headlines.take(5).toList(growable: false);
+    final top = headlines.take(6).toList(growable: false);
     final bulletLines = StringBuffer();
     for (var i = 0; i < top.length; i++) {
-      bulletLines.writeln('${i + 1}. ${top[i].title}');
+      bulletLines.writeln('${i + 1}. [${top[i].publisher}] ${top[i].title}');
     }
     final langInstruction = isDa
         ? 'Write DRIVERS, RISK, and SUMMARY in clear, simple Danish.'
         : 'Write DRIVERS, RISK, and SUMMARY in clear, simple English.';
 
     return 'You are a systematic financial news analyst. '
-        'Analyze these headlines for $companyName ($symbol):\n'
+        'Analyze these multi-source headlines for $companyName ($symbol):\n'
         '$bulletLines'
         'Allowed themes: EARNINGS, ANALYST, PRODUCT, MACRO, RISK, GENERAL.\n'
         '$langInstruction\n'
@@ -157,7 +161,7 @@ abstract final class NewsLlmInterpreter {
     final drivers = <String>[];
     if (driversMatch != null) {
       for (final part in driversMatch.group(1)!.split(RegExp(r'[|;]'))) {
-        final clean = _sanitizeText(part, maxLen: 72);
+        final clean = _sanitizeText(part, maxLen: 76);
         if (clean.length >= 4 && drivers.length < 3) {
           drivers.add(clean);
         }
@@ -225,7 +229,7 @@ abstract final class NewsLlmInterpreter {
       return null;
     }
 
-    final topHeadlines = headlines.take(5).toList(growable: false);
+    final topHeadlines = headlines.take(6).toList(growable: false);
     final groupedItems = <NewsHeadlineInterpretation>[];
     for (var i = 0; i < topHeadlines.length; i++) {
       final h = topHeadlines[i];
@@ -237,6 +241,8 @@ abstract final class NewsLlmInterpreter {
           publisher: h.publisher,
           category: llmGroup?.cat ?? classifyCategory(h.title),
           stance: llmGroup?.st ?? _stanceFromPolarity(h.sentimentScore),
+          publishedAtUtc: h.publishedAtUtc,
+          feedProvider: h.feedProvider,
         ),
       );
     }
@@ -250,7 +256,9 @@ abstract final class NewsLlmInterpreter {
       stance: stance,
       primaryCategory: primaryCategory,
       summary: summary,
-      keyDrivers: drivers,
+      keyDrivers: drivers.isNotEmpty
+          ? drivers
+          : extractKeyDrivers(topHeadlines, isDanish: false),
       groupedItems: groupedItems,
       modelName: modelName,
       usedOnDeviceLlm: true,
@@ -260,13 +268,14 @@ abstract final class NewsLlmInterpreter {
     );
   }
 
-  /// Builds a deterministic systematic grouping when MediaPipe is not yet downloaded,
-  /// so the user always sees transparent category grouping and knows which engine ran.
+  /// Builds a rich deterministic multi-source analysis when MediaPipe is not
+  /// installed, extracting concrete catalysts (`keyDrivers`), multi-source
+  /// corroboration counts, theme synthesis, and bear-case counterpoints.
   static NewsLlmAnalysis buildDeterministicAnalysis(
     NewsSentimentSummary base, {
     required bool isDanish,
   }) {
-    final top = base.headlines.take(5).toList(growable: false);
+    final top = base.headlines.take(8).toList(growable: false);
     final grouped = <NewsHeadlineInterpretation>[
       for (var i = 0; i < top.length; i++)
         NewsHeadlineInterpretation(
@@ -275,20 +284,33 @@ abstract final class NewsLlmInterpreter {
           publisher: top[i].publisher,
           category: classifyCategory(top[i].title),
           stance: _stanceFromPolarity(top[i].sentimentScore),
+          publishedAtUtc: top[i].publishedAtUtc,
+          feedProvider: top[i].feedProvider,
         ),
     ];
     final stance = _stanceFromScore(base.score);
     final primary = _dominantCategory(grouped);
-    final summary = isDanish
-        ? '${base.bullishCount} positive og ${base.bearishCount} negative overskrifter (score ${base.score}/100).'
-        : '${base.bullishCount} positive and ${base.bearishCount} negative headlines (score ${base.score}/100).';
+    final drivers = extractKeyDrivers(top, isDanish: isDanish);
+    final summary = _buildMultiSourceSummary(
+      base: base,
+      stance: stance,
+      primaryCategory: primary,
+      isDanish: isDanish,
+    );
 
-    final bearishItem = grouped
-        .where((g) => g.stance == NewsStance.bearish || g.category == NewsCategory.risk)
-        .cast<NewsHeadlineInterpretation?>()
-        .firstWhere((_) => true, orElse: () => null);
-    final bearCase = bearishItem != null
-        ? _sanitizeText(bearishItem.title, maxLen: 120)
+    final bearishCandidates = top
+        .where(
+          (h) =>
+              h.sentimentScore < 0 ||
+              classifyCategory(h.title) == NewsCategory.risk,
+        )
+        .toList()
+      ..sort((a, b) => a.sentimentScore.compareTo(b.sentimentScore));
+    final bearCase = bearishCandidates.isNotEmpty
+        ? _sanitizeText(
+            '${bearishCandidates.first.title} (${bearishCandidates.first.publisher})',
+            maxLen: 130,
+          )
         : null;
 
     return NewsLlmAnalysis(
@@ -296,12 +318,148 @@ abstract final class NewsLlmInterpreter {
       stance: stance,
       primaryCategory: primary,
       summary: summary,
-      keyDrivers: const <String>[],
+      keyDrivers: drivers,
       groupedItems: grouped,
-      modelName: isDanish ? 'Leksikon-baseline' : 'Lexicon baseline',
+      modelName: isDanish ? 'Multi-kilde analyse' : 'Multi-source analysis',
       usedOnDeviceLlm: false,
       bearCase: bearCase,
     );
+  }
+
+  /// Deterministically extracts up to 3 high-signal catalysts from the top headlines,
+  /// prioritizing non-neutral material categories (Earnings, Product, Risk, Analyst).
+  static List<String> extractKeyDrivers(
+    List<NewsHeadline> headlines, {
+    required bool isDanish,
+  }) {
+    if (headlines.isEmpty) return const <String>[];
+    final scored = <({NewsHeadline item, NewsCategory cat, int priority})>[];
+    for (final h in headlines) {
+      final cat = classifyCategory(h.title);
+      final catBonus = switch (cat) {
+        NewsCategory.earnings => 5,
+        NewsCategory.product => 4,
+        NewsCategory.risk => 4,
+        NewsCategory.analyst => 3,
+        NewsCategory.macro => 2,
+        NewsCategory.general => 0,
+      };
+      final polarityBonus = h.sentimentScore.abs() * 6;
+      scored.add((item: h, cat: cat, priority: polarityBonus + catBonus));
+    }
+    scored.sort((a, b) => b.priority.compareTo(a.priority));
+
+    final drivers = <String>[];
+    final usedCategories = <NewsCategory>{};
+    for (final entry in scored) {
+      if (drivers.length >= 3) break;
+      if (entry.priority <= 0 && drivers.isNotEmpty) continue;
+      // Prefer diverse categories first when multiple themes are active.
+      if (usedCategories.contains(entry.cat) &&
+          scored.any((e) => !usedCategories.contains(e.cat) && e.priority > 0) &&
+          drivers.length < 2) {
+        continue;
+      }
+      usedCategories.add(entry.cat);
+      final prefix = _shortCategoryPrefix(entry.cat, isDanish: isDanish);
+      final conciseTitle = _sanitizeText(entry.item.title, maxLen: 64);
+      drivers.add('$prefix: $conciseTitle');
+    }
+    return drivers;
+  }
+
+  static String _buildMultiSourceSummary({
+    required NewsSentimentSummary base,
+    required NewsStance stance,
+    required NewsCategory primaryCategory,
+    required bool isDanish,
+  }) {
+    final sourceCount = base.effectiveSourceCount;
+    final themeName = _categorySummaryName(primaryCategory, isDanish: isDanish);
+    final samplePublishers = base.headlines
+        .map((h) => h.publisher.trim())
+        .where((p) => p.isNotEmpty)
+        .toSet()
+        .take(2)
+        .join(', ');
+    final sourceClauseDa = sourceCount > 1
+        ? 'på tværs af $sourceCount kilder${samplePublishers.isNotEmpty ? ' (bl.a. $samplePublishers)' : ''}'
+        : (samplePublishers.isNotEmpty ? 'fra $samplePublishers' : '');
+    final sourceClauseEn = sourceCount > 1
+        ? 'across $sourceCount sources${samplePublishers.isNotEmpty ? ' (incl. $samplePublishers)' : ''}'
+        : (samplePublishers.isNotEmpty ? 'from $samplePublishers' : '');
+
+    if (isDanish) {
+      final lead = switch (stance) {
+        NewsStance.bullish => 'Overvejende positiv nyhedsstrøm',
+        NewsStance.bearish => 'Overvejende negativ nyhedsstrøm',
+        NewsStance.neutral => 'Balanceret nyhedsbillede',
+      };
+      return _sanitizeText(
+        '$lead $sourceClauseDa med fokus på $themeName — '
+        '${base.bullishCount} positive og ${base.bearishCount} negative nyheder (score ${base.score}/100).',
+        maxLen: 220,
+      );
+    } else {
+      final lead = switch (stance) {
+        NewsStance.bullish => 'Constructive news flow',
+        NewsStance.bearish => 'Cautious/negative news flow',
+        NewsStance.neutral => 'Balanced news picture',
+      };
+      return _sanitizeText(
+        '$lead $sourceClauseEn centered on $themeName — '
+        '${base.bullishCount} positive vs. ${base.bearishCount} negative headlines (score ${base.score}/100).',
+        maxLen: 220,
+      );
+    }
+  }
+
+  static String _shortCategoryPrefix(
+    NewsCategory category, {
+    required bool isDanish,
+  }) {
+    if (isDanish) {
+      return switch (category) {
+        NewsCategory.earnings => 'Regnskab',
+        NewsCategory.analyst => 'Analytikere',
+        NewsCategory.product => 'Produkt',
+        NewsCategory.macro => 'Makro',
+        NewsCategory.risk => 'Risiko',
+        NewsCategory.general => 'Marked',
+      };
+    }
+    return switch (category) {
+      NewsCategory.earnings => 'Earnings',
+      NewsCategory.analyst => 'Analysts',
+      NewsCategory.product => 'Product',
+      NewsCategory.macro => 'Macro',
+      NewsCategory.risk => 'Risk',
+      NewsCategory.general => 'Market',
+    };
+  }
+
+  static String _categorySummaryName(
+    NewsCategory category, {
+    required bool isDanish,
+  }) {
+    if (isDanish) {
+      return switch (category) {
+        NewsCategory.earnings => 'Regnskab & Guidance',
+        NewsCategory.analyst => 'Analytikere & Kursmål',
+        NewsCategory.product => 'Produkt & Kontrakter',
+        NewsCategory.macro => 'Makro & Renter',
+        NewsCategory.risk => 'Risiko & Regulering',
+        NewsCategory.general => 'generelle markedsnyheder',
+      };
+    }
+    return switch (category) {
+      NewsCategory.earnings => 'Earnings & Guidance',
+      NewsCategory.analyst => 'Analysts & Price Targets',
+      NewsCategory.product => 'Product & Deals',
+      NewsCategory.macro => 'Macro & Rates',
+      NewsCategory.risk => 'Risk & Regulation',
+      NewsCategory.general => 'general market coverage',
+    };
   }
 
   /// Blends on-device LLM score (60%) with deterministic lexicon score (40%)
@@ -345,15 +503,25 @@ abstract final class NewsLlmInterpreter {
       'q2',
       'q3',
       'q4',
+      '10-q',
+      '10-k',
+      '20-f',
+      'results of operations',
       'eps',
+      'margin',
+      'cash flow',
       'regnskab',
+      'årsrapport',
+      'kvartalsregnskab',
       'omsætning',
       'overskud',
+      'årsforventning',
       'opjuster',
       'nedjuster',
       'dividend',
       'udbytte',
       'buyback',
+      'aktietilbagekøb',
     ])) {
       return NewsCategory.earnings;
     }
@@ -361,29 +529,44 @@ abstract final class NewsLlmInterpreter {
       'upgrade',
       'downgrade',
       'price target',
+      'buy rating',
+      'slash their targets',
       'analyst',
       'rating',
       'outperform',
       'underperform',
+      'bargain',
       'kursmål',
       'anbefaling',
+      'købsanbefaling',
+      'salgsanbefaling',
       'analytiker',
     ])) {
       return NewsCategory.analyst;
     }
     if (_matchesAny(lower, const [
       'fda',
+      'eu approval',
       'approval',
       'launch',
       'contract',
+      'material definitive agreement',
+      'acquisition',
       'deal',
       'partner',
       'chip',
+      'blackwell',
       'ai ',
       'drug',
       'trial',
+      'wegovy',
+      'ozempic',
+      'semaglutid',
       'order',
       'godkendelse',
+      'godkendt',
+      'udvider adgang',
+      'væksthåb',
       'kontrakt',
       'aftale',
       'lancering',
@@ -392,18 +575,32 @@ abstract final class NewsLlmInterpreter {
     }
     if (_matchesAny(lower, const [
       'lawsuit',
-      'fine',
+      'fined',
       'probe',
+      'investigation',
       'recall',
       'antitrust',
+      'pricing review',
+      'restructuring',
+      'impairment',
+      'non-reliance',
+      'restatement',
+      'termination of material',
+      'blade failure',
+      'knækket vinge',
       'tariff',
-      'ban',
+      ' ban ',
+      'banned',
       'layoff',
       'strike',
+      'vingeknæk',
+      'modsvar til',
       'retssag',
+      'undersøgelse',
       'bøde',
       'told',
       'fyring',
+      'advarsel',
       'risiko',
     ])) {
       return NewsCategory.risk;
@@ -413,10 +610,15 @@ abstract final class NewsLlmInterpreter {
       'ecb',
       'inflation',
       'rate',
+      'treasury',
+      'vix',
       'gdp',
       'yield',
+      'semiconductor sector',
       'rente',
       'centralbank',
+      'nationalbank',
+      'økonomi',
       'makro',
       'recession',
     ])) {

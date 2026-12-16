@@ -173,6 +173,49 @@ class SystematicNewsAnalysisCard extends StatelessWidget {
               ),
             ],
           ),
+          // 1b. Multi-source attribution pills (MiFID II / Pack source transparency)
+          if (summary.sourceProviders.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 6,
+              runSpacing: 4,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Icon(
+                  Icons.hub_outlined,
+                  size: 13,
+                  color: scheme.onSurfaceVariant,
+                ),
+                ...summary.sourceProviders
+                    .take(compact ? 3 : 6)
+                    .map(
+                      (src) => Container(
+                        padding: const EdgeInsetsDirectional.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: StokkoColors.subtleTrack(b),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          src,
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ),
+                if (summary.sourceProviders.length > (compact ? 3 : 6))
+                  Text(
+                    '+${summary.sourceProviders.length - (compact ? 3 : 6)}',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+              ],
+            ),
+          ],
           const SizedBox(height: 8),
 
           // 2. Conclusion
@@ -195,7 +238,7 @@ class SystematicNewsAnalysisCard extends StatelessWidget {
             ),
           ],
 
-          // 3. Key drivers extracted by Qwen2.5-0.5B
+          // 3. Key drivers extracted deterministically or by Qwen2.5-0.5B
           if (analysis.keyDrivers.isNotEmpty) ...[
             const SizedBox(height: 8),
             Text(
@@ -209,6 +252,7 @@ class SystematicNewsAnalysisCard extends StatelessWidget {
               spacing: 6,
               runSpacing: 6,
               children: analysis.keyDrivers
+                  .take(compact ? 2 : 3)
                   .map(
                     (d) => Container(
                       padding: const EdgeInsetsDirectional.symmetric(
@@ -261,6 +305,14 @@ class SystematicNewsAnalysisCard extends StatelessWidget {
                         scheme,
                         item.stance,
                       );
+                      final ageSuffix = _formatRelativeAge(
+                        item.publishedAtUtc,
+                        referenceUtc: summary.updatedAtUtc,
+                        isDanish: isDanish,
+                      );
+                      final attribution = ageSuffix != null
+                          ? '${item.publisher} · $ageSuffix'
+                          : item.publisher;
                       return Padding(
                         padding: const EdgeInsetsDirectional.only(bottom: 4),
                         child: Row(
@@ -282,7 +334,7 @@ class SystematicNewsAnalysisCard extends StatelessWidget {
                             ),
                             Expanded(
                               child: Text(
-                                '${item.title} (${item.publisher})',
+                                '${item.title} ($attribution)',
                                 maxLines: compact ? 2 : 3,
                                 overflow: TextOverflow.ellipsis,
                                 style: theme.textTheme.bodySmall?.copyWith(
@@ -302,5 +354,20 @@ class SystematicNewsAnalysisCard extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  static String? _formatRelativeAge(
+    DateTime? publishedAtUtc, {
+    required DateTime referenceUtc,
+    required bool isDanish,
+  }) {
+    if (publishedAtUtc == null) return null;
+    final diff = referenceUtc.difference(publishedAtUtc);
+    if (diff.inMinutes < 2) return null;
+    if (diff.inMinutes < 60) return '${diff.inMinutes}m';
+    if (diff.inHours < 24) {
+      return isDanish ? '${diff.inHours}t' : '${diff.inHours}h';
+    }
+    return '${diff.inDays}d';
   }
 }

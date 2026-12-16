@@ -606,11 +606,24 @@ class _StockDetailSheetState extends State<StockDetailSheet> {
                         .isNotEmpty ??
                     false) ...[
                   const SizedBox(height: 16),
-                  Text(
-                    l10n.newsSectionTitle,
-                    style: theme.textTheme.titleMedium,
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          l10n.newsSectionTitle,
+                          style: theme.textTheme.titleMedium,
+                        ),
+                      ),
+                      IconButton(
+                        key: const Key('detail_refresh_news_button'),
+                        tooltip: l10n.newsLlmAnalyzeNowCta,
+                        onPressed: () => widget.controller
+                            .refreshStockIntelligence(quote.symbol),
+                        icon: const Icon(Icons.refresh_rounded, size: 20),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(height: 6),
                   SystematicNewsAnalysisCard(
                     summary: widget.controller.newsSentiment[quote.symbol]!,
                     isDanish: widget.controller.locale.languageCode == 'da',
