@@ -46,6 +46,7 @@ abstract final class AiConsumerLabels {
         AiSafetyNetPreset.off => l10n.safetyNetOffLabel,
         AiSafetyNetPreset.gentle => l10n.safetyNetGentleLabel,
         AiSafetyNetPreset.standard => l10n.safetyNetStandardLabel,
+        AiSafetyNetPreset.activeGuard => l10n.safetyNetActiveGuardLabel,
         AiSafetyNetPreset.tight => l10n.safetyNetTightLabel,
       };
 

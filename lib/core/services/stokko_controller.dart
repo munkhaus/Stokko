@@ -274,7 +274,7 @@ class StokkoController extends ChangeNotifier {
     await _persist();
   }
 
-  /// Switches investment profile (Conservative, Balanced, Growth, Swing, Day Trading, or Local AI Autopilot).
+  /// Switches investment profile (Conservative, Balanced, Growth, Swing, Offensiv Trader, Day Trading, or Local AI Autopilot).
   Future<void> setProfile(InvestmentProfileType profileType) async {
     if (_portfolio.profileType == profileType) return;
     _portfolio = _portfolio.copyWith(
@@ -284,6 +284,10 @@ class StokkoController extends ChangeNotifier {
           : _portfolio.horizon,
     );
     _recomputeSignals();
+    if (_portfolio.aiAutoTradeEnabled && _wealthPlan.isNotEmpty) {
+      await executeWealthPlan();
+      return;
+    }
     notifyListeners();
     await _persist();
   }
@@ -318,6 +322,10 @@ class StokkoController extends ChangeNotifier {
       messageEn:
           'Settings updated: Risk ${syncedTuning.riskLevel}/5 · Buffer ${cfg.minCashReservePct.toStringAsFixed(0)}% → ${_wealthPlan.length} ideas ready.',
     );
+    if (resolvedAuto && _wealthPlan.isNotEmpty) {
+      await executeWealthPlan();
+      return;
+    }
     notifyListeners();
     await _persist();
   }
@@ -328,19 +336,29 @@ class StokkoController extends ChangeNotifier {
       mode,
       current: _portfolio.tuning,
     );
+    final nextProfile = mode == AiDriveMode.activeHunt
+        ? InvestmentProfileType.offensiveTrader
+        : (_portfolio.profileType == InvestmentProfileType.offensiveTrader
+            ? InvestmentProfileType.localAiDynamic
+            : _portfolio.profileType);
     final labelDa = switch (mode) {
       AiDriveMode.safeSavings => 'Tryg Opsparing',
       AiDriveMode.allround => 'Allround',
       AiDriveMode.growth => 'Fart på',
+      AiDriveMode.activeHunt => 'Aktiv Jagt (-6% SL / +14% TP)',
       AiDriveMode.shield => 'Stormskjold',
     };
     final labelEn = switch (mode) {
       AiDriveMode.safeSavings => 'Safe Savings',
       AiDriveMode.allround => 'Allround',
       AiDriveMode.growth => 'Growth',
+      AiDriveMode.activeHunt => 'Active Hunt (-6% SL / +14% TP)',
       AiDriveMode.shield => 'Storm Shield',
     };
-    _portfolio = _portfolio.copyWith(tuning: nextTuning);
+    _portfolio = _portfolio.copyWith(
+      tuning: nextTuning,
+      profileType: nextProfile,
+    );
     _recomputeSignals();
     _appendReasoning(
       category: 'analysis',
@@ -349,6 +367,10 @@ class StokkoController extends ChangeNotifier {
       messageEn:
           'Drive mode switched to $labelEn (working budget ${nextTuning.agentBudgetPct.round()}%).',
     );
+    if (_portfolio.aiAutoTradeEnabled && _wealthPlan.isNotEmpty) {
+      await executeWealthPlan();
+      return;
+    }
     notifyListeners();
     await _persist();
   }
@@ -377,6 +399,10 @@ class StokkoController extends ChangeNotifier {
       messageDa: 'Autonomi ændret til: $labelDa.',
       messageEn: 'Autonomy switched to: $labelEn.',
     );
+    if (nextAuto && _wealthPlan.isNotEmpty) {
+      await executeWealthPlan();
+      return;
+    }
     notifyListeners();
     await _persist();
   }
@@ -659,9 +685,10 @@ class StokkoController extends ChangeNotifier {
     });
     _focusPollTimer?.cancel();
     _focusPollTimer = Timer.periodic(const Duration(seconds: 10), (_) {
-      if (_portfolio.profileType != InvestmentProfileType.dayTrading ||
-          _realtimeStreamActive ||
-          _isRefreshing) {
+      final isFastProfile =
+          _portfolio.profileType == InvestmentProfileType.dayTrading ||
+              _portfolio.profileType == InvestmentProfileType.offensiveTrader;
+      if (!isFastProfile || _realtimeStreamActive || _isRefreshing) {
         return;
       }
       final focus = <String>{

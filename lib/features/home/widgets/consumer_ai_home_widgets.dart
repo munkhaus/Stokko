@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:kit_ui/kit_ui.dart';
 
 import '../../../core/domain/currency.dart';
+import '../../../core/domain/investment_profile.dart';
 import '../../../core/domain/paper_portfolio.dart';
 import '../../../core/services/stokko_controller.dart';
 import '../../../core/theme/stokko_theme.dart';
@@ -311,9 +312,13 @@ class ConsumerAiAssistantCard extends StatelessWidget {
             compactWrap: textScale >= 1.5,
             onSelectLevel: (level) {
               HapticFeedback.selectionClick();
+              final nextTempo = (level == 5 && tuning.activityTempo < 4)
+                  ? 4
+                  : tuning.activityTempo;
               controller.updateAiTuning(
                 tuning.copyWith(
                   riskLevel: level,
+                  activityTempo: nextTempo,
                   clearCustomCashBuffer: true,
                   clearCustomMaxPosition: true,
                 ),
@@ -325,6 +330,75 @@ class ConsumerAiAssistantCard extends StatelessWidget {
             spacing: 8,
             runSpacing: 6,
             children: [
+              InkWell(
+                key: const Key('home_active_hunt_chip'),
+                borderRadius: BorderRadius.circular(999),
+                onTap: () {
+                  HapticFeedback.selectionClick();
+                  final isActiveHunt =
+                      tuning.activeDriveMode == AiDriveMode.activeHunt ||
+                          portfolio.profileType ==
+                              InvestmentProfileType.offensiveTrader;
+                  controller.applyDriveMode(
+                    isActiveHunt
+                        ? AiDriveMode.allround
+                        : AiDriveMode.activeHunt,
+                  );
+                },
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 44),
+                  padding: const EdgeInsetsDirectional.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: (tuning.activeDriveMode == AiDriveMode.activeHunt ||
+                            portfolio.profileType ==
+                                InvestmentProfileType.offensiveTrader)
+                        ? StokkoColors.warning(b).withValues(alpha: 0.16)
+                        : StokkoColors.subtleTrack(b),
+                    borderRadius: BorderRadius.circular(999),
+                    border: Border.all(
+                      color:
+                          (tuning.activeDriveMode == AiDriveMode.activeHunt ||
+                                  portfolio.profileType ==
+                                      InvestmentProfileType.offensiveTrader)
+                              ? StokkoColors.warning(b).withValues(alpha: 0.6)
+                              : StokkoColors.hairline(b),
+                    ),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.local_fire_department_outlined,
+                        size: 16,
+                        color:
+                            (tuning.activeDriveMode == AiDriveMode.activeHunt ||
+                                    portfolio.profileType ==
+                                        InvestmentProfileType.offensiveTrader)
+                                ? StokkoColors.warning(b)
+                                : StokkoColors.ink(b),
+                      ),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: Text(
+                          l10n.homeActiveHuntChipLabel,
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            color: (tuning.activeDriveMode ==
+                                        AiDriveMode.activeHunt ||
+                                    portfolio.profileType ==
+                                        InvestmentProfileType.offensiveTrader)
+                                ? StokkoColors.warning(b)
+                                : StokkoColors.ink(b),
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
               _ParameterSummaryChip(
                 label:
                     '${l10n.cashBufferLabel}: ${cfg.minCashReservePct.toStringAsFixed(0)}%',
