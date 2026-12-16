@@ -426,8 +426,8 @@ class ConsumerAiAssistantCard extends StatelessWidget {
             ],
           ),
 
-          // 4. Primary Action Button (1-tap Run Ideas or Adjust Risk/Tempo)
-          if (plan.isNotEmpty) ...[
+          // 4. Primary Action Button (1-tap Run Ideas when paused, or Adjust Risk/Tempo)
+          if (plan.isNotEmpty && !isAuto) ...[
             const SizedBox(height: 14),
             AppPrimaryButton(
               key: const Key('home_execute_ai_ideas_button'),

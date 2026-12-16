@@ -412,8 +412,8 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
               onRunIdeas: () => _runAiIdeas(context),
             ),
 
-            // 3. CONCRETE AI PROPOSALS RIGHT NOW
-            if (plan.isNotEmpty) ...[
+            // 3. CONCRETE AI PROPOSALS RIGHT NOW (when waiting for manual approval)
+            if (plan.isNotEmpty && !controller.isAiAutoTradeEnabled) ...[
               const SizedBox(height: 20),
               Text(
                 '${l10n.homeProposalsTitle} (${plan.length})',

@@ -336,29 +336,31 @@ class LocalAiAutopilotCard extends StatelessWidget {
                 ),
               );
             }),
-            const SizedBox(height: 8),
-            AppPrimaryButton(
-              key: const Key('local_ai_run_button'),
-              label:
-                  '${isAi ? l10n.localAiRunCta : l10n.strategyRunCta} (${plan.length})',
-              onPressed: () async {
-                final messenger = ScaffoldMessenger.of(context);
-                final executed = await controller.executeWealthPlan();
-                if (!context.mounted || executed == 0) return;
-                messenger.clearSnackBars();
-                messenger.showSnackBar(
-                  SnackBar(
-                    content: Text('${l10n.planExecutedNotice} ($executed)'),
-                    action: SnackBarAction(
-                      label: l10n.undoAction,
-                      onPressed: () {
-                        controller.undoLastTrade();
-                      },
+            if (!controller.isAiAutoTradeEnabled) ...[
+              const SizedBox(height: 8),
+              AppPrimaryButton(
+                key: const Key('local_ai_run_button'),
+                label:
+                    '${isAi ? l10n.localAiRunCta : l10n.strategyRunCta} (${plan.length})',
+                onPressed: () async {
+                  final messenger = ScaffoldMessenger.of(context);
+                  final executed = await controller.executeWealthPlan();
+                  if (!context.mounted || executed == 0) return;
+                  messenger.clearSnackBars();
+                  messenger.showSnackBar(
+                    SnackBar(
+                      content: Text('${l10n.planExecutedNotice} ($executed)'),
+                      action: SnackBarAction(
+                        label: l10n.undoAction,
+                        onPressed: () {
+                          controller.undoLastTrade();
+                        },
+                      ),
                     ),
-                  ),
-                );
-              },
-            ),
+                  );
+                },
+              ),
+            ],
           ],
           const SizedBox(height: 12),
           Divider(height: 1, color: StokkoColors.hairline(b)),

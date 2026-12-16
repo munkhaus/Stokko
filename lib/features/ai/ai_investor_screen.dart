@@ -221,7 +221,7 @@ class AiInvestorScreen extends StatelessWidget {
                 metrics: metrics,
                 isDa: isDa,
               ),
-              if (plan.length > 1) ...[
+              if (plan.length > 1 && !isRunning) ...[
                 const SizedBox(height: 10),
                 AppPrimaryButton(
                   key: const Key('ai_brain_execute_now_button'),
