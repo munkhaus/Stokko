@@ -9,6 +9,7 @@ import '../../core/services/stokko_controller.dart';
 import '../../core/theme/stokko_theme.dart';
 import '../../features/ai/ai_investor_screen.dart';
 import '../../l10n/app_localizations.dart';
+import 'trade_explanation_visuals.dart';
 
 /// Maps InvestmentProfileType and LocalAiPosture to localized labels & icons.
 abstract final class ProfileUiHelper {
@@ -439,15 +440,14 @@ class LocalAiAutopilotCard extends StatelessWidget {
                           ),
                       ],
                     ),
-                    if (t.decisionRationale.isNotEmpty) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        t.decisionRationale,
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
+                    const SizedBox(height: 6),
+                    TradeScoreThresholdSlider.forExecutedTrade(
+                      trade: t,
+                      requiredBuyScore:
+                          controller.aiAssistantStatus.requiredBuyScore,
+                      l10n: l10n,
+                      liveAssessment: controller.assessments[t.symbol],
+                    ),
                   ],
                 ),
               );

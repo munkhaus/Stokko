@@ -199,5 +199,65 @@ void main() {
     await tester.tap(find.byKey(const Key('home_tune_ai_button')));
     await tester.pumpAndSettle();
     await _captureBoundary(tester, key7, '$outDir/07_ai_tuner_da_light.png');
+
+    // 8. Trades Ledger with Visual 0-100 Score-vs-Requirement Sliders (DA, Light Mode)
+    final key8 = GlobalKey();
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: key8,
+        child: StokkoApp(
+          key: const ValueKey<String>('shot_trades'),
+          controller: activeCtrl,
+          initialTabIndex: 4,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _captureBoundary(
+      tester,
+      key8,
+      '$outDir/08_trades_visual_sliders_da_light.png',
+    );
+
+    // 9. Interactive Trade Explanation Sheet ("Hvorfor denne handel?") (DA, Light Mode)
+    final firstTrade = activeCtrl.portfolio.trades.first;
+    await tester.tap(find.byKey(Key('trade_history_card_${firstTrade.id}')));
+    await tester.pumpAndSettle();
+    await _captureBoundary(
+      tester,
+      key8,
+      '$outDir/09_trade_explanation_sheet_da_light.png',
+    );
+
+    // 10. Min Agent -> Trade Radar showing above-requirement & below-requirement sliders (DA, Light Mode)
+    final key10 = GlobalKey();
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: key10,
+        child: StokkoApp(
+          key: const ValueKey<String>('shot_agent_radar'),
+          controller: activeCtrl,
+          initialTabIndex: 1,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final radarCard = find.byKey(const Key('agent_trade_radar_card'));
+    final agentScroll = find
+        .byWidgetPredicate(
+          (w) => w is Scrollable && w.axisDirection == AxisDirection.down,
+        )
+        .first;
+    await tester.scrollUntilVisible(
+      radarCard,
+      280,
+      scrollable: agentScroll,
+    );
+    await tester.pumpAndSettle();
+    await _captureBoundary(
+      tester,
+      key10,
+      '$outDir/10_agent_trade_radar_da_light.png',
+    );
   });
 }

@@ -1981,6 +1981,108 @@ abstract class AppLocalizations {
   /// In da, this message translates to:
   /// **'AI-status'**
   String get aiBottomBarOpenLabel;
+
+  /// No description provided for @tradeBuyRequirementLabel.
+  ///
+  /// In da, this message translates to:
+  /// **'Købskrav'**
+  String get tradeBuyRequirementLabel;
+
+  /// No description provided for @tradeSellThresholdLabel.
+  ///
+  /// In da, this message translates to:
+  /// **'Salgsgrænse'**
+  String get tradeSellThresholdLabel;
+
+  /// No description provided for @tradeAboveRequirementShort.
+  ///
+  /// In da, this message translates to:
+  /// **'over kravet'**
+  String get tradeAboveRequirementShort;
+
+  /// No description provided for @tradeBelowRequirementShort.
+  ///
+  /// In da, this message translates to:
+  /// **'under kravet'**
+  String get tradeBelowRequirementShort;
+
+  /// No description provided for @tradeMeetsRequirementShort.
+  ///
+  /// In da, this message translates to:
+  /// **'opfylder kravet'**
+  String get tradeMeetsRequirementShort;
+
+  /// No description provided for @tradeBelowSellThresholdShort.
+  ///
+  /// In da, this message translates to:
+  /// **'under grænsen'**
+  String get tradeBelowSellThresholdShort;
+
+  /// No description provided for @tradeSafetyNetTriggeredShort.
+  ///
+  /// In da, this message translates to:
+  /// **'Sikkerhedsnet udløst'**
+  String get tradeSafetyNetTriggeredShort;
+
+  /// No description provided for @tradeRebalanceOrProfitShort.
+  ///
+  /// In da, this message translates to:
+  /// **'Gevinst / tilpasning'**
+  String get tradeRebalanceOrProfitShort;
+
+  /// No description provided for @tradeManualOrderShort.
+  ///
+  /// In da, this message translates to:
+  /// **'Manuel handel'**
+  String get tradeManualOrderShort;
+
+  /// No description provided for @tradeExplainSheetTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Hvorfor denne handel?'**
+  String get tradeExplainSheetTitle;
+
+  /// No description provided for @tradeExplainTapHint.
+  ///
+  /// In da, this message translates to:
+  /// **'Tryk for visuel forklaring'**
+  String get tradeExplainTapHint;
+
+  /// No description provided for @tradeExplainFactorsTitle.
+  ///
+  /// In da, this message translates to:
+  /// **'Faktor-sliders (0–100)'**
+  String get tradeExplainFactorsTitle;
+
+  /// No description provided for @tradeExplainOpenStockCta.
+  ///
+  /// In da, this message translates to:
+  /// **'Åbn aktie & kursgraf'**
+  String get tradeExplainOpenStockCta;
+
+  /// No description provided for @tradeHorizonAtExecutionLabel.
+  ///
+  /// In da, this message translates to:
+  /// **'Tidsperspektiv ved handel'**
+  String get tradeHorizonAtExecutionLabel;
+
+  /// No description provided for @tradeWaitOpenMarketReason.
+  ///
+  /// In da, this message translates to:
+  /// **'Over kravet — afventer åben børs, målvægt eller fri kontantpulje'**
+  String get tradeWaitOpenMarketReason;
+
+  /// No description provided for @tradeHeldBackByLabel.
+  ///
+  /// In da, this message translates to:
+  /// **'Holdes under kravet af'**
+  String get tradeHeldBackByLabel;
+
+  /// No description provided for @tradeLiftedByLabel.
+  ///
+  /// In da, this message translates to:
+  /// **'Løftes over kravet af'**
+  String get tradeLiftedByLabel;
 }
 
 class _AppLocalizationsDelegate

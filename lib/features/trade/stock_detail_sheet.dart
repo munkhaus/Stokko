@@ -16,6 +16,7 @@ import '../../shared/widgets/signal_widgets.dart';
 import '../../shared/widgets/sparkline_chart.dart';
 import '../../shared/widgets/stokko_formatters.dart';
 import '../../shared/widgets/systematic_news_analysis_card.dart';
+import '../../shared/widgets/trade_explanation_visuals.dart';
 
 /// Opens the Stock Detail & 1-2 Tap Paper Trade modal sheet.
 Future<void> showStockDetailSheet(
@@ -675,7 +676,18 @@ class _StockDetailSheetState extends State<StockDetailSheet> {
               ),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 10),
+          TradeScoreThresholdSlider.forBuyOrCandidate(
+            key: const Key('detail_score_threshold_slider'),
+            score: assessment.score,
+            requiredBuyScore:
+                widget.controller.aiAssistantStatus.requiredBuyScore,
+            l10n: l10n,
+            showScoreInHeader: false,
+            showDriverSummary: false,
+            compact: false,
+          ),
+          const SizedBox(height: 8),
           Text(
             summary,
             style: theme.textTheme.bodyMedium?.copyWith(

@@ -8,6 +8,8 @@ import '../../../core/domain/paper_portfolio.dart';
 import '../../../core/domain/stock_quote.dart';
 import '../../../core/services/stokko_controller.dart';
 import '../../../core/theme/stokko_theme.dart';
+import '../../../l10n/app_localizations.dart';
+import '../../../shared/widgets/trade_explanation_visuals.dart';
 import '../../home/widgets/consumer_ai_home_widgets.dart';
 import '../../trade/stock_detail_sheet.dart';
 

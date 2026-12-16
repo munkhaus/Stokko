@@ -366,9 +366,11 @@ class TradeRadarCard extends StatelessWidget {
             )
           else
             ...metrics.radarCandidates.map((c) {
+              final l10n = AppLocalizations.of(context)!;
               final accent = c.isReadyToTrade
                   ? StokkoColors.positive(b)
                   : scheme.primary;
+              final assessment = controller.assessments[c.symbol];
               return Padding(
                 padding: const EdgeInsetsDirectional.only(bottom: 10),
                 child: InkWell(
@@ -394,34 +396,20 @@ class TradeRadarCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                '${c.name} (${c.symbol})',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.labelLarge,
-                              ),
-                            ),
-                            Text(
-                              '${c.score}/${c.requiredScore}',
-                              style: theme.textTheme.labelMedium?.copyWith(
-                                color: accent,
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ],
+                        Text(
+                          '${c.name} (${c.symbol})',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelLarge,
                         ),
                         const SizedBox(height: 6),
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(6),
-                          child: LinearProgressIndicator(
-                            value: c.progress,
-                            minHeight: 6,
-                            backgroundColor: StokkoColors.subtleTrack(b),
-                            color: accent,
-                          ),
+                        TradeScoreThresholdSlider.forBuyOrCandidate(
+                          key: Key('radar_score_slider_${c.symbol}'),
+                          score: c.score,
+                          requiredBuyScore: c.requiredScore,
+                          l10n: l10n,
+                          assessment: assessment,
+                          isReadyToTrade: c.isReadyToTrade,
                         ),
                         if (c.suggestion != null) ...[
                           const SizedBox(height: 8),
@@ -476,6 +464,68 @@ class TradeRadarCard extends StatelessWidget {
                 ),
               );
             }),
+          Builder(
+            builder: (context) {
+              final l10n = AppLocalizations.of(context)!;
+              final requiredBuyScore =
+                  controller.aiAssistantStatus.requiredBuyScore;
+              final hasBelowBarInRadar = metrics.radarCandidates
+                  .any((c) => c.score < c.requiredScore);
+              if (hasBelowBarInRadar || metrics.radarCandidates.isEmpty) {
+                return const SizedBox.shrink();
+              }
+              final tuning = controller.portfolio.tuning;
+              final closestBelow = controller.quotesSortedByScore
+                  .where((q) {
+                    final a = controller.assessments[q.symbol];
+                    if (a == null || a.score >= requiredBuyScore) return false;
+                    return !tuning.blockedCategories.contains(q.category) &&
+                        !tuning.blockedSymbols.contains(q.symbol);
+                  })
+                  .firstOrNull;
+              if (closestBelow == null) return const SizedBox.shrink();
+              final belowAssessment =
+                  controller.assessments[closestBelow.symbol]!;
+              return InkWell(
+                key: Key('radar_below_bar_${closestBelow.symbol}'),
+                borderRadius: BorderRadius.circular(14),
+                onTap: () => showStockDetailSheet(
+                  context,
+                  controller: controller,
+                  symbol: closestBelow.symbol,
+                ),
+                child: Container(
+                  padding: const EdgeInsetsDirectional.all(12),
+                  decoration: BoxDecoration(
+                    color: StokkoColors.warning(b).withValues(alpha: 0.07),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: StokkoColors.warning(b).withValues(alpha: 0.30),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${l10n.aiClosestCandidateHint}: ${closestBelow.name} (${closestBelow.symbol})',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelLarge,
+                      ),
+                      const SizedBox(height: 6),
+                      TradeScoreThresholdSlider.forBuyOrCandidate(
+                        key: Key('radar_below_slider_${closestBelow.symbol}'),
+                        score: belowAssessment.score,
+                        requiredBuyScore: requiredBuyScore,
+                        l10n: l10n,
+                        assessment: belowAssessment,
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
         ],
       ),
     );

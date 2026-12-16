@@ -10,6 +10,7 @@ import '../../../l10n/app_localizations.dart';
 import '../../../shared/widgets/ai_assistant_tuner_sheet.dart';
 import '../../../shared/widgets/fintech_visuals.dart';
 import '../../../shared/widgets/stokko_formatters.dart';
+import '../../../shared/widgets/trade_explanation_visuals.dart';
 import '../../trade/stock_detail_sheet.dart';
 
 /// Shared Airbnb-inspired floating surface decoration for home cards.
@@ -631,15 +632,13 @@ class ConsumerProposalRow extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 8),
-            Text(
-              AiAssistantDiagnostics.consumerReason(
-                assessment,
-                isDanish: isDanish,
-              ),
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
+            const SizedBox(height: 10),
+            TradeScoreThresholdSlider.forSuggestion(
+              suggestion: action,
+              requiredBuyScore: controller.aiAssistantStatus.requiredBuyScore,
+              l10n: l10n,
+              assessment: assessment,
+              showDriverSummary: true,
             ),
           ],
         ),
@@ -666,6 +665,7 @@ class RecentActionsAndActivityCard extends StatelessWidget {
     final b = theme.brightness;
     final isDa = controller.locale.languageCode == 'da';
     final currency = controller.portfolio.baseCurrency;
+    final requiredBuyScore = controller.aiAssistantStatus.requiredBuyScore;
     final recentTrades = controller.portfolio.trades.take(3).toList();
     final recentLogs = controller.reasoningLog.take(3).toList();
 
@@ -691,71 +691,104 @@ class RecentActionsAndActivityCard extends StatelessWidget {
                   final stamp =
                       '${local.hour.toString().padLeft(2, '0')}:${local.minute.toString().padLeft(2, '0')}';
 
-                  return Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Container(
-                        width: 32,
-                        height: 32,
-                        decoration: BoxDecoration(
-                          color: color.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Icon(
-                          isBuy
-                              ? Icons.south_west_rounded
-                              : Icons.north_east_rounded,
-                          size: 16,
-                          color: color,
-                        ),
+                  return InkWell(
+                    key: Key('home_recent_trade_${t.id}'),
+                    borderRadius: BorderRadius.circular(12),
+                    onTap: () => showTradeExplanationSheet(
+                      context,
+                      controller: controller,
+                      trade: t,
+                      onOpenStockDetail: () => showStockDetailSheet(
+                        context,
+                        controller: controller,
+                        symbol: t.symbol,
                       ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Wrap(
-                              spacing: 6,
-                              runSpacing: 4,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              children: [
-                                Text(
-                                  '${isBuy ? l10n.buyTab : l10n.sellTab} $quoteName',
-                                  style: theme.textTheme.labelLarge,
+                    ),
+                    child: Padding(
+                      padding:
+                          const EdgeInsetsDirectional.symmetric(vertical: 4),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Container(
+                                width: 32,
+                                height: 32,
+                                decoration: BoxDecoration(
+                                  color: color.withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(10),
                                 ),
-                                if (t.executedByAi)
-                                  Container(
-                                    padding:
-                                        const EdgeInsetsDirectional.symmetric(
-                                      horizontal: 6,
-                                      vertical: 2,
+                                child: Icon(
+                                  isBuy
+                                      ? Icons.south_west_rounded
+                                      : Icons.north_east_rounded,
+                                  size: 16,
+                                  color: color,
+                                ),
+                              ),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Wrap(
+                                      spacing: 6,
+                                      runSpacing: 4,
+                                      crossAxisAlignment:
+                                          WrapCrossAlignment.center,
+                                      children: [
+                                        Text(
+                                          '${isBuy ? l10n.buyTab : l10n.sellTab} $quoteName',
+                                          style: theme.textTheme.labelLarge,
+                                        ),
+                                        if (t.executedByAi)
+                                          Container(
+                                            padding: const EdgeInsetsDirectional
+                                                .symmetric(
+                                              horizontal: 6,
+                                              vertical: 2,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: scheme.primary
+                                                  .withValues(alpha: 0.12),
+                                              borderRadius:
+                                                  BorderRadius.circular(999),
+                                            ),
+                                            child: Text(
+                                              '✦ ${l10n.aiTradeBadgeLabel}',
+                                              style: theme.textTheme.labelMedium
+                                                  ?.copyWith(
+                                                color: scheme.primary,
+                                              ),
+                                            ),
+                                          ),
+                                      ],
                                     ),
-                                    decoration: BoxDecoration(
-                                      color:
-                                          scheme.primary.withValues(alpha: 0.12),
-                                      borderRadius: BorderRadius.circular(999),
-                                    ),
-                                    child: Text(
-                                      '✦ ${l10n.aiTradeBadgeLabel}',
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      '${MoneyFormatter.format(t.netBaseMinor, currency)} · ${t.shares.toStringAsFixed(1)} ${l10n.sharesUnit} · $stamp',
                                       style:
-                                          theme.textTheme.labelMedium?.copyWith(
-                                        color: scheme.primary,
+                                          theme.textTheme.bodySmall?.copyWith(
+                                        color: scheme.onSurfaceVariant,
                                       ),
                                     ),
-                                  ),
-                              ],
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              '${MoneyFormatter.format(t.netBaseMinor, currency)} · ${t.shares.toStringAsFixed(1)} ${l10n.sharesUnit} · $stamp',
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: scheme.onSurfaceVariant,
+                                  ],
+                                ),
                               ),
-                            ),
-                          ],
-                        ),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          TradeScoreThresholdSlider.forExecutedTrade(
+                            trade: t,
+                            requiredBuyScore: requiredBuyScore,
+                            l10n: l10n,
+                            liveAssessment: controller.assessments[t.symbol],
+                          ),
+                        ],
                       ),
-                    ],
+                    ),
                   );
                 },
               ),

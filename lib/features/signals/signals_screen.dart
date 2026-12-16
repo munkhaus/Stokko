@@ -11,6 +11,7 @@ import '../../shared/widgets/fintech_visuals.dart';
 import '../../shared/widgets/profile_selector_sheet.dart';
 import '../../shared/widgets/signal_widgets.dart';
 import '../../shared/widgets/stokko_formatters.dart';
+import '../../shared/widgets/trade_explanation_visuals.dart';
 import '../trade/stock_detail_sheet.dart';
 
 /// Tab 3: Horizon-Aware Quantitative Evaluation Engine & Wealth Optimizer.
@@ -160,6 +161,8 @@ class SignalsScreen extends StatelessWidget {
             ...plan.map((action) {
               final isBuy = action.side == TradeSide.buy;
               final accent = StokkoLabels.stanceColor(context, action.stance);
+              final requiredBuyScore =
+                  controller.aiAssistantStatus.requiredBuyScore;
               return Padding(
                 padding: const EdgeInsetsDirectional.only(bottom: 10),
                 child: Card(
@@ -180,7 +183,7 @@ class SignalsScreen extends StatelessWidget {
                                         ?.copyWith(color: accent),
                                   ),
                                   Text(
-                                    '${l10n.scoreLabel} ${action.signalScore}/100 · ${l10n.currentWeightLabel} ${action.currentWeightPct}% · ${l10n.targetWeightLabel} ${action.targetWeightPct}%',
+                                    '${l10n.currentWeightLabel} ${action.currentWeightPct}% · ${l10n.targetWeightLabel} ${action.targetWeightPct}%',
                                     style: theme.textTheme.bodySmall?.copyWith(
                                       color: scheme.onSurfaceVariant,
                                     ),
@@ -207,6 +210,14 @@ class SignalsScreen extends StatelessWidget {
                           '${action.suggestedShares.toStringAsFixed(2)} ${l10n.sharesUnit} (~${MoneyFormatter.format(action.suggestedAmountBaseMinor, currency)})',
                           style: theme.textTheme.bodyMedium,
                         ),
+                        const SizedBox(height: 8),
+                        TradeScoreThresholdSlider.forSuggestion(
+                          suggestion: action,
+                          requiredBuyScore: requiredBuyScore,
+                          l10n: l10n,
+                          assessment: controller.assessments[action.symbol],
+                          showDriverSummary: true,
+                        ),
                       ],
                     ),
                   ),
@@ -217,6 +228,8 @@ class SignalsScreen extends StatelessWidget {
           AppSectionHeader(title: l10n.signalEngineTitle),
           ...ranked.map((quote) {
             final a = controller.assessments[quote.symbol]!;
+            final requiredBuyScore =
+                controller.aiAssistantStatus.requiredBuyScore;
             return Padding(
               padding: const EdgeInsetsDirectional.only(bottom: 10),
               child: Card(
@@ -264,6 +277,14 @@ class SignalsScreen extends StatelessWidget {
                           ],
                         ),
                         const SizedBox(height: 10),
+                        TradeScoreThresholdSlider.forBuyOrCandidate(
+                          score: a.score,
+                          requiredBuyScore: requiredBuyScore,
+                          l10n: l10n,
+                          showScoreInHeader: false,
+                          showDriverSummary: false,
+                        ),
+                        const SizedBox(height: 8),
                         Wrap(
                           spacing: 10,
                           runSpacing: 6,
