@@ -3,6 +3,95 @@ part of 'stokko_controller.dart';
 /// AI autopilot, on-device MediaPipe news LLM, and live ticker lookup methods
 /// split from [StokkoController] to stay under the 1,000-LOC file ratchet.
 extension StokkoControllerIntelligence on StokkoController {
+  /// Drains ready wealth-plan trades automatically whenever Autopilot is ON.
+  Future<int> autoExecuteIfAutopilotReady() async {
+    if (_isExecutingAutopilot ||
+        !_portfolio.aiAutoTradeEnabled ||
+        _wealthPlan.isEmpty) {
+      return 0;
+    }
+    _isExecutingAutopilot = true;
+    try {
+      return await executeWealthPlan();
+    } finally {
+      _isExecutingAutopilot = false;
+    }
+  }
+
+  /// Executes up to 3 bounded passes of [_wealthPlan] as a single Undoable batch
+  /// so a >5-action portfolio allocation never leaves a residual 6th suggestion behind.
+  Future<int> _executeWealthPlanDrained() async {
+    if (_wealthPlan.isEmpty) return 0;
+    final snapshotBefore = _portfolio;
+    var state = _portfolio;
+    var executed = 0;
+    final tradedSymbols = <String>{};
+    final now = DateTime.now().toUtc();
+
+    for (var pass = 0; pass < 3; pass++) {
+      final actions = pass == 0
+          ? List<WealthActionSuggestion>.from(_wealthPlan)
+          : PaperTradingEngine.buildWealthPlan(
+              state: state,
+              quotes: _quotes,
+              assessments: _assessments,
+              fx: _fxRates,
+              profileConfig: activeProfileConfig,
+            );
+      if (actions.isEmpty) break;
+      var passExecuted = 0;
+      for (final action in actions) {
+        if (tradedSymbols.contains(action.symbol)) continue;
+        final quote = _quotes[action.symbol];
+        final assessment = _assessments[action.symbol];
+        if (quote == null || assessment == null) continue;
+        final preview = PaperTradingEngine.previewOrder(
+          state: state,
+          quote: quote,
+          side: action.side,
+          shares: action.suggestedShares,
+          fx: _fxRates,
+          allQuotes: _quotes,
+        );
+        if (!preview.canExecute) continue;
+        state = PaperTradingEngine.executeOrder(
+          state: state,
+          quote: quote,
+          side: action.side,
+          shares: action.suggestedShares,
+          fx: _fxRates,
+          allQuotes: _quotes,
+          assessment: assessment,
+          nowUtc: now.add(Duration(milliseconds: executed)),
+          executedByAi: true,
+        );
+        tradedSymbols.add(action.symbol);
+        final latestTrade = state.trades.first;
+        final verbDa = action.side == TradeSide.buy ? 'Købte' : 'Solgte';
+        final verbEn = action.side == TradeSide.buy ? 'Bought' : 'Sold';
+        _appendReasoning(
+          category: 'trade',
+          messageDa:
+              'AI $verbDa ${action.symbol} (${action.suggestedShares.toStringAsFixed(1)} stk.) · ${latestTrade.decisionRationale}',
+          messageEn:
+              'AI $verbEn ${action.symbol} (${action.suggestedShares.toStringAsFixed(1)} sh.) · ${latestTrade.decisionRationale}',
+        );
+        executed++;
+        passExecuted++;
+      }
+      if (passExecuted == 0) break;
+    }
+
+    if (executed > 0) {
+      _undoSnapshot = snapshotBefore;
+      _portfolio = state;
+      _recomputeSignals();
+      _notify();
+      await _persist();
+    }
+    return executed;
+  }
+
   /// Toggles automatic execution on live refresh cycles (Running vs. Paused)
   /// and immediately executes any ready suggestions when enabled.
   Future<void> setAiAutoTradeEnabled(bool enabled) async {
@@ -26,10 +115,7 @@ extension StokkoControllerIntelligence on StokkoController {
           ? 'Auto-pilot started: Executes ready trades immediately and on every live refresh.'
           : 'Auto-pilot paused: Continues live analysis, but trades only on manual tap.',
     );
-    if (enabled && _wealthPlan.isNotEmpty) {
-      await executeWealthPlan();
-      return;
-    }
+    if (await autoExecuteIfAutopilotReady() > 0) return;
     _notify();
     await _persist();
   }
@@ -173,7 +259,9 @@ extension StokkoControllerIntelligence on StokkoController {
     }
     if (changed) {
       _recomputeSignals();
-      _notify();
+      if (await autoExecuteIfAutopilotReady() == 0) {
+        _notify();
+      }
     }
 
     // If on-device MediaPipe LLM is installed, enrich news with nuanced interpretation.
@@ -198,7 +286,9 @@ extension StokkoControllerIntelligence on StokkoController {
           messageEn: 'Qwen2.5-0.5B interpreted $symbol news (score ${enriched.score}/100): ${enriched.aiSummary}',
         );
         _recomputeSignals();
-        _notify();
+        if (await autoExecuteIfAutopilotReady() == 0) {
+          _notify();
+        }
       }
     }
   }
@@ -221,6 +311,7 @@ extension StokkoControllerIntelligence on StokkoController {
       if (fetched != null) {
         _quotes = Map<String, StockQuote>.from(_quotes)..[fetched.symbol] = fetched;
         _recomputeSignals();
+        await autoExecuteIfAutopilotReady();
         _notify();
       }
       return fetched;

@@ -194,7 +194,9 @@ class StokkoController extends ChangeNotifier {
       _locale = Locale(saved.localeCode);
       _themeMode = saved.darkMode ? ThemeMode.dark : ThemeMode.light;
       _recomputeSignals();
-      notifyListeners();
+      if (await autoExecuteIfAutopilotReady() == 0) {
+        notifyListeners();
+      }
     }
     unawaited(refreshNewsLlmStatus());
   }
@@ -284,10 +286,7 @@ class StokkoController extends ChangeNotifier {
           : _portfolio.horizon,
     );
     _recomputeSignals();
-    if (_portfolio.aiAutoTradeEnabled && _wealthPlan.isNotEmpty) {
-      await executeWealthPlan();
-      return;
-    }
+    if (await autoExecuteIfAutopilotReady() > 0) return;
     notifyListeners();
     await _persist();
   }
@@ -322,10 +321,7 @@ class StokkoController extends ChangeNotifier {
       messageEn:
           'Settings updated: Risk ${syncedTuning.riskLevel}/5 · Buffer ${cfg.minCashReservePct.toStringAsFixed(0)}% → ${_wealthPlan.length} ideas ready.',
     );
-    if (resolvedAuto && _wealthPlan.isNotEmpty) {
-      await executeWealthPlan();
-      return;
-    }
+    if (await autoExecuteIfAutopilotReady() > 0) return;
     notifyListeners();
     await _persist();
   }
@@ -367,10 +363,7 @@ class StokkoController extends ChangeNotifier {
       messageEn:
           'Drive mode switched to $labelEn (working budget ${nextTuning.agentBudgetPct.round()}%).',
     );
-    if (_portfolio.aiAutoTradeEnabled && _wealthPlan.isNotEmpty) {
-      await executeWealthPlan();
-      return;
-    }
+    if (await autoExecuteIfAutopilotReady() > 0) return;
     notifyListeners();
     await _persist();
   }
@@ -399,10 +392,7 @@ class StokkoController extends ChangeNotifier {
       messageDa: 'Autonomi ændret til: $labelDa.',
       messageEn: 'Autonomy switched to: $labelEn.',
     );
-    if (nextAuto && _wealthPlan.isNotEmpty) {
-      await executeWealthPlan();
-      return;
-    }
+    if (await autoExecuteIfAutopilotReady() > 0) return;
     notifyListeners();
     await _persist();
   }
@@ -480,6 +470,7 @@ class StokkoController extends ChangeNotifier {
     if (_portfolio.horizon == horizon) return;
     _portfolio = _portfolio.copyWith(horizon: horizon);
     _recomputeSignals();
+    if (await autoExecuteIfAutopilotReady() > 0) return;
     notifyListeners();
     await _persist();
   }
@@ -488,6 +479,7 @@ class StokkoController extends ChangeNotifier {
   Future<void> setFeeEnabled(bool enabled) async {
     _portfolio = _portfolio.copyWith(feeEnabled: enabled);
     _recomputeSignals();
+    if (await autoExecuteIfAutopilotReady() > 0) return;
     notifyListeners();
     await _persist();
   }
@@ -511,6 +503,7 @@ class StokkoController extends ChangeNotifier {
     ).copyWith(feeEnabled: _portfolio.feeEnabled);
     _undoSnapshot = null;
     _recomputeSignals();
+    if (await autoExecuteIfAutopilotReady() > 0) return;
     notifyListeners();
     await _persist();
   }
@@ -523,6 +516,7 @@ class StokkoController extends ChangeNotifier {
       cashMinor: _portfolio.cashMinor + addMinor,
     );
     _recomputeSignals();
+    if (await autoExecuteIfAutopilotReady() > 0) return;
     notifyListeners();
     await _persist();
   }
@@ -607,61 +601,9 @@ class StokkoController extends ChangeNotifier {
     return _portfolio.cashMinor + projectedHoldings;
   }
 
-  /// Executes all valid actions in the current Wealth Optimizer plan in one tap.
-  /// Saves a full Undo snapshot so the entire batch can be reverted cleanly.
-  Future<int> executeWealthPlan() async {
-    if (_wealthPlan.isEmpty) return 0;
-    final snapshotBefore = _portfolio;
-    var state = _portfolio;
-    var executed = 0;
-    final now = DateTime.now().toUtc();
-
-    for (final action in _wealthPlan) {
-      final quote = _quotes[action.symbol];
-      final assessment = _assessments[action.symbol];
-      if (quote == null || assessment == null) continue;
-      final preview = PaperTradingEngine.previewOrder(
-        state: state,
-        quote: quote,
-        side: action.side,
-        shares: action.suggestedShares,
-        fx: _fxRates,
-        allQuotes: _quotes,
-      );
-      if (!preview.canExecute) continue;
-      state = PaperTradingEngine.executeOrder(
-        state: state,
-        quote: quote,
-        side: action.side,
-        shares: action.suggestedShares,
-        fx: _fxRates,
-        allQuotes: _quotes,
-        assessment: assessment,
-        nowUtc: now.add(Duration(milliseconds: executed)),
-        executedByAi: true,
-      );
-      final latestTrade = state.trades.first;
-      final verbDa = action.side == TradeSide.buy ? 'Købte' : 'Solgte';
-      final verbEn = action.side == TradeSide.buy ? 'Bought' : 'Sold';
-      _appendReasoning(
-        category: 'trade',
-        messageDa:
-            'AI $verbDa ${action.symbol} (${action.suggestedShares.toStringAsFixed(1)} stk.) · ${latestTrade.decisionRationale}',
-        messageEn:
-            'AI $verbEn ${action.symbol} (${action.suggestedShares.toStringAsFixed(1)} sh.) · ${latestTrade.decisionRationale}',
-      );
-      executed++;
-    }
-
-    if (executed > 0) {
-      _undoSnapshot = snapshotBefore;
-      _portfolio = state;
-      _recomputeSignals();
-      notifyListeners();
-      await _persist();
-    }
-    return executed;
-  }
+  /// Executes all valid actions in the current Wealth Optimizer plan (draining
+  /// up to 3 bounded passes) and saves a single Undo snapshot for the full batch.
+  Future<int> executeWealthPlan() => _executeWealthPlanDrained();
 
   /// Instantly reverts the most recent simulated trade or batch wealth plan.
   Future<void> undoLastTrade() async {
@@ -861,7 +803,9 @@ class StokkoController extends ChangeNotifier {
         }
         if (batchChanged) {
           _quotes = Map<String, StockQuote>.from(nextQuotes);
-          _recomputeSignals();
+          if (!_portfolio.aiAutoTradeEnabled) {
+            _recomputeSignals();
+          }
           notifyListeners();
         }
       }
@@ -895,7 +839,7 @@ class StokkoController extends ChangeNotifier {
         _recomputeSignals();
       }
       if (_portfolio.aiAutoTradeEnabled && _wealthPlan.isNotEmpty) {
-        final count = await executeWealthPlan();
+        final count = await autoExecuteIfAutopilotReady();
         if (count > 0) {
           _appendReasoning(
             category: 'trade',
@@ -931,6 +875,7 @@ class StokkoController extends ChangeNotifier {
   }
 
   bool _isAnalyzingNews = false;
+  bool _isExecutingAutopilot = false;
   bool get isAnalyzingNews => _isAnalyzingNews;
 
   void _notify() => notifyListeners();

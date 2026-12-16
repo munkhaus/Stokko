@@ -265,5 +265,107 @@ void main() {
         isTrue,
       );
     });
+
+    test('executing Aktiv Jagt plan never triggers immediate sell/trim ping-pong churn and 0% cash buffer honors slippage', () {
+      final fx = FxRates.fallback;
+      final tuning = AiAssistantTuning.forDriveMode(
+        AiDriveMode.activeHunt,
+      ).copyWith(customCashBufferPct: 0.0);
+      final profileCfg = tuning.applyTo(
+        InvestmentProfileConfig.forStatic(
+          InvestmentProfileType.offensiveTrader,
+        ),
+      );
+      var state = PaperPortfolioState.initial(
+        startingCapitalMinor: 10000000,
+        profileType: InvestmentProfileType.offensiveTrader,
+        tuning: tuning,
+        horizon: InvestmentHorizon.shortTerm,
+        onboardingCompleted: true,
+      );
+      // Mirrors today's real live market (Dec 16, 2026, VIX=25.4): 6 stocks scoring 62..66
+      // whose unscaled targetAllocationPct is 13.0% (so budgetScale=1.45 scales them to 18.8%).
+      final liveSyms = <String>[
+        'MC.PA',
+        'DSV.CO',
+        'AZN.L',
+        'DNB.OL',
+        'AAPL',
+        'ORSTED.CO',
+      ];
+      final quotes = <String, StockQuote>{
+        for (final s in liveSyms) s: SeedMarketCatalog.buildDefaultQuotes()[s]!,
+      };
+      final assessments = <String, StockSignalAssessment>{
+        for (var i = 0; i < liveSyms.length; i++)
+          liveSyms[i]: StockSignalAssessment(
+            symbol: liveSyms[i],
+            horizon: InvestmentHorizon.shortTerm,
+            score: 66 - i,
+            stance: SignalStance.buy,
+            confidencePct: 78,
+            riskLevel: RiskLevel.medium,
+            targetAllocationPct: 13.0,
+            expectedHorizonReturnPct: 5.2,
+            rsi14: 41.0,
+            sma20: 100.0,
+            sma50: 102.0,
+            annualizedVolatilityPct: 24.0,
+            factors: const <SignalFactor>[],
+            dataSourcesUsed: const <String>['LiveTest'],
+          ),
+      };
+
+      // Drain up to 3 passes just like Autopilot should.
+      for (var pass = 0; pass < 3; pass++) {
+        final plan = PaperTradingEngine.buildWealthPlan(
+          state: state,
+          quotes: quotes,
+          assessments: assessments,
+          fx: fx,
+          profileConfig: profileCfg,
+        );
+        if (plan.isEmpty) break;
+        for (final action in plan) {
+          final q = quotes[action.symbol]!;
+          final preview = PaperTradingEngine.previewOrder(
+            state: state,
+            quote: q,
+            side: action.side,
+            shares: action.suggestedShares,
+            fx: fx,
+            allQuotes: quotes,
+          );
+          // Every generated suggestion MUST be executable even with 0% cash buffer + slippage.
+          expect(
+            preview.canExecute,
+            isTrue,
+            reason:
+                'Pass $pass ${action.side.name} ${action.symbol} failed preview: ${preview.errorCode}',
+          );
+          state = PaperTradingEngine.executeOrder(
+            state: state,
+            quote: q,
+            side: action.side,
+            shares: action.suggestedShares,
+            fx: fx,
+            allQuotes: quotes,
+            assessment: assessments[action.symbol]!,
+            nowUtc: DateTime.utc(2026, 12, 16, 15, pass),
+            executedByAi: true,
+          );
+        }
+      }
+
+      // Immediately after Autopilot drains, zero residual or ping-pong sell/buy suggestions may remain!
+      final afterPlan = PaperTradingEngine.buildWealthPlan(
+        state: state,
+        quotes: quotes,
+        assessments: assessments,
+        fx: fx,
+        profileConfig: profileCfg,
+      );
+      expect(afterPlan, isEmpty);
+    });
   });
 }

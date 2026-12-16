@@ -207,18 +207,25 @@ void main() {
     expect(find.byKey(const Key('consumer_ai_assistant_card')), findsOneWidget);
     expect(find.byKey(const Key('home_ai_diagnosis_box')), findsOneWidget);
 
-    // 1. Toggle Autopilot right on the home screen
+    // 1. Before Autopilot: manual Run AI ideas CTA is visible
     expect(controller.isAiAutoTradeEnabled, isFalse);
+    expect(find.byKey(const Key('home_execute_ai_ideas_button')), findsOneWidget);
+
+    // Toggle Autopilot right on the home screen -> executes immediately & hides manual CTA
     await tester.tap(find.byKey(const Key('home_autopilot_toggle')));
     await tester.pumpAndSettle();
     expect(controller.isAiAutoTradeEnabled, isTrue);
+    expect(controller.wealthPlan, isEmpty);
+    expect(find.byKey(const Key('home_execute_ai_ideas_button')), findsNothing);
 
-    // 2. Dial risk appetite up to 5 with 1 tap on the quick risk bar
+    // 2. Dial risk appetite up to 5 with 1 tap on the quick risk bar -> auto-executes & keeps CTA hidden
     await tester.ensureVisible(find.byKey(const Key('quick_risk_level_5')));
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('quick_risk_level_5')));
     await tester.pumpAndSettle();
     expect(controller.portfolio.tuning.riskLevel, 5);
+    expect(controller.wealthPlan, isEmpty);
+    expect(find.byKey(const Key('home_execute_ai_ideas_button')), findsNothing);
 
     // 3. Open Airbnb-style AI Tuner sheet, reset to defaults, and save
     await tester.tap(find.byKey(const Key('home_tune_ai_button')));
