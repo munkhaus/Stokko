@@ -15,6 +15,7 @@ import '../../shared/widgets/sparkline_chart.dart';
 import '../ai/ai_investor_screen.dart';
 import '../trade/stock_detail_sheet.dart';
 import 'widgets/consumer_ai_home_widgets.dart';
+import 'widgets/consumer_visual_cards.dart';
 
 enum _IdeaBucket { buy, hold, sell }
 
@@ -293,9 +294,10 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
                       FittedBox(
                         fit: BoxFit.scaleDown,
                         alignment: AlignmentDirectional.centerStart,
-                        child: Text(
-                          MoneyFormatter.format(totalWealth, currency),
-                          key: const Key('portfolio_total_wealth'),
+                        child: AnimatedRollingMoney(
+                          amountMinor: totalWealth,
+                          currency: currency,
+                          textKey: const Key('portfolio_total_wealth'),
                           style: theme.textTheme.displaySmall?.copyWith(
                             color: StokkoColors.ink(b),
                           ),
@@ -411,6 +413,25 @@ class _PortfolioScreenState extends State<PortfolioScreen> {
               controller: controller,
               onRunIdeas: () => _runAiIdeas(context),
             ),
+
+            // 2B. FLIGHTY SMART BRIEF & OURA PULSE RINGS (when holdings exist)
+            if (holdings.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              SmartMarketBriefCard(
+                controller: controller,
+                isDa: controller.locale.languageCode == 'da',
+                onOpenSymbol: (symbol) => showStockDetailSheet(
+                  context,
+                  controller: controller,
+                  symbol: symbol,
+                ),
+              ),
+              const SizedBox(height: 12),
+              PortfolioPulseRingsCard(
+                controller: controller,
+                isDa: controller.locale.languageCode == 'da',
+              ),
+            ],
 
             // 3. CONCRETE AI PROPOSALS RIGHT NOW (when waiting for manual approval)
             if (plan.isNotEmpty && !controller.isAiAutoTradeEnabled) ...[
@@ -827,6 +848,12 @@ class _HoldingConsumerRow extends StatelessWidget {
                     ),
                   ),
               ],
+            ),
+            const SizedBox(height: 10),
+            PositionGuardrailBar(
+              position: position,
+              liveBaseMinor: liveBase,
+              isDa: controller.locale.languageCode == 'da',
             ),
           ],
         ),

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/domain/currency.dart';
 import '../../core/domain/stock_quote.dart';
@@ -247,25 +248,37 @@ class StockPriceChartCard extends StatelessWidget {
                   key: const Key('chart_range_1d'),
                   label: Text(isDa ? '1D (I dag)' : '1D'),
                   selected: selectedRangeDays == 1,
-                  onSelected: (_) => onRangeSelected(1),
+                  onSelected: (_) {
+                    HapticFeedback.selectionClick();
+                    onRangeSelected(1);
+                  },
                 ),
                 ChoiceChip(
                   key: const Key('chart_range_1w'),
                   label: const Text('1W'),
                   selected: selectedRangeDays == 7,
-                  onSelected: (_) => onRangeSelected(7),
+                  onSelected: (_) {
+                    HapticFeedback.selectionClick();
+                    onRangeSelected(7);
+                  },
                 ),
                 ChoiceChip(
                   key: const Key('chart_range_1m'),
                   label: const Text('1M'),
                   selected: selectedRangeDays == 30,
-                  onSelected: (_) => onRangeSelected(30),
+                  onSelected: (_) {
+                    HapticFeedback.selectionClick();
+                    onRangeSelected(30);
+                  },
                 ),
                 ChoiceChip(
                   key: const Key('chart_range_3m'),
                   label: const Text('3M'),
                   selected: selectedRangeDays == 90,
-                  onSelected: (_) => onRangeSelected(90),
+                  onSelected: (_) {
+                    HapticFeedback.selectionClick();
+                    onRangeSelected(90);
+                  },
                 ),
                 if (isIntraday && isLoadingIntraday)
                   const SizedBox(
