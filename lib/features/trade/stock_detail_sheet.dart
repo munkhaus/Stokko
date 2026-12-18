@@ -13,10 +13,10 @@ import '../../core/services/stokko_controller.dart';
 import '../../l10n/app_localizations.dart';
 import '../../shared/widgets/fintech_visuals.dart';
 import '../../shared/widgets/signal_widgets.dart';
-import '../../shared/widgets/sparkline_chart.dart';
 import '../../shared/widgets/stokko_formatters.dart';
 import '../../shared/widgets/systematic_news_analysis_card.dart';
 import '../../shared/widgets/trade_explanation_visuals.dart';
+import 'stock_price_chart_card.dart';
 
 /// Opens the Stock Detail & 1-2 Tap Paper Trade modal sheet.
 Future<void> showStockDetailSheet(
@@ -61,7 +61,7 @@ class StockDetailSheet extends StatefulWidget {
 class _StockDetailSheetState extends State<StockDetailSheet> {
   late TradeSide _side;
   bool _byAmount = false;
-  int _chartRangeDays = 90;
+  int _chartRangeDays = 1;
   int? _scrubIndex;
   late TextEditingController _inputController;
 
@@ -75,6 +75,10 @@ class _StockDetailSheetState extends State<StockDetailSheet> {
           ? defaultShares.toInt().toString()
           : defaultShares.toStringAsFixed(2),
     );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(widget.controller.loadIntradayCandles(widget.symbol));
+    });
     unawaited(widget.controller.refreshStockIntelligence(widget.symbol));
   }
 
@@ -171,9 +175,6 @@ class _StockDetailSheetState extends State<StockDetailSheet> {
 
         final portfolio = widget.controller.portfolio;
         final holding = portfolio.positions[quote.symbol];
-        final isUp = quote.changeMinor >= 0;
-        final changeColor =
-            isUp ? StokkoColors.positive(b) : StokkoColors.negative(b);
         final shares = _resolvedShares(quote);
         final preview = widget.controller.previewTrade(
           symbol: quote.symbol,
@@ -190,14 +191,16 @@ class _StockDetailSheetState extends State<StockDetailSheet> {
           localizedError = l10n.errorInvalidQuantity;
         }
 
-        final allCloses = quote.closeSeries;
-        final visibleCloses = allCloses.length > _chartRangeDays
-            ? allCloses.sublist(allCloses.length - _chartRangeDays)
-            : allCloses;
+        final isDa = widget.controller.locale.languageCode == 'da';
+        final chartData = ResolvedStockChartData.resolve(
+          quote: quote,
+          intradayBars: widget.controller.intradayCandlesFor(quote.symbol),
+          rangeDays: _chartRangeDays,
+        );
         final scrubbedPriceMinor =
-            (_scrubIndex != null && _scrubIndex! < visibleCloses.length)
-                ? (visibleCloses[_scrubIndex!] * 100).round()
-                : quote.priceMinor;
+            chartData.scrubbedPriceMinor(_scrubIndex, quote);
+        final scrubbedTimeLabel =
+            chartData.scrubbedTimeLabel(_scrubIndex, isDa: isDa);
 
         return DraggableScrollableSheet(
           expand: false,
@@ -266,6 +269,24 @@ class _StockDetailSheetState extends State<StockDetailSheet> {
                     ),
                     ChangePill(changePct: quote.changePct),
                     SignalBadge(assessment: assessment, compact: true),
+                    if (scrubbedTimeLabel != null)
+                      Container(
+                        padding: const EdgeInsetsDirectional.symmetric(
+                          horizontal: 8,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: scheme.surfaceContainerHighest,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          scrubbedTimeLabel,
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: scheme.onSurface,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
                   ],
                 ),
                 const SizedBox(height: 6),
@@ -294,70 +315,26 @@ class _StockDetailSheetState extends State<StockDetailSheet> {
                   b: b,
                 ),
                 const SizedBox(height: 12),
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsetsDirectional.all(14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 6,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            ChoiceChip(
-                              label: const Text('1W'),
-                              selected: _chartRangeDays == 7,
-                              onSelected: (_) => setState(() {
-                                _chartRangeDays = 7;
-                                _scrubIndex = null;
-                              }),
-                            ),
-                            ChoiceChip(
-                              label: const Text('1M'),
-                              selected: _chartRangeDays == 30,
-                              onSelected: (_) => setState(() {
-                                _chartRangeDays = 30;
-                                _scrubIndex = null;
-                              }),
-                            ),
-                            ChoiceChip(
-                              label: const Text('3M'),
-                              selected: _chartRangeDays == 90,
-                              onSelected: (_) => setState(() {
-                                _chartRangeDays = 90;
-                                _scrubIndex = null;
-                              }),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        PriceHistoryChart(
-                          closes: visibleCloses,
-                          lineColor: changeColor,
-                          smaColor: scheme.secondary,
-                          onScrubIndexChanged: (idx) =>
-                              setState(() => _scrubIndex = idx),
-                        ),
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 12,
-                          runSpacing: 4,
-                          alignment: WrapAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              'Low ${MoneyFormatter.format(quote.periodLowMinor, quote.currency)}',
-                              style: theme.textTheme.bodySmall,
-                            ),
-                            Text(
-                              'High ${MoneyFormatter.format(quote.periodHighMinor, quote.currency)}',
-                              style: theme.textTheme.bodySmall,
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
+                StockPriceChartCard(
+                  quote: quote,
+                  chartData: chartData,
+                  selectedRangeDays: _chartRangeDays,
+                  isLoadingIntraday:
+                      widget.controller.isLoadingIntraday(quote.symbol),
+                  isDa: isDa,
+                  onRangeSelected: (days) {
+                    setState(() {
+                      _chartRangeDays = days;
+                      _scrubIndex = null;
+                    });
+                    if (days == 1) {
+                      unawaited(
+                        widget.controller.loadIntradayCandles(quote.symbol),
+                      );
+                    }
+                  },
+                  onScrubIndexChanged: (idx) =>
+                      setState(() => _scrubIndex = idx),
                 ),
                 const SizedBox(height: 16),
                 Text(

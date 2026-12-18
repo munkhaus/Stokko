@@ -64,6 +64,10 @@ class StokkoController extends ChangeNotifier {
       <String, CompanyFundamentals>{};
   final Map<String, NewsSentimentSummary> _newsSentiment =
       <String, NewsSentimentSummary>{};
+  final Map<String, List<PriceCandle>> _intradayCandles =
+      <String, List<PriceCandle>>{};
+  final Map<String, DateTime> _intradayFetchedAt = <String, DateTime>{};
+  final Set<String> _loadingIntraday = <String>{};
   Map<String, StockSignalAssessment> _assessments =
       const <String, StockSignalAssessment>{};
   List<WealthActionSuggestion> _wealthPlan = const <WealthActionSuggestion>[];
@@ -99,6 +103,10 @@ class StokkoController extends ChangeNotifier {
   int get realtimeTickCount => _realtimeTickCount;
   bool get isEngineBusy =>
       _isRefreshing || _isAnalyzingNews || _isLookingUpTicker;
+  List<PriceCandle> intradayCandlesFor(String symbol) =>
+      _intradayCandles[symbol.toUpperCase()] ?? const <PriceCandle>[];
+  bool isLoadingIntraday(String symbol) =>
+      _loadingIntraday.contains(symbol.toUpperCase());
   String get currentActivityText =>
       _locale.languageCode == 'da' ? _currentActivityDa : _currentActivityEn;
   InvestmentProfileConfig get baseProfileConfig =>

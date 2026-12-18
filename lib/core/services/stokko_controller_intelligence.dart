@@ -408,6 +408,41 @@ extension StokkoControllerIntelligence on StokkoController {
     if (_reasoningLog.length > 25) _reasoningLog.removeRange(25, _reasoningLog.length);
   }
 
+  /// Fetches and caches today's 5-minute intraday candles for [symbol] (2-minute TTL).
+  Future<List<PriceCandle>> loadIntradayCandles(
+    String symbol, {
+    bool force = false,
+  }) async {
+    final key = symbol.trim().toUpperCase();
+    if (key.isEmpty) return const <PriceCandle>[];
+    final cached = _intradayCandles[key];
+    final fetchedAt = _intradayFetchedAt[key];
+    if (!force &&
+        cached != null &&
+        cached.isNotEmpty &&
+        fetchedAt != null &&
+        DateTime.now().toUtc().difference(fetchedAt) <
+            const Duration(minutes: 2)) {
+      return cached;
+    }
+    if (_loadingIntraday.contains(key)) {
+      return cached ?? const <PriceCandle>[];
+    }
+    _loadingIntraday.add(key);
+    _notify();
+    try {
+      final bars = await _marketClient.fetchIntradayCandles(key);
+      if (bars.isNotEmpty) {
+        _intradayCandles[key] = bars;
+        _intradayFetchedAt[key] = DateTime.now().toUtc();
+      }
+      return _intradayCandles[key] ?? const <PriceCandle>[];
+    } finally {
+      _loadingIntraday.remove(key);
+      _notify();
+    }
+  }
+
   /// Resets the on-device AI learning loop back to neutral baseline weights.
   Future<void> resetAiLearning() async {
     _portfolio = _portfolio.copyWith(learningState: const AiLearningState());
