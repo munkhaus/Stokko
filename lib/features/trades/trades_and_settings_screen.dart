@@ -54,6 +54,104 @@ class _TradesAndSettingsScreenState extends State<TradesAndSettingsScreen> {
     messenger.showSnackBar(SnackBar(content: Text(l10n.csvCopied)));
   }
 
+  Future<void> _exportBackupJson() async {
+    final isDa = widget.controller.locale.languageCode == 'da';
+    final messenger = ScaffoldMessenger.of(context);
+    final raw = await widget.controller.exportBackupJson();
+    await Clipboard.setData(ClipboardData(text: raw));
+    if (!mounted) return;
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          isDa
+              ? 'Backup gemt som stokko_backup.json og kopieret til udklipsholder.'
+              : 'Backup saved as stokko_backup.json and copied to clipboard.',
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showRestoreBackupDialog() async {
+    final isDa = widget.controller.locale.languageCode == 'da';
+    final l10n = AppLocalizations.of(context)!;
+    final messenger = ScaffoldMessenger.of(context);
+    final pasteController = TextEditingController();
+
+    final clip = await Clipboard.getData(Clipboard.kTextPlain);
+    final clipText = clip?.text?.trim() ?? '';
+    if (clipText.startsWith('{') && clipText.contains('"portfolio"')) {
+      pasteController.text = clipText;
+    }
+    if (!mounted) {
+      pasteController.dispose();
+      return;
+    }
+
+    final action = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(isDa ? 'Gendan backup (JSON)' : 'Restore backup (JSON)'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              isDa
+                  ? 'Indsæt din backup-JSON nedenfor, eller gendan direkte fra stokko_backup.json på enheden.'
+                  : 'Paste your backup JSON below, or restore directly from stokko_backup.json on device.',
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              key: const Key('restore_backup_input'),
+              controller: pasteController,
+              maxLines: 4,
+              decoration: InputDecoration(
+                labelText: isDa ? 'Backup JSON' : 'Backup JSON',
+                hintText: '{"portfolio": ...}',
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: Text(l10n.cancelAction),
+          ),
+          TextButton(
+            key: const Key('restore_backup_from_file_btn'),
+            onPressed: () => Navigator.of(ctx).pop('file'),
+            child: Text(isDa ? 'Hent fra fil' : 'From file'),
+          ),
+          FilledButton(
+            key: const Key('restore_backup_confirm_btn'),
+            onPressed: () => Navigator.of(ctx).pop('json'),
+            child: Text(isDa ? 'Gendan' : 'Restore'),
+          ),
+        ],
+      ),
+    );
+
+    final pasted = pasteController.text;
+    pasteController.dispose();
+    if (action == null) return;
+
+    final ok = action == 'file'
+        ? await widget.controller.restoreFromBackupFile()
+        : await widget.controller.importBackupJson(pasted);
+    if (!mounted) return;
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          ok
+              ? (isDa ? 'Backup gendannet!' : 'Backup restored!')
+              : (isDa
+                  ? 'Kunne ikke læse backup (ugyldig JSON eller ingen fil fundet).'
+                  : 'Could not read backup (invalid JSON or file not found).'),
+        ),
+      ),
+    );
+  }
+
   Future<void> _showResetDialog() async {
     final l10n = AppLocalizations.of(context)!;
     final currency = widget.controller.portfolio.baseCurrency;
@@ -409,6 +507,28 @@ class _TradesAndSettingsScreenState extends State<TradesAndSettingsScreen> {
                             widget.controller.locale.languageCode == 'en',
                         onSelected: (_) =>
                             widget.controller.setLocale(const Locale('en')),
+                      ),
+                    ],
+                  ),
+                ),
+                const Divider(height: 1),
+                Padding(
+                  padding: const EdgeInsetsDirectional.all(14),
+                  child: Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: [
+                      FilledButton.tonalIcon(
+                        key: const Key('export_backup_json_button'),
+                        onPressed: _exportBackupJson,
+                        icon: const Icon(Icons.backup_outlined, size: 18),
+                        label: Text(isDa ? 'Gem backup (JSON)' : 'Save backup (JSON)'),
+                      ),
+                      OutlinedButton.icon(
+                        key: const Key('restore_backup_json_button'),
+                        onPressed: _showRestoreBackupDialog,
+                        icon: const Icon(Icons.restore_rounded, size: 18),
+                        label: Text(isDa ? 'Gendan backup' : 'Restore backup'),
                       ),
                     ],
                   ),
