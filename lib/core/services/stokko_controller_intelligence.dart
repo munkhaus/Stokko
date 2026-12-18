@@ -338,6 +338,65 @@ extension StokkoControllerIntelligence on StokkoController {
   }
 
   String exportLedgerCsv() => PaperTradingEngine.exportLedgerCsv(_portfolio.trades);
+
+  /// Exports a full portable JSON backup of portfolio, trades, settings, and FX
+  /// and writes a local copy to `stokko_backup.json` on device.
+  Future<String> exportBackupJson() async {
+    final snapshot = PersistedStokkoData(
+      portfolio: _portfolio,
+      fxRates: _fxRates,
+      apiConfig: _apiConfig,
+      localeCode: _locale.languageCode,
+      darkMode: _themeMode == ThemeMode.dark,
+    );
+    await _store.saveBackupFile(snapshot);
+    return jsonEncode(snapshot.toJson());
+  }
+
+  /// Restores a full portable JSON backup previously exported by Stokko.
+  /// Returns true on valid JSON restore; leaves current state untouched on invalid input.
+  Future<bool> importBackupJson(String rawJson) async {
+    try {
+      final decoded = jsonDecode(rawJson.trim());
+      if (decoded is! Map<String, dynamic> ||
+          decoded['portfolio'] is! Map<String, dynamic>) {
+        return false;
+      }
+      final restored = PersistedStokkoData.fromJson(decoded);
+      await _applyRestoredSnapshot(restored);
+      return true;
+    } on Exception {
+      return false;
+    }
+  }
+
+  /// Restores from the device's local `stokko_backup.json` file if present.
+  Future<bool> restoreFromBackupFile() async {
+    final restored = await _store.loadBackupFile();
+    if (restored == null) return false;
+    await _applyRestoredSnapshot(restored);
+    return true;
+  }
+
+  Future<void> _applyRestoredSnapshot(PersistedStokkoData restored) async {
+    _portfolio = restored.portfolio;
+    _fxRates = restored.fxRates;
+    _apiConfig = restored.apiConfig;
+    _locale = Locale(restored.localeCode);
+    _themeMode = restored.darkMode ? ThemeMode.dark : ThemeMode.light;
+    _undoSnapshot = null;
+    _recomputeSignals();
+    _appendReasoning(
+      category: 'analysis',
+      messageDa:
+          'Backup gendannet (${_portfolio.positions.length} positioner · ${_portfolio.trades.length} handler).',
+      messageEn:
+          'Backup restored (${_portfolio.positions.length} holdings · ${_portfolio.trades.length} trades).',
+    );
+    _notify();
+    await _persist();
+  }
+
   int livePriceInBaseMinor(StockQuote quote) =>
       _fxRates.convertMinor(quote.priceMinor, quote.currency, _portfolio.baseCurrency);
 
