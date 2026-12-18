@@ -106,7 +106,12 @@ class _MainShell extends StatelessWidget {
           EngineActivityBottomBar(controller: controller),
           NavigationBar(
             selectedIndex: tabIndex,
-            onDestinationSelected: onTabSelected,
+            onDestinationSelected: (idx) {
+              if (idx != tabIndex) {
+                ScaffoldMessenger.maybeOf(context)?.clearSnackBars();
+              }
+              onTabSelected(idx);
+            },
             destinations: <NavigationDestination>[
               NavigationDestination(
                 key: const Key('nav_portfolio'),

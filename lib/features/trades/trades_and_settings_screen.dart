@@ -10,6 +10,7 @@ import '../../core/theme/stokko_theme.dart';
 import '../../l10n/app_localizations.dart';
 import '../../shared/widgets/trade_explanation_visuals.dart';
 import '../trade/stock_detail_sheet.dart';
+import 'trade_time_format.dart';
 
 /// Tab 4: Simulated Trade Ledger, CSV Export, Fictional Wealth Controls & Free API Config.
 class TradesAndSettingsScreen extends StatefulWidget {
@@ -26,6 +27,7 @@ class _TradesAndSettingsScreenState extends State<TradesAndSettingsScreen> {
   late TextEditingController _finnhubController;
   late TextEditingController _twelveDataController;
   bool _showAllTrades = false;
+  TradeSide? _sideFilter;
 
   @override
   void initState() {
@@ -229,23 +231,59 @@ class _TradesAndSettingsScreenState extends State<TradesAndSettingsScreen> {
     );
     final realizedMinor = portfolio.realizedPnlMinor;
     final feesMinor = portfolio.totalFeesPaidMinor;
-    final visibleTrades =
-        _showAllTrades ? trades : trades.take(15).toList(growable: false);
+    final nowLocal = DateTime.now();
+    final buyCountTotal =
+        trades.where((t) => t.side == TradeSide.buy).length;
+    final sellCountTotal = trades.length - buyCountTotal;
+    final showSideFilter = buyCountTotal > 0 && sellCountTotal > 0;
+    final activeSideFilter = showSideFilter ? _sideFilter : null;
+    final filteredTrades = activeSideFilter == null
+        ? trades
+        : trades.where((t) => t.side == activeSideFilter).toList(growable: false);
+    final visibleTrades = _showAllTrades
+        ? filteredTrades
+        : filteredTrades.take(15).toList(growable: false);
+    final dayGroups = TradeTimeFormat.groupTradesByLocalDay(visibleTrades);
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.navTrades)),
       body: ListView(
-        padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 32),
+        padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 16, 32),
         children: [
-          AppSectionHeader(
-            title: l10n.tradeHistoryTitle,
-            trailing: TextButton.icon(
-              key: const Key('export_csv_button'),
-              onPressed: _exportCsv,
-              icon: const Icon(Icons.download_rounded, size: 18),
-              label: Text(l10n.exportCsv),
+          if (textScale >= 1.5)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(top: 4, bottom: 6),
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 4,
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    l10n.tradeHistoryTitle,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  TextButton.icon(
+                    key: const Key('export_csv_button'),
+                    onPressed: _exportCsv,
+                    icon: const Icon(Icons.download_rounded, size: 18),
+                    label: Text(l10n.exportCsv),
+                  ),
+                ],
+              ),
+            )
+          else
+            AppSectionHeader(
+              title: l10n.tradeHistoryTitle,
+              trailing: TextButton.icon(
+                key: const Key('export_csv_button'),
+                onPressed: _exportCsv,
+                icon: const Icon(Icons.download_rounded, size: 18),
+                label: Text(l10n.exportCsv),
+              ),
             ),
-          ),
           if (trades.isEmpty)
             Card(
               child: Padding(
@@ -259,120 +297,279 @@ class _TradesAndSettingsScreenState extends State<TradesAndSettingsScreen> {
               ),
             )
           else ...[
-            ...visibleTrades.map((t) {
-              final isBuy = t.side == TradeSide.buy;
-              final sideColor =
-                  isBuy ? StokkoColors.positive(b) : StokkoColors.negative(b);
-              final leftInfo = Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Wrap(
-                    spacing: 6,
-                    runSpacing: 4,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Text(
-                        '${isBuy ? l10n.buyTab : l10n.sellTab} · ${t.symbol}',
-                        style: theme.textTheme.titleMedium
-                            ?.copyWith(color: sideColor),
-                      ),
-                      if (t.executedByAi)
-                        Container(
-                          padding: const EdgeInsetsDirectional.symmetric(
-                            horizontal: 7,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: scheme.primary.withValues(alpha: 0.14),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            '✦ ${l10n.aiTradeBadgeLabel}',
-                            style: theme.textTheme.labelMedium?.copyWith(
-                              color: scheme.primary,
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                  Text(
-                    '${t.shares.toStringAsFixed(2)} ${l10n.sharesUnit} @ ${MoneyFormatter.format(t.executionPriceNativeMinor, t.nativeCurrency)}',
-                    style: theme.textTheme.bodySmall?.copyWith(
+            if (showSideFilter)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(bottom: 8),
+                child: Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    _TradeFilterPill(
+                      key: const Key('trade_filter_all'),
+                      label: isDa
+                          ? 'Alle (${trades.length})'
+                          : 'All (${trades.length})',
+                      selected: activeSideFilter == null,
+                      activeColor: scheme.primary,
+                      onTap: () => setState(() => _sideFilter = null),
+                    ),
+                    _TradeFilterPill(
+                      key: const Key('trade_filter_buy'),
+                      label: '${l10n.buyTab} ($buyCountTotal)',
+                      selected: activeSideFilter == TradeSide.buy,
+                      activeColor: StokkoColors.positive(b),
+                      onTap: () => setState(() => _sideFilter = TradeSide.buy),
+                    ),
+                    _TradeFilterPill(
+                      key: const Key('trade_filter_sell'),
+                      label: '${l10n.sellTab} ($sellCountTotal)',
+                      selected: activeSideFilter == TradeSide.sell,
+                      activeColor: StokkoColors.negative(b),
+                      onTap: () => setState(() => _sideFilter = TradeSide.sell),
+                    ),
+                  ],
+                ),
+              ),
+            if (filteredTrades.isEmpty)
+              Card(
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.all(16),
+                  child: Text(
+                    _sideFilter == TradeSide.buy
+                        ? (isDa ? 'Ingen køb endnu.' : 'No buys yet.')
+                        : (isDa ? 'Ingen salg endnu.' : 'No sells yet.'),
+                    style: theme.textTheme.bodyMedium?.copyWith(
                       color: scheme.onSurfaceVariant,
                     ),
                   ),
-                ],
-              );
-              final rightAmounts = Column(
-                crossAxisAlignment: textScale >= 1.5
-                    ? CrossAxisAlignment.start
-                    : CrossAxisAlignment.end,
-                children: [
-                  Text(
-                    MoneyFormatter.format(t.netBaseMinor, currency),
-                    style: theme.textTheme.titleMedium,
-                  ),
-                  if (!isBuy)
-                    Text(
-                      '${l10n.realizedPnl}: ${MoneyFormatter.format(t.realizedPnlBaseMinor, currency, showSign: true)}',
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: t.realizedPnlBaseMinor >= 0
-                            ? StokkoColors.positive(b)
-                            : StokkoColors.negative(b),
-                      ),
-                    ),
-                ],
-              );
-              return Padding(
-                padding: const EdgeInsetsDirectional.only(bottom: 10),
-                child: Card(
-                  child: InkWell(
-                    key: Key('trade_history_card_${t.id}'),
-                    borderRadius: BorderRadius.circular(16),
-                    onTap: () => showTradeExplanationSheet(
-                      context,
-                      controller: widget.controller,
-                      trade: t,
-                      onOpenStockDetail: () => showStockDetailSheet(
-                        context,
-                        controller: widget.controller,
-                        symbol: t.symbol,
-                      ),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsetsDirectional.all(12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                ),
+              )
+            else
+              for (final group in dayGroups) ...[
+                Padding(
+                  key: Key('trade_day_header_${group.dayKey}'),
+                  padding: const EdgeInsetsDirectional.fromSTEB(2, 2, 2, 4),
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 2,
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          if (textScale >= 1.5) ...[
-                            leftInfo,
-                            const SizedBox(height: 4),
-                            rightAmounts,
-                          ] else
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Expanded(child: leftInfo),
-                                const SizedBox(width: 8),
-                                rightAmounts,
-                              ],
+                          Icon(
+                            Icons.calendar_today_rounded,
+                            size: 13,
+                            color: scheme.primary,
+                          ),
+                          const SizedBox(width: 5),
+                          Flexible(
+                            child: Text(
+                              TradeTimeFormat.formatDayHeader(
+                                group.dayLocal,
+                                nowLocal: nowLocal,
+                                isDa: isDa,
+                              ),
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                fontWeight: FontWeight.w700,
+                                color: scheme.onSurface,
+                              ),
                             ),
-                          const SizedBox(height: 10),
-                          TradeScoreThresholdSlider.forExecutedTrade(
-                            trade: t,
-                            requiredBuyScore: requiredBuyScore,
-                            l10n: l10n,
-                            liveAssessment:
-                                widget.controller.assessments[t.symbol],
                           ),
                         ],
                       ),
-                    ),
+                      Text(
+                        TradeTimeFormat.formatDaySummary(
+                          buyCount: group.buyCount,
+                          sellCount: group.sellCount,
+                          isDa: isDa,
+                        ),
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              );
-            }),
-            if (trades.length > 15)
+                ...group.trades.map((t) {
+                  final isBuy = t.side == TradeSide.buy;
+                  final sideColor = isBuy
+                      ? StokkoColors.positive(b)
+                      : StokkoColors.negative(b);
+                  final timestampLabel = TradeTimeFormat.formatTradeTimestamp(
+                    t.timestampUtc.toLocal(),
+                    nowLocal: nowLocal,
+                    isDa: isDa,
+                  );
+                  final leftInfo = Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Container(
+                            padding: const EdgeInsetsDirectional.symmetric(
+                              horizontal: 7,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: sideColor.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              (isBuy ? l10n.buyTab : l10n.sellTab)
+                                  .toUpperCase(),
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: sideColor,
+                                fontWeight: FontWeight.w800,
+                                letterSpacing: 0.4,
+                              ),
+                            ),
+                          ),
+                          Text(
+                            t.symbol,
+                            style: theme.textTheme.titleMedium?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                          if (t.executedByAi)
+                            Container(
+                              padding: const EdgeInsetsDirectional.symmetric(
+                                horizontal: 7,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: scheme.primary.withValues(alpha: 0.14),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                '✦ ${l10n.aiTradeBadgeLabel}',
+                                style: theme.textTheme.labelMedium?.copyWith(
+                                  color: scheme.primary,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Row(
+                        key: Key('trade_timestamp_${t.id}'),
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.schedule_rounded,
+                            size: 12,
+                            color: scheme.onSurfaceVariant,
+                          ),
+                          const SizedBox(width: 4),
+                          Flexible(
+                            child: Text.rich(
+                              TextSpan(
+                                children: [
+                                  TextSpan(
+                                    text: timestampLabel,
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: scheme.onSurface,
+                                      fontWeight: FontWeight.w700,
+                                      fontFeatures: const <FontFeature>[
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
+                                  ),
+                                  TextSpan(
+                                    text:
+                                        ' · ${t.shares.toStringAsFixed(2)} ${l10n.sharesUnit} @ ${MoneyFormatter.format(t.executionPriceNativeMinor, t.nativeCurrency)}',
+                                    style: theme.textTheme.bodySmall?.copyWith(
+                                      color: scheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  );
+                  final rightAmounts = Column(
+                    crossAxisAlignment: textScale >= 1.5
+                        ? CrossAxisAlignment.start
+                        : CrossAxisAlignment.end,
+                    children: [
+                      Text(
+                        MoneyFormatter.format(t.netBaseMinor, currency),
+                        style: theme.textTheme.titleMedium,
+                      ),
+                      if (!isBuy)
+                        Text(
+                          '${l10n.realizedPnl}: ${MoneyFormatter.format(t.realizedPnlBaseMinor, currency, showSign: true)}',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: t.realizedPnlBaseMinor >= 0
+                                ? StokkoColors.positive(b)
+                                : StokkoColors.negative(b),
+                          ),
+                        ),
+                    ],
+                  );
+                  return Padding(
+                    padding: const EdgeInsetsDirectional.only(bottom: 6),
+                    child: Card(
+                      margin: EdgeInsets.zero,
+                      child: InkWell(
+                        key: Key('trade_history_card_${t.id}'),
+                        borderRadius: BorderRadius.circular(16),
+                        onTap: () => showTradeExplanationSheet(
+                          context,
+                          controller: widget.controller,
+                          trade: t,
+                          onOpenStockDetail: () => showStockDetailSheet(
+                            context,
+                            controller: widget.controller,
+                            symbol: t.symbol,
+                          ),
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsetsDirectional.symmetric(
+                            horizontal: 12,
+                            vertical: 9,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              if (textScale >= 1.5) ...[
+                                leftInfo,
+                                const SizedBox(height: 4),
+                                rightAmounts,
+                              ] else
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Expanded(child: leftInfo),
+                                    const SizedBox(width: 8),
+                                    rightAmounts,
+                                  ],
+                                ),
+                              const SizedBox(height: 6),
+                              TradeScoreThresholdSlider.forExecutedTrade(
+                                trade: t,
+                                requiredBuyScore: requiredBuyScore,
+                                l10n: l10n,
+                                liveAssessment:
+                                    widget.controller.assessments[t.symbol],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                }),
+              ],
+            if (filteredTrades.length > 15)
               Align(
                 alignment: AlignmentDirectional.centerStart,
                 child: TextButton(
@@ -383,8 +580,8 @@ class _TradesAndSettingsScreenState extends State<TradesAndSettingsScreen> {
                     _showAllTrades
                         ? (isDa ? 'Vis færre' : 'Show fewer')
                         : (isDa
-                            ? 'Vis alle ${trades.length} handler'
-                            : 'Show all ${trades.length} trades'),
+                            ? 'Vis alle ${filteredTrades.length} handler'
+                            : 'Show all ${filteredTrades.length} trades'),
                   ),
                 ),
               ),
@@ -578,6 +775,58 @@ class _TradesAndSettingsScreenState extends State<TradesAndSettingsScreen> {
           const SizedBox(height: 16),
           AppDisclaimerBanner(message: l10n.disclaimerFull),
         ],
+      ),
+    );
+  }
+}
+
+class _TradeFilterPill extends StatelessWidget {
+  const _TradeFilterPill({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.activeColor,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final Color activeColor;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Material(
+      color: selected
+          ? activeColor.withValues(alpha: 0.16)
+          : scheme.surfaceContainerHighest.withValues(alpha: 0.45),
+      borderRadius: BorderRadius.circular(20),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(20),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsetsDirectional.symmetric(
+            horizontal: 11,
+            vertical: 5,
+          ),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: selected
+                  ? activeColor.withValues(alpha: 0.6)
+                  : scheme.outlineVariant,
+            ),
+          ),
+          child: Text(
+            label,
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: selected ? activeColor : scheme.onSurfaceVariant,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            ),
+          ),
+        ),
       ),
     );
   }

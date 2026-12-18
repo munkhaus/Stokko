@@ -100,6 +100,8 @@ class PriceHistoryChart extends StatefulWidget {
     required this.lineColor,
     required this.smaColor,
     this.height = 186,
+    this.baseline,
+    this.showSma = true,
     this.onScrubIndexChanged,
   });
 
@@ -107,6 +109,8 @@ class PriceHistoryChart extends StatefulWidget {
   final Color lineColor;
   final Color smaColor;
   final double height;
+  final double? baseline;
+  final bool showSma;
   final ValueChanged<int?>? onScrubIndexChanged;
 
   @override
@@ -158,6 +162,12 @@ class _PriceHistoryChartState extends State<PriceHistoryChart> {
                     .colorScheme
                     .outlineVariant
                     .withValues(alpha: 0.30),
+                baseline: widget.baseline,
+                baselineColor: Theme.of(context)
+                    .colorScheme
+                    .onSurfaceVariant
+                    .withValues(alpha: 0.55),
+                showSma: widget.showSma,
                 scrubIndex: _scrubIndex,
               ),
             ),
@@ -174,6 +184,9 @@ class _HistoryChartPainter extends CustomPainter {
     required this.lineColor,
     required this.smaColor,
     required this.gridColor,
+    required this.baseline,
+    required this.baselineColor,
+    required this.showSma,
     required this.scrubIndex,
   });
 
@@ -181,13 +194,20 @@ class _HistoryChartPainter extends CustomPainter {
   final Color lineColor;
   final Color smaColor;
   final Color gridColor;
+  final double? baseline;
+  final Color baselineColor;
+  final bool showSma;
   final int? scrubIndex;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (closes.length < 2) return;
-    final minVal = closes.reduce(math.min);
-    final maxVal = closes.reduce(math.max);
+    var minVal = closes.reduce(math.min);
+    var maxVal = closes.reduce(math.max);
+    if (baseline != null && baseline! > 0) {
+      minVal = math.min(minVal, baseline!);
+      maxVal = math.max(maxVal, baseline!);
+    }
     final span = (maxVal - minVal).abs();
     final safeSpan = span < 1e-6 ? 1.0 : span;
 
@@ -203,6 +223,24 @@ class _HistoryChartPainter extends CustomPainter {
     double yFor(double v) {
       final norm = (v - minVal) / safeSpan;
       return size.height - 10 - (norm * (size.height - 20));
+    }
+
+    if (baseline != null && baseline! > 0) {
+      final baseY = yFor(baseline!);
+      final dashPaint = Paint()
+        ..color = baselineColor
+        ..strokeWidth = 1.2;
+      const dashW = 4.0;
+      const gapW = 4.0;
+      var dx = 0.0;
+      while (dx < size.width) {
+        canvas.drawLine(
+          Offset(dx, baseY),
+          Offset(math.min(dx + dashW, size.width), baseY),
+          dashPaint,
+        );
+        dx += dashW + gapW;
+      }
     }
 
     final linePath = Path();
@@ -235,8 +273,8 @@ class _HistoryChartPainter extends CustomPainter {
         ).createShader(Rect.fromLTWH(0, 0, size.width, size.height)),
     );
 
-    // 20-day SMA overlay line.
-    if (closes.length >= 20) {
+    // 20-day SMA overlay line (omitted on 1D intraday charts).
+    if (showSma && closes.length >= 20) {
       final smaPath = Path();
       var started = false;
       for (var i = 19; i < closes.length; i++) {
@@ -304,6 +342,8 @@ class _HistoryChartPainter extends CustomPainter {
   bool shouldRepaint(covariant _HistoryChartPainter oldDelegate) =>
       oldDelegate.closes != closes ||
       oldDelegate.lineColor != lineColor ||
+      oldDelegate.baseline != baseline ||
+      oldDelegate.showSma != showSma ||
       oldDelegate.scrubIndex != scrubIndex;
 }
 

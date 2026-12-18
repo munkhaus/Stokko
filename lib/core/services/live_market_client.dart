@@ -195,6 +195,92 @@ class LiveMarketClient {
     return result;
   }
 
+  /// Fetches today's intraday 5-minute OHLCV candles from Yahoo Finance (`range=1d&interval=5m`)
+  /// so the `1D` chart shows real intraday price action throughout the trading session.
+  Future<List<PriceCandle>> fetchIntradayCandles(String symbol) async {
+    final normalized = symbol.trim().toUpperCase();
+    if (normalized.isEmpty) return const <PriceCandle>[];
+    final encoded = Uri.encodeComponent(normalized);
+    const hosts = <String>[
+      'query1.finance.yahoo.com',
+      'query2.finance.yahoo.com',
+    ];
+    try {
+      http.Response? resp;
+      for (final host in hosts) {
+        final uri = Uri.parse(
+          'https://$host/v8/finance/chart/$encoded?interval=5m&range=1d',
+        );
+        final candidate =
+            await _http.get(uri, headers: _headers).timeout(_timeout);
+        if (candidate.statusCode == 200) {
+          resp = candidate;
+          break;
+        }
+      }
+      if (resp == null || resp.statusCode != 200) return const <PriceCandle>[];
+      final root = jsonDecode(resp.body) as Map<String, dynamic>;
+      final chart = root['chart'] as Map<String, dynamic>?;
+      final results = chart?['result'] as List<dynamic>?;
+      if (results == null || results.isEmpty) return const <PriceCandle>[];
+      final first = results.first as Map<String, dynamic>;
+      final meta = first['meta'] as Map<String, dynamic>? ?? const {};
+      final timestamps =
+          (first['timestamp'] as List<dynamic>? ?? const []).cast<num>();
+      final indicators =
+          first['indicators'] as Map<String, dynamic>? ?? const {};
+      final quotesList = indicators['quote'] as List<dynamic>? ?? const [];
+      final qObj = quotesList.isNotEmpty
+          ? quotesList.first as Map<String, dynamic>
+          : const <String, dynamic>{};
+
+      final rawCurrency = meta['currency'] as String? ?? 'USD';
+      final isPence =
+          rawCurrency == 'GBp' || rawCurrency.toUpperCase() == 'GBX';
+      final scale = isPence ? 0.01 : 1.0;
+
+      final opens = (qObj['open'] as List<dynamic>? ?? const []);
+      final highs = (qObj['high'] as List<dynamic>? ?? const []);
+      final lows = (qObj['low'] as List<dynamic>? ?? const []);
+      final closes = (qObj['close'] as List<dynamic>? ?? const []);
+      final volumes = (qObj['volume'] as List<dynamic>? ?? const []);
+
+      final candles = <PriceCandle>[];
+      for (var i = 0; i < timestamps.length; i++) {
+        final closeVal =
+            i < closes.length ? (closes[i] as num?)?.toDouble() : null;
+        if (closeVal == null || closeVal <= 0) continue;
+        final openVal =
+            (i < opens.length ? (opens[i] as num?)?.toDouble() : null) ??
+                closeVal;
+        final highVal =
+            (i < highs.length ? (highs[i] as num?)?.toDouble() : null) ??
+                closeVal;
+        final lowVal =
+            (i < lows.length ? (lows[i] as num?)?.toDouble() : null) ??
+                closeVal;
+        final volVal =
+            (i < volumes.length ? (volumes[i] as num?)?.toInt() : null) ?? 0;
+        candles.add(
+          PriceCandle(
+            dateUtc: DateTime.fromMillisecondsSinceEpoch(
+              timestamps[i].toInt() * 1000,
+              isUtc: true,
+            ),
+            openMinor: (openVal * scale * 100).round(),
+            highMinor: (highVal * scale * 100).round(),
+            lowMinor: (lowVal * scale * 100).round(),
+            closeMinor: (closeVal * scale * 100).round(),
+            volume: volVal,
+          ),
+        );
+      }
+      return candles;
+    } on Exception {
+      return const <PriceCandle>[];
+    }
+  }
+
   Future<StockQuote?> _fetchFromYahoo(
     String symbol, {
     StockQuote? existing,
