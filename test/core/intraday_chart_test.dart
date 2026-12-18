@@ -118,9 +118,46 @@ void main() {
         quote: quote,
         intradayBars: bars,
         rangeDays: 1,
+        symbolTrades: <TradeRecord>[
+          TradeRecord(
+            id: 'tr_b1',
+            timestampUtc: DateTime.utc(2026, 12, 18, 8, 5),
+            symbol: 'NOVO-B.CO',
+            side: TradeSide.buy,
+            shares: 10,
+            executionPriceNativeMinor: 60500,
+            nativeCurrency: PortfolioCurrency.dkk,
+            baseCurrency: PortfolioCurrency.dkk,
+            grossBaseMinor: 605000,
+            feeBaseMinor: 2500,
+            netBaseMinor: 607500,
+            realizedPnlBaseMinor: 0,
+            horizonAtTrade: InvestmentHorizon.shortTerm,
+            signalScoreAtTrade: 75,
+          ),
+          TradeRecord(
+            id: 'tr_s1',
+            timestampUtc: DateTime.utc(2026, 12, 18, 9, 2),
+            symbol: 'NOVO-B.CO',
+            side: TradeSide.sell,
+            shares: 5,
+            executionPriceNativeMinor: 61500,
+            nativeCurrency: PortfolioCurrency.dkk,
+            baseCurrency: PortfolioCurrency.dkk,
+            grossBaseMinor: 307500,
+            feeBaseMinor: 2500,
+            netBaseMinor: 305000,
+            realizedPnlBaseMinor: 2500,
+            horizonAtTrade: InvestmentHorizon.shortTerm,
+            signalScoreAtTrade: 40,
+          ),
+        ],
       );
       expect(live1d.rangeLowMinor, 59800);
       expect(live1d.rangeHighMinor, 61900);
+      expect(live1d.buyMarkerCount, 1);
+      expect(live1d.sellMarkerCount, 1);
+      expect(live1d.tradeMarkers.length, 2);
       expect(live1d.scrubbedTimeLabel(0, isDa: true), contains('I dag kl.'));
     });
 

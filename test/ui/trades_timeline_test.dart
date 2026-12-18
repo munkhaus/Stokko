@@ -60,7 +60,7 @@ void main() {
           nowLocal: now,
           isDa: true,
         ),
-        '14. dec',
+        'Man · 14. dec',
       );
       expect(
         TradeTimeFormat.formatDayHeader(
@@ -255,6 +255,74 @@ void main() {
         find.byKey(const Key('trade_history_card_sell_yesterday')),
         findsOneWidget,
       );
+
+      // Filter by time window: 1T (lastHour) shows only the trade from 10 minutes ago
+      await tester.tap(find.byKey(const Key('trade_window_lastHour')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('trade_history_card_buy_today')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('trade_history_card_sell_yesterday')),
+        findsNothing,
+      );
+
+      // Filter by time window: Yesterday shows only yesterday's sell
+      await tester.ensureVisible(
+        find.byKey(const Key('trade_window_yesterday')),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('trade_window_yesterday')));
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const Key('trade_history_card_buy_today')),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const Key('trade_history_card_sell_yesterday')),
+        findsOneWidget,
+      );
     },
   );
+
+  test('recency tiers and relative badges handle 1 hour ago, yesterday, and 1W', () {
+    final now = DateTime(2026, 12, 18, 14, 0);
+    expect(
+      TradeTimeFormat.recencyTierOf(
+        DateTime(2026, 12, 18, 13, 55),
+        nowLocal: now,
+      ),
+      TradeRecencyTier.justNow,
+    );
+    expect(
+      TradeTimeFormat.recencyTierOf(
+        DateTime(2026, 12, 18, 13, 25),
+        nowLocal: now,
+      ),
+      TradeRecencyTier.lastHour,
+    );
+    expect(
+      TradeTimeFormat.formatRelativeBadge(
+        DateTime(2026, 12, 18, 13, 0),
+        nowLocal: now,
+        isDa: true,
+      ),
+      '1 time siden',
+    );
+    expect(
+      TradeTimeFormat.recencyTierOf(
+        DateTime(2026, 12, 17, 11, 0),
+        nowLocal: now,
+      ),
+      TradeRecencyTier.yesterday,
+    );
+    expect(
+      TradeTimeFormat.recencyTierOf(
+        DateTime(2026, 12, 15, 11, 0),
+        nowLocal: now,
+      ),
+      TradeRecencyTier.thisWeek,
+    );
+  });
 }

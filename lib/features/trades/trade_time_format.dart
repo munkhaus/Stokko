@@ -1,5 +1,24 @@
 import '../../core/domain/trade_record.dart';
 
+/// Quick consumer time-window filter buckets for the Handler trade feed.
+enum TradeTimeWindow {
+  all,
+  lastHour,
+  today,
+  yesterday,
+  oneWeek,
+}
+
+/// Visual recency tier used to color-code trade freshness (Revolut / Trade Republic style).
+enum TradeRecencyTier {
+  justNow, // < 15 minutes
+  lastHour, // 15..59 minutes
+  today, // same local day, >= 1 hour
+  yesterday, // previous local day
+  thisWeek, // 2..6 local days ago
+  older, // >= 7 local days ago
+}
+
 /// A chronological group of trades executed on the same local calendar day.
 class TradeDayGroup {
   const TradeDayGroup({
@@ -17,7 +36,7 @@ class TradeDayGroup {
   final int sellCount;
 }
 
-/// Pure helpers for grouping and formatting trade timestamps on the Handler tab.
+/// Pure helpers for grouping, filtering, and color-tiering trade timestamps on the Handler tab.
 abstract final class TradeTimeFormat {
   static const List<String> _monthsDa = <String>[
     'jan',
@@ -49,6 +68,26 @@ abstract final class TradeTimeFormat {
     'Dec',
   ];
 
+  static const List<String> _weekdaysDa = <String>[
+    'Man',
+    'Tir',
+    'Ons',
+    'Tor',
+    'Fre',
+    'Lør',
+    'Søn',
+  ];
+
+  static const List<String> _weekdaysEn = <String>[
+    'Mon',
+    'Tue',
+    'Wed',
+    'Thu',
+    'Fri',
+    'Sat',
+    'Sun',
+  ];
+
   static String dayKey(DateTime local) {
     final y = local.year.toString().padLeft(4, '0');
     final m = local.month.toString().padLeft(2, '0');
@@ -59,7 +98,17 @@ abstract final class TradeTimeFormat {
   static bool _isSameDay(DateTime a, DateTime b) =>
       a.year == b.year && a.month == b.month && a.day == b.day;
 
-  static String _shortDate(DateTime local, {required DateTime nowLocal, required bool isDa}) {
+  static int _calendarDayDiff(DateTime earlierLocal, DateTime nowLocal) {
+    final a = DateTime(earlierLocal.year, earlierLocal.month, earlierLocal.day);
+    final b = DateTime(nowLocal.year, nowLocal.month, nowLocal.day);
+    return b.difference(a).inDays;
+  }
+
+  static String _shortDate(
+    DateTime local, {
+    required DateTime nowLocal,
+    required bool isDa,
+  }) {
     final month = (isDa ? _monthsDa : _monthsEn)[local.month - 1];
     final yearSuffix = local.year == nowLocal.year ? '' : ' ${local.year}';
     return isDa
@@ -67,13 +116,93 @@ abstract final class TradeTimeFormat {
         : '${local.day} $month$yearSuffix';
   }
 
-  static String _clock(DateTime local, {required bool isDa}) {
+  static String formatExactClock(DateTime local, {required bool isDa}) {
     final hh = local.hour.toString().padLeft(2, '0');
     final mm = local.minute.toString().padLeft(2, '0');
     return isDa ? 'kl. $hh:$mm' : '$hh:$mm';
   }
 
-  /// Formats a section header such as `I dag · 18. dec` or `I går · 17. dec`.
+  /// Classifies a local trade timestamp into a visual recency tier.
+  static TradeRecencyTier recencyTierOf(
+    DateTime local, {
+    required DateTime nowLocal,
+  }) {
+    final diff = nowLocal.difference(local);
+    if (!diff.isNegative) {
+      if (diff.inMinutes < 15) return TradeRecencyTier.justNow;
+      if (diff.inMinutes < 60) return TradeRecencyTier.lastHour;
+    }
+    final dayDiff = _calendarDayDiff(local, nowLocal);
+    if (dayDiff <= 0) return TradeRecencyTier.today;
+    if (dayDiff == 1) return TradeRecencyTier.yesterday;
+    if (dayDiff <= 6) return TradeRecencyTier.thisWeek;
+    return TradeRecencyTier.older;
+  }
+
+  /// Evaluates whether a trade falls inside a selected [TradeTimeWindow].
+  static bool matchesWindow(
+    DateTime local,
+    TradeTimeWindow window, {
+    required DateTime nowLocal,
+  }) {
+    final diff = nowLocal.difference(local);
+    final dayDiff = _calendarDayDiff(local, nowLocal);
+    return switch (window) {
+      TradeTimeWindow.all => true,
+      TradeTimeWindow.lastHour => !diff.isNegative && diff.inMinutes < 60,
+      TradeTimeWindow.today => dayDiff == 0,
+      TradeTimeWindow.yesterday => dayDiff == 1,
+      TradeTimeWindow.oneWeek => dayDiff >= 0 && dayDiff <= 6,
+    };
+  }
+
+  /// Short label for the horizontal time-window filter pills (`1T`, `I dag`, `I går`, `1U`, `Alle`).
+  static String windowLabel(TradeTimeWindow window, {required bool isDa}) {
+    return switch (window) {
+      TradeTimeWindow.all => isDa ? 'Alle' : 'All',
+      TradeTimeWindow.lastHour => isDa ? '1T' : '1H',
+      TradeTimeWindow.today => isDa ? 'I dag' : 'Today',
+      TradeTimeWindow.yesterday => isDa ? 'I går' : 'Yesterday',
+      TradeTimeWindow.oneWeek => isDa ? '1U' : '1W',
+    };
+  }
+
+  /// Consumer-friendly relative recency badge text (`Lige nu`, `12 min siden`, `1 time siden`, `I går`, `For 3d siden`).
+  static String formatRelativeBadge(
+    DateTime local, {
+    required DateTime nowLocal,
+    required bool isDa,
+  }) {
+    final diff = nowLocal.difference(local);
+    if (!diff.isNegative) {
+      if (diff.inMinutes < 2) {
+        return isDa ? 'Lige nu' : 'Just now';
+      }
+      if (diff.inMinutes < 60) {
+        return isDa ? '${diff.inMinutes} min siden' : '${diff.inMinutes}m ago';
+      }
+      if (_isSameDay(local, nowLocal)) {
+        final hours = diff.inHours;
+        if (hours == 1) {
+          return isDa ? '1 time siden' : '1h ago';
+        }
+        return isDa ? '$hours timer siden' : '${hours}h ago';
+      }
+    }
+    final dayDiff = _calendarDayDiff(local, nowLocal);
+    if (dayDiff == 1) {
+      return isDa ? 'I går' : 'Yesterday';
+    }
+    if (dayDiff >= 2 && dayDiff <= 6) {
+      return isDa ? 'For ${dayDiff}d siden' : '${dayDiff}d ago';
+    }
+    if (dayDiff >= 7 && dayDiff <= 13) {
+      return isDa ? '1 uge siden' : '1w ago';
+    }
+    return _shortDate(local, nowLocal: nowLocal, isDa: isDa);
+  }
+
+  /// Formats a section header such as `I dag · 18. dec`, `I går · 17. dec`, or `Ons · 16. dec`.
   static String formatDayHeader(
     DateTime dayLocal, {
     required DateTime nowLocal,
@@ -88,6 +217,11 @@ abstract final class TradeTimeFormat {
     if (_isSameDay(dayLocal, yesterday)) {
       return isDa ? 'I går · $shortDate' : 'Yesterday · $shortDate';
     }
+    final dayDiff = _calendarDayDiff(dayLocal, nowLocal);
+    if (dayDiff >= 2 && dayDiff <= 6) {
+      final wd = (isDa ? _weekdaysDa : _weekdaysEn)[dayLocal.weekday - 1];
+      return '$wd · $shortDate';
+    }
     return shortDate;
   }
 
@@ -97,7 +231,7 @@ abstract final class TradeTimeFormat {
     required DateTime nowLocal,
     required bool isDa,
   }) {
-    final clock = _clock(local, isDa: isDa);
+    final clock = formatExactClock(local, isDa: isDa);
     if (_isSameDay(local, nowLocal)) {
       final diff = nowLocal.difference(local);
       if (!diff.isNegative) {

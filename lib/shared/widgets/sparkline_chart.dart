@@ -91,8 +91,23 @@ class _SparklinePainter extends CustomPainter {
       oldDelegate.values != values || oldDelegate.color != color;
 }
 
+/// A visual Buy (▲) or Sell (▼) execution marker plotted directly on [PriceHistoryChart].
+class ChartTradeMarker {
+  const ChartTradeMarker({
+    required this.index,
+    required this.isBuy,
+    required this.priceMajor,
+    this.count = 1,
+  });
+
+  final int index;
+  final bool isBuy;
+  final double priceMajor;
+  final int count;
+}
+
 /// Robinhood / Fey-style interactive touch-scrubbing price chart with SMA20 overlay,
-/// live crosshair indicator, and haptic selection feedback.
+/// live crosshair indicator, optional Buy/Sell ▲▼ execution markers, and haptic selection feedback.
 class PriceHistoryChart extends StatefulWidget {
   const PriceHistoryChart({
     super.key,
@@ -101,6 +116,11 @@ class PriceHistoryChart extends StatefulWidget {
     required this.smaColor,
     this.height = 186,
     this.baseline,
+    this.avgCostLine,
+    this.avgCostColor,
+    this.tradeMarkers = const <ChartTradeMarker>[],
+    this.buyMarkerColor = const Color(0xFF059669),
+    this.sellMarkerColor = const Color(0xFFDC2626),
     this.showSma = true,
     this.onScrubIndexChanged,
   });
@@ -110,6 +130,11 @@ class PriceHistoryChart extends StatefulWidget {
   final Color smaColor;
   final double height;
   final double? baseline;
+  final double? avgCostLine;
+  final Color? avgCostColor;
+  final List<ChartTradeMarker> tradeMarkers;
+  final Color buyMarkerColor;
+  final Color sellMarkerColor;
   final bool showSma;
   final ValueChanged<int?>? onScrubIndexChanged;
 
@@ -167,6 +192,15 @@ class _PriceHistoryChartState extends State<PriceHistoryChart> {
                     .colorScheme
                     .onSurfaceVariant
                     .withValues(alpha: 0.55),
+                avgCostLine: widget.avgCostLine,
+                avgCostColor: widget.avgCostColor ??
+                    Theme.of(context)
+                        .colorScheme
+                        .primary
+                        .withValues(alpha: 0.7),
+                tradeMarkers: widget.tradeMarkers,
+                buyMarkerColor: widget.buyMarkerColor,
+                sellMarkerColor: widget.sellMarkerColor,
                 showSma: widget.showSma,
                 scrubIndex: _scrubIndex,
               ),
@@ -186,6 +220,11 @@ class _HistoryChartPainter extends CustomPainter {
     required this.gridColor,
     required this.baseline,
     required this.baselineColor,
+    required this.avgCostLine,
+    required this.avgCostColor,
+    required this.tradeMarkers,
+    required this.buyMarkerColor,
+    required this.sellMarkerColor,
     required this.showSma,
     required this.scrubIndex,
   });
@@ -196,6 +235,11 @@ class _HistoryChartPainter extends CustomPainter {
   final Color gridColor;
   final double? baseline;
   final Color baselineColor;
+  final double? avgCostLine;
+  final Color avgCostColor;
+  final List<ChartTradeMarker> tradeMarkers;
+  final Color buyMarkerColor;
+  final Color sellMarkerColor;
   final bool showSma;
   final int? scrubIndex;
 
@@ -207,6 +251,10 @@ class _HistoryChartPainter extends CustomPainter {
     if (baseline != null && baseline! > 0) {
       minVal = math.min(minVal, baseline!);
       maxVal = math.max(maxVal, baseline!);
+    }
+    if (avgCostLine != null && avgCostLine! > 0) {
+      minVal = math.min(minVal, avgCostLine!);
+      maxVal = math.max(maxVal, avgCostLine!);
     }
     final span = (maxVal - minVal).abs();
     final safeSpan = span < 1e-6 ? 1.0 : span;
@@ -222,25 +270,36 @@ class _HistoryChartPainter extends CustomPainter {
     double xFor(int i) => (i / (closes.length - 1)) * size.width;
     double yFor(double v) {
       final norm = (v - minVal) / safeSpan;
-      return size.height - 10 - (norm * (size.height - 20));
+      return size.height - 14 - (norm * (size.height - 28));
     }
 
-    if (baseline != null && baseline! > 0) {
-      final baseY = yFor(baseline!);
+    void drawDashedHLine(double value, Color color, {double strokeWidth = 1.2}) {
+      final y = yFor(value);
       final dashPaint = Paint()
-        ..color = baselineColor
-        ..strokeWidth = 1.2;
+        ..color = color
+        ..strokeWidth = strokeWidth;
       const dashW = 4.0;
       const gapW = 4.0;
       var dx = 0.0;
       while (dx < size.width) {
         canvas.drawLine(
-          Offset(dx, baseY),
-          Offset(math.min(dx + dashW, size.width), baseY),
+          Offset(dx, y),
+          Offset(math.min(dx + dashW, size.width), y),
           dashPaint,
         );
         dx += dashW + gapW;
       }
+    }
+
+    if (baseline != null && baseline! > 0) {
+      drawDashedHLine(baseline!, baselineColor);
+    }
+    if (avgCostLine != null && avgCostLine! > 0) {
+      drawDashedHLine(
+        avgCostLine!,
+        avgCostColor.withValues(alpha: 0.72),
+        strokeWidth: 1.4,
+      );
     }
 
     final linePath = Path();
@@ -336,6 +395,47 @@ class _HistoryChartPainter extends CustomPainter {
       4.0,
       Paint()..color = lineColor,
     );
+
+    // Draw crisp Buy (▲ green) and Sell (▼ coral) execution arrow markers on the curve.
+    for (final m in tradeMarkers) {
+      if (m.index < 0 || m.index >= closes.length) continue;
+      final mx = xFor(m.index).clamp(10.0, size.width - 10.0);
+      final my = yFor(closes[m.index]);
+      final color = m.isBuy ? buyMarkerColor : sellMarkerColor;
+      final badgeY = m.isBuy
+          ? math.min(size.height - 11.0, my + 12.0)
+          : math.max(11.0, my - 12.0);
+
+      // Soft halo + crisp circle + directional triangle arrow
+      canvas.drawCircle(
+        Offset(mx, badgeY),
+        8.5,
+        Paint()..color = color.withValues(alpha: 0.22),
+      );
+      canvas.drawCircle(
+        Offset(mx, badgeY),
+        6.5,
+        Paint()..color = color,
+      );
+
+      final tri = Path();
+      if (m.isBuy) {
+        // Upward arrow ▲
+        tri
+          ..moveTo(mx, badgeY - 3.2)
+          ..lineTo(mx - 3.4, badgeY + 2.4)
+          ..lineTo(mx + 3.4, badgeY + 2.4)
+          ..close();
+      } else {
+        // Downward arrow ▼
+        tri
+          ..moveTo(mx, badgeY + 3.2)
+          ..lineTo(mx - 3.4, badgeY - 2.4)
+          ..lineTo(mx + 3.4, badgeY - 2.4)
+          ..close();
+      }
+      canvas.drawPath(tri, Paint()..color = Colors.white);
+    }
   }
 
   @override
@@ -343,6 +443,8 @@ class _HistoryChartPainter extends CustomPainter {
       oldDelegate.closes != closes ||
       oldDelegate.lineColor != lineColor ||
       oldDelegate.baseline != baseline ||
+      oldDelegate.avgCostLine != avgCostLine ||
+      oldDelegate.tradeMarkers != tradeMarkers ||
       oldDelegate.showSma != showSma ||
       oldDelegate.scrubIndex != scrubIndex;
 }

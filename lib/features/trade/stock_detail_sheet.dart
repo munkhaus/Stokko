@@ -192,10 +192,21 @@ class _StockDetailSheetState extends State<StockDetailSheet> {
         }
 
         final isDa = widget.controller.locale.languageCode == 'da';
+        final symbolTrades = portfolio.trades
+            .where((t) => t.symbol == quote.symbol)
+            .toList(growable: false);
+        final avgCostNativeMinor = holding != null && holding.shares > 0
+            ? widget.controller.fxRates.convertMinor(
+                holding.averageCostBaseMinor,
+                portfolio.baseCurrency,
+                quote.currency,
+              )
+            : null;
         final chartData = ResolvedStockChartData.resolve(
           quote: quote,
           intradayBars: widget.controller.intradayCandlesFor(quote.symbol),
           rangeDays: _chartRangeDays,
+          symbolTrades: symbolTrades,
         );
         final scrubbedPriceMinor =
             chartData.scrubbedPriceMinor(_scrubIndex, quote);
@@ -322,6 +333,7 @@ class _StockDetailSheetState extends State<StockDetailSheet> {
                   isLoadingIntraday:
                       widget.controller.isLoadingIntraday(quote.symbol),
                   isDa: isDa,
+                  avgCostNativeMinor: avgCostNativeMinor,
                   onRangeSelected: (days) {
                     setState(() {
                       _chartRangeDays = days;
