@@ -329,8 +329,31 @@ class StokkoWidgetProvider : AppWidgetProvider() {
                 val scale = if (isPence) 0.01 else 1.0
                 val normCurrency = if (isPence) "GBP" else rawCurrency.uppercase(Locale.US)
                 val price = meta.optDouble("regularMarketPrice", -1.0)
-                val prev = meta.optDouble("chartPreviousClose", price)
                 if (price <= 0.0) return null
+                // Prefer `previousClose` or the prior daily candle close; `chartPreviousClose`
+                // on `range=5d` is 5 trading days old, not yesterday's close.
+                var prev = meta.optDouble("previousClose", -1.0)
+                if (prev <= 0.0) {
+                    val closes = result.optJSONObject("indicators")
+                        ?.optJSONArray("quote")
+                        ?.optJSONObject(0)
+                        ?.optJSONArray("close")
+                    if (closes != null && closes.length() >= 2) {
+                        val validCloses = mutableListOf<Double>()
+                        for (i in 0 until closes.length()) {
+                            if (!closes.isNull(i)) {
+                                val c = closes.optDouble(i, -1.0)
+                                if (c > 0.0) validCloses.add(c)
+                            }
+                        }
+                        if (validCloses.size >= 2) {
+                            prev = validCloses[validCloses.size - 2]
+                        }
+                    }
+                }
+                if (prev <= 0.0) {
+                    prev = meta.optDouble("chartPreviousClose", price)
+                }
                 SimpleQuote(
                     priceMinor = (price * scale * 100.0).roundToLong(),
                     prevCloseMinor = (prev * scale * 100.0).roundToLong(),

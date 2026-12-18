@@ -410,6 +410,9 @@ class AiInvestorScreen extends StatelessWidget {
                       // Exact Buy / Sell / Pause Rules
                       _ExactRulesCard(
                         cfg: cfg,
+                        effectiveBuyScore: status.requiredBuyScore,
+                        learningOffset:
+                            controller.portfolio.learningState.buyThresholdOffset,
                         isAi: isAi,
                         isDa: isDa,
                         profileType: profileType,
@@ -701,6 +704,8 @@ class _MediaPipeNewsSection extends StatelessWidget {
 class _ExactRulesCard extends StatelessWidget {
   const _ExactRulesCard({
     required this.cfg,
+    required this.effectiveBuyScore,
+    required this.learningOffset,
     required this.isAi,
     required this.isDa,
     required this.profileType,
@@ -709,6 +714,8 @@ class _ExactRulesCard extends StatelessWidget {
   });
 
   final InvestmentProfileConfig cfg;
+  final int effectiveBuyScore;
+  final int learningOffset;
   final bool isAi;
   final bool isDa;
   final InvestmentProfileType profileType;
@@ -721,6 +728,12 @@ class _ExactRulesCard extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final b = theme.brightness;
+    final learningNoteDa = learningOffset > 0
+        ? ' (basis ${cfg.minBuyScoreThreshold} +$learningOffset AI-læring)'
+        : '';
+    final learningNoteEn = learningOffset > 0
+        ? ' (base ${cfg.minBuyScoreThreshold} +$learningOffset AI learning)'
+        : '';
 
     return Container(
       padding: const EdgeInsetsDirectional.all(12),
@@ -748,11 +761,11 @@ class _ExactRulesCard extends StatelessWidget {
           const SizedBox(height: 8),
           Text(
             isDa
-                ? '• Køb ved score ≥ ${cfg.minBuyScoreThreshold}/100, maks ${cfg.maxSinglePositionPct.toStringAsFixed(0)}% pr. aktie.\n'
-                    '• Sælg/reducer ved score < 45 eller aktiv Stop-Loss / Take-Profit.\n'
+                ? '• Køb ved score ≥ $effectiveBuyScore/100$learningNoteDa, maks ${cfg.maxSinglePositionPct.toStringAsFixed(0)}% pr. aktie.\n'
+                    '• Sælg/reducer ved score < 42 eller aktiv Stop-Loss / Take-Profit.\n'
                     '• Kontant- og krukkegulv: ${cfg.minCashReservePct.toStringAsFixed(0)}%.'
-                : '• Buy at score ≥ ${cfg.minBuyScoreThreshold}/100, max ${cfg.maxSinglePositionPct.toStringAsFixed(0)}% per stock.\n'
-                    '• Sell/trim at score < 45 or active Stop-Loss / Take-Profit.\n'
+                : '• Buy at score ≥ $effectiveBuyScore/100$learningNoteEn, max ${cfg.maxSinglePositionPct.toStringAsFixed(0)}% per stock.\n'
+                    '• Sell/trim at score < 42 or active Stop-Loss / Take-Profit.\n'
                     '• Cash & locked pot floor: ${cfg.minCashReservePct.toStringAsFixed(0)}%.',
             style: theme.textTheme.bodySmall?.copyWith(
               color: scheme.onSurfaceVariant,

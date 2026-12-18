@@ -185,6 +185,8 @@ class StokkoController extends ChangeNotifier {
   }
 
   /// Loads persisted local state on app boot.
+  /// Never auto-executes Autopilot on cold boot before live market quotes are fetched,
+  /// preventing trades against synthetic offline seed prices.
   Future<void> hydrate() async {
     final saved = await _store.load();
     if (saved != null) {
@@ -194,9 +196,7 @@ class StokkoController extends ChangeNotifier {
       _locale = Locale(saved.localeCode);
       _themeMode = saved.darkMode ? ThemeMode.dark : ThemeMode.light;
       _recomputeSignals();
-      if (await autoExecuteIfAutopilotReady() == 0) {
-        notifyListeners();
-      }
+      notifyListeners();
     }
     unawaited(refreshNewsLlmStatus());
   }
@@ -627,9 +627,13 @@ class StokkoController extends ChangeNotifier {
     });
     _focusPollTimer?.cancel();
     _focusPollTimer = Timer.periodic(const Duration(seconds: 10), (_) {
+      // Only run the 10-second focus poll for Day Trading, or for Offensiv Trader
+      // when a real-time Finnhub key is configured (Yahoo Finance is 15m delayed
+      // and already refreshed every 60s by `_autoRefreshTimer`).
       final isFastProfile =
           _portfolio.profileType == InvestmentProfileType.dayTrading ||
-              _portfolio.profileType == InvestmentProfileType.offensiveTrader;
+              (_portfolio.profileType == InvestmentProfileType.offensiveTrader &&
+                  _apiConfig.hasFinnhub);
       if (!isFastProfile || _realtimeStreamActive || _isRefreshing) {
         return;
       }
@@ -826,6 +830,7 @@ class StokkoController extends ChangeNotifier {
         assessments: _assessments,
         fx: _fxRates,
         nowUtc: DateTime.now().toUtc(),
+        skipOfflineQuotes: true,
       );
       if (guardResult.triggeredSymbols.isNotEmpty) {
         _portfolio = guardResult.state;
@@ -838,8 +843,8 @@ class StokkoController extends ChangeNotifier {
         );
         _recomputeSignals();
       }
-      if (_portfolio.aiAutoTradeEnabled && _wealthPlan.isNotEmpty) {
-        final count = await autoExecuteIfAutopilotReady();
+      if (updated > 0 && _portfolio.aiAutoTradeEnabled && _wealthPlan.isNotEmpty) {
+        final count = await autoExecuteIfAutopilotReady(requireLiveQuotes: true);
         if (count > 0) {
           _appendReasoning(
             category: 'trade',

@@ -583,7 +583,8 @@ class MultiSourceNewsFetcher {
   }
 
   static String _coreCompanyQueryName(String companyName, String symbol) {
-    final cleaned = companyName
+    final trimmed = companyName.replaceAll(RegExp(r'\s+'), ' ').trim();
+    final cleaned = trimmed
         .replaceAll(
           RegExp(
             r'\b(Inc\.?|Corp\.?|Corporation|A/S|ASA|AB|SE|PLC|Holding|Holdings|Group|Class\s+[AB]|[AB])$',
@@ -593,6 +594,12 @@ class MultiSourceNewsFetcher {
         )
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
+    // Preserve corporate qualifier for short non-US acronyms (e.g. "DSV A/S",
+    // "SAP SE", "DNB Bank") so search APIs do not collide with foreign tickers
+    // like Canadian Discovery Mining (DSV) or Dun & Bradstreet (DNB).
+    if (symbol.contains('.') && cleaned.length <= 4 && trimmed.length > cleaned.length) {
+      return trimmed;
+    }
     return cleaned.length >= 2 ? cleaned : symbol.split('.').first;
   }
 

@@ -157,6 +157,7 @@ class WealthActionSuggestion {
     required this.stance,
     required this.currentWeightPct,
     required this.targetWeightPct,
+    this.isRebalanceTrim = false,
   });
 
   final String symbol;
@@ -167,6 +168,10 @@ class WealthActionSuggestion {
   final SignalStance stance;
   final double currentWeightPct;
   final double targetWeightPct;
+
+  /// True when this sell is a technical over-concentration rebalance rather than
+  /// a bearish signal exit or rotation — excluded from AI learning loop penalties.
+  final bool isRebalanceTrim;
 }
 
 /// Complete immutable paper-trading portfolio state.
@@ -245,6 +250,27 @@ class PaperPortfolioState {
     var sum = 0;
     for (final t in trades) {
       sum += t.realizedPnlBaseMinor;
+    }
+    return sum;
+  }
+
+  /// Total cumulative simulated fees (brokerage, FX, stamp duty) paid across all trades.
+  int get totalFeesPaidMinor {
+    var sum = 0;
+    for (final t in trades) {
+      sum += t.feeBaseMinor;
+    }
+    return sum;
+  }
+
+  /// Total unrealized P&L across all currently open holdings.
+  int totalUnrealizedPnlMinor(Map<String, StockQuote> quotes, FxRates fx) {
+    var sum = 0;
+    for (final pos in positions.values) {
+      final q = quotes[pos.symbol];
+      if (q == null) continue;
+      final liveBase = fx.convertMinor(q.priceMinor, q.currency, baseCurrency);
+      sum += pos.unrealizedPnlBaseMinor(liveBase);
     }
     return sum;
   }
@@ -601,6 +627,7 @@ abstract final class PaperTradingEngine {
     required DateTime nowUtc,
     bool executedByAi = false,
     String? decisionRationale,
+    bool countForLearning = true,
   }) {
     final preview = previewOrder(
       state: state,
@@ -646,6 +673,14 @@ abstract final class PaperTradingEngine {
           entryFactorScores: currentFactorSnapshot,
         );
       } else {
+        // Cost-weighted average of entry factor scores so add-on buys preserve
+        // historical attribution rather than overwriting the original entry context.
+        final mergedEntryScores = _mergeEntryFactorScores(
+          existingScores: existing.entryFactorScores,
+          existingCostMinor: existing.totalCostBaseMinor,
+          newScores: currentFactorSnapshot,
+          newCostMinor: preview.netBaseMinor,
+        );
         nextPositions[quote.symbol] = existing.copyWith(
           shares: double.parse(
             (existing.shares + preview.shares).toStringAsFixed(4),
@@ -653,7 +688,7 @@ abstract final class PaperTradingEngine {
           totalCostBaseMinor: existing.totalCostBaseMinor + preview.netBaseMinor,
           stopLossBaseMinor: autoSl ?? existing.stopLossBaseMinor,
           takeProfitBaseMinor: autoTp ?? existing.takeProfitBaseMinor,
-          entryFactorScores: currentFactorSnapshot,
+          entryFactorScores: mergedEntryScores,
         );
       }
     } else {
@@ -663,16 +698,18 @@ abstract final class PaperTradingEngine {
       realizedPnlMinor = preview.netBaseMinor - soldCostBasis;
       nextCashMinor += preview.netBaseMinor;
 
-      final attributionScores = existing.entryFactorScores.isNotEmpty
-          ? existing.entryFactorScores
-          : currentFactorSnapshot;
-      nextLearning = AiLearningLoop.learnFromClosedTrade(
-        state: state.learningState,
-        symbol: quote.symbol,
-        realizedPnlBaseMinor: realizedPnlMinor,
-        soldCostBasisBaseMinor: soldCostBasis,
-        entryFactorScores: attributionScores,
-      );
+      if (countForLearning) {
+        final attributionScores = existing.entryFactorScores.isNotEmpty
+            ? existing.entryFactorScores
+            : currentFactorSnapshot;
+        nextLearning = AiLearningLoop.learnFromClosedTrade(
+          state: state.learningState,
+          symbol: quote.symbol,
+          realizedPnlBaseMinor: realizedPnlMinor,
+          soldCostBasisBaseMinor: soldCostBasis,
+          entryFactorScores: attributionScores,
+        );
+      }
 
       final remainingShares =
           double.parse((existing.shares - preview.shares).toStringAsFixed(4));
@@ -717,6 +754,31 @@ abstract final class PaperTradingEngine {
       trades: <TradeRecord>[record, ...state.trades],
       learningState: nextLearning,
     );
+  }
+
+  static Map<String, int> _mergeEntryFactorScores({
+    required Map<String, int> existingScores,
+    required int existingCostMinor,
+    required Map<String, int> newScores,
+    required int newCostMinor,
+  }) {
+    if (existingScores.isEmpty) return newScores;
+    if (newScores.isEmpty) return existingScores;
+    final totalCost = math.max(1, existingCostMinor + newCostMinor);
+    final keys = <String>{...existingScores.keys, ...newScores.keys};
+    final out = <String, int>{};
+    for (final k in keys) {
+      final a = existingScores[k];
+      final b = newScores[k];
+      if (a != null && b != null) {
+        out[k] = ((a * existingCostMinor + b * newCostMinor) / totalCost)
+            .round()
+            .clamp(0, 100);
+      } else {
+        out[k] = a ?? b!;
+      }
+    }
+    return out;
   }
 
   static String _buildDefaultRationale(
@@ -766,6 +828,7 @@ abstract final class PaperTradingEngine {
     required Map<String, StockSignalAssessment> assessments,
     required FxRates fx,
     required DateTime nowUtc,
+    bool skipOfflineQuotes = false,
   }) {
     var nextState = state;
     final triggered = <String>[];
@@ -774,6 +837,9 @@ abstract final class PaperTradingEngine {
       if (!pos.hasGuardrails || pos.shares <= 0) continue;
       final quote = quotes[pos.symbol];
       if (quote == null) continue;
+      if (skipOfflineQuotes && quote.freshness == DataFreshness.offlineSnapshot) {
+        continue;
+      }
       final liveBase = fx.convertMinor(
         quote.priceMinor,
         quote.currency,

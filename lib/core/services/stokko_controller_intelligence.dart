@@ -4,7 +4,11 @@ part of 'stokko_controller.dart';
 /// split from [StokkoController] to stay under the 1,000-LOC file ratchet.
 extension StokkoControllerIntelligence on StokkoController {
   /// Drains ready wealth-plan trades automatically whenever Autopilot is ON.
-  Future<int> autoExecuteIfAutopilotReady() async {
+  /// Set [requireLiveQuotes] to true when triggered by background refreshes so
+  /// synthetic offline seed prices can never execute autopilot orders.
+  Future<int> autoExecuteIfAutopilotReady({
+    bool requireLiveQuotes = false,
+  }) async {
     if (_isExecutingAutopilot ||
         !_portfolio.aiAutoTradeEnabled ||
         _wealthPlan.isEmpty) {
@@ -12,7 +16,9 @@ extension StokkoControllerIntelligence on StokkoController {
     }
     _isExecutingAutopilot = true;
     try {
-      return await executeWealthPlan();
+      return await _executeWealthPlanDrained(
+        requireLiveQuotes: requireLiveQuotes,
+      );
     } finally {
       _isExecutingAutopilot = false;
     }
@@ -20,7 +26,9 @@ extension StokkoControllerIntelligence on StokkoController {
 
   /// Executes up to 3 bounded passes of [_wealthPlan] as a single Undoable batch
   /// so a >5-action portfolio allocation never leaves a residual 6th suggestion behind.
-  Future<int> _executeWealthPlanDrained() async {
+  Future<int> _executeWealthPlanDrained({
+    bool requireLiveQuotes = false,
+  }) async {
     if (_wealthPlan.isEmpty) return 0;
     final snapshotBefore = _portfolio;
     var state = _portfolio;
@@ -45,6 +53,10 @@ extension StokkoControllerIntelligence on StokkoController {
         final quote = _quotes[action.symbol];
         final assessment = _assessments[action.symbol];
         if (quote == null || assessment == null) continue;
+        if (requireLiveQuotes &&
+            quote.freshness == DataFreshness.offlineSnapshot) {
+          continue;
+        }
         final preview = PaperTradingEngine.previewOrder(
           state: state,
           quote: quote,
@@ -64,6 +76,10 @@ extension StokkoControllerIntelligence on StokkoController {
           assessment: assessment,
           nowUtc: now.add(Duration(milliseconds: executed)),
           executedByAi: true,
+          countForLearning: !action.isRebalanceTrim,
+          decisionRationale: action.isRebalanceTrim
+              ? 'Rebalancering · Score ${assessment.score}/100'
+              : null,
         );
         tradedSymbols.add(action.symbol);
         final latestTrade = state.trades.first;
@@ -259,7 +275,7 @@ extension StokkoControllerIntelligence on StokkoController {
     }
     if (changed) {
       _recomputeSignals();
-      if (await autoExecuteIfAutopilotReady() == 0) {
+      if (await autoExecuteIfAutopilotReady(requireLiveQuotes: true) == 0) {
         _notify();
       }
     }
@@ -286,7 +302,7 @@ extension StokkoControllerIntelligence on StokkoController {
           messageEn: 'Qwen2.5-0.5B interpreted $symbol news (score ${enriched.score}/100): ${enriched.aiSummary}',
         );
         _recomputeSignals();
-        if (await autoExecuteIfAutopilotReady() == 0) {
+        if (await autoExecuteIfAutopilotReady(requireLiveQuotes: true) == 0) {
           _notify();
         }
       }
