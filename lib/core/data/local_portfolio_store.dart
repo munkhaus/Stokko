@@ -89,32 +89,40 @@ class FileLocalPortfolioStore implements LocalPortfolioStore {
   Future<PersistedStokkoData?> load() async {
     try {
       final file = await _resolveFile();
+      PersistedStokkoData? existing;
       if (await file.exists()) {
         final raw = await file.readAsString();
         final decoded = jsonDecode(raw) as Map<String, dynamic>;
-        return PersistedStokkoData.fromJson(decoded);
+        existing = PersistedStokkoData.fromJson(decoded);
       }
-      // On a fresh install where no internal state exists yet, automatically
-      // recover from an external `stokko_backup.json` if the user placed one.
-      final backupFile = await _resolveBackupFile();
-      if (backupFile != null && await backupFile.exists()) {
-        final raw = await backupFile.readAsString();
-        final decoded = jsonDecode(raw);
-        if (decoded is Map<String, dynamic> &&
-            decoded['portfolio'] is Map<String, dynamic>) {
-          final restored = PersistedStokkoData.fromJson(decoded);
-          await save(restored);
-          try {
-            await backupFile.rename(
-              '${backupFile.parent.path}/$_restoredBackupFileName',
-            );
-          } on Exception {
-            // Non-fatal if rename fails; internal state is already saved.
+      final isFreshUnonboarded = existing == null ||
+          (!existing.portfolio.onboardingCompleted &&
+              existing.portfolio.positions.isEmpty &&
+              existing.portfolio.trades.isEmpty);
+      if (isFreshUnonboarded) {
+        // On a fresh/un-onboarded install, automatically recover from an
+        // external `stokko_backup.json` if present, then rename it so it
+        // runs only once.
+        final backupFile = await _resolveBackupFile();
+        if (backupFile != null && await backupFile.exists()) {
+          final raw = await backupFile.readAsString();
+          final decoded = jsonDecode(raw);
+          if (decoded is Map<String, dynamic> &&
+              decoded['portfolio'] is Map<String, dynamic>) {
+            final restored = PersistedStokkoData.fromJson(decoded);
+            await save(restored);
+            try {
+              await backupFile.rename(
+                '${backupFile.parent.path}/$_restoredBackupFileName',
+              );
+            } on Exception {
+              // Non-fatal if rename fails; internal state is already saved.
+            }
+            return restored;
           }
-          return restored;
         }
       }
-      return null;
+      return existing;
     } on Exception {
       return null;
     }
