@@ -11,6 +11,7 @@ import '../../core/services/stokko_controller.dart';
 import '../../core/theme/stokko_theme.dart';
 import '../../l10n/app_localizations.dart';
 import 'fintech_visuals.dart';
+import 'trade_receipt_card.dart';
 import 'stokko_formatters.dart';
 
 /// Canonical sell/trim quantitative threshold in [QuantitativeSignalEngine] (`score < 42`).
@@ -648,7 +649,16 @@ class _TradeExplanationSheet extends StatelessWidget {
                 ),
               ],
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 10),
+
+            // Strava-style Trade Receipt Hero Card (mini Buy ▲ -> Sell ▼ / Now ● curve)
+            TradeReceiptCard(
+              trade: trade,
+              allTrades: controller.portfolio.trades,
+              quote: quote,
+              isDa: controller.locale.languageCode == 'da',
+            ),
+            const SizedBox(height: 10),
 
             // Hero 0–100 Score vs Requirement Slider Card
             Container(
