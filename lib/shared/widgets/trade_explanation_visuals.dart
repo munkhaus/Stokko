@@ -129,8 +129,13 @@ class TradeScoreThresholdSlider extends StatelessWidget {
       if (isGuardrail) {
         overrideStatus = l10n.tradeSafetyNetTriggeredShort;
       } else if (score >= kStokkoSellTrimScoreThreshold) {
+        final isDa = l10n.localeName.startsWith('da');
+        final isRebalanceOrLoss = trade.realizedPnlBaseMinor < 0 ||
+            rationale.toLowerCase().contains('rebalanc');
         overrideStatus = trade.executedByAi
-            ? l10n.tradeRebalanceOrProfitShort
+            ? (isRebalanceOrLoss
+                ? (isDa ? 'Rebalancering / tilpasning' : 'Rebalance / trim')
+                : l10n.tradeRebalanceOrProfitShort)
             : l10n.tradeManualOrderShort;
       }
     } else if (score < requiredBuyScore && !trade.executedByAi) {

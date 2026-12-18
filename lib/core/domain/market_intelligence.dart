@@ -721,6 +721,66 @@ abstract final class NewsRelevanceFilter {
     return false;
   }
 
+  /// Known homonym ticker collisions (e.g. Canadian Discovery Mining `(DSV)` vs Danish `DSV.CO`).
+  static const Map<String, List<String>> _wrongEntityExclusions =
+      <String, List<String>>{
+    'DSV.CO': <String>[
+      'discovery mining',
+      'discovery silver',
+      'tsx:dsv',
+      'dsvsf',
+      'cordero silver',
+    ],
+    'DNB.OL': <String>['dun & bradstreet', 'dun and bradstreet'],
+    'MC.PA': <String>['moelis'],
+    'INVE-B.ST': <String>['invesco'],
+    'SAP.DE': <String>['saputo'],
+    'TM': <String>['ticketmaster'],
+  };
+
+  /// Returns true when [headline] clearly refers to a different company sharing
+  /// the same short ticker (e.g. "Discovery Mining Ltd. (DSV)" on `DSV.CO`).
+  static bool isHomonymCollision(
+    NewsHeadline headline, {
+    required String symbol,
+    required List<String> aliases,
+  }) {
+    final upper = symbol.trim().toUpperCase();
+    final haystack =
+        '${headline.title} ${headline.summarySnippet ?? ''}'.toLowerCase();
+    final exclusions = _wrongEntityExclusions[upper];
+    if (exclusions != null && exclusions.any(haystack.contains)) {
+      return true;
+    }
+    // Generic check for non-US short tickers: `Some Other Ltd. (DSV)` where the
+    // company name right before `(DSV)` shares zero non-ticker tokens with us.
+    if (upper.contains('.')) {
+      final baseTicker = upper.split('.').first.replaceAll(RegExp(r'-[AB]$'), '');
+      if (baseTicker.length >= 2 && baseTicker.length <= 4) {
+        final pattern = RegExp(
+          r'([A-Z][A-Za-z0-9&.\- ]{3,40})\(\s*' +
+              RegExp.escape(baseTicker) +
+              r'\s*\)',
+        );
+        final match = pattern.firstMatch(headline.title);
+        if (match != null) {
+          final prefix = match.group(1)!.toLowerCase();
+          final prefixTokens =
+              prefix.split(_wordSplit).where((t) => t.length >= 3).toSet();
+          final nonTickerAliases = aliases
+              .where((a) => a != baseTicker.toLowerCase())
+              .toList(growable: false);
+          final mentionsOurName = prefixTokens.contains(baseTicker.toLowerCase()) ||
+              nonTickerAliases.any(prefix.contains);
+          if (prefixTokens.isNotEmpty && !mentionsOurName) {
+            return true;
+          }
+        }
+      }
+    }
+    return false;
+  }
+
   /// Filters out SEO/PR spam, stale >45-day items, and competitor-only noise,
   /// interleaves diverse feeds so one noisy feed cannot drown out others,
   /// and deduplicates syndicated stories across feeds.
@@ -741,6 +801,7 @@ abstract final class NewsRelevanceFilter {
       final lowerTitle = h.title.toLowerCase();
       if (lowerTitle.length < 10) continue;
       if (_seoNoisePatterns.any(lowerTitle.contains)) continue;
+      if (isHomonymCollision(h, symbol: symbol, aliases: aliases)) continue;
       final ageDays = nowUtc.difference(h.publishedAtUtc).inDays;
       if (ageDays > maxAgeDays) continue;
 

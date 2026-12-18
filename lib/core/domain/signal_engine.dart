@@ -402,21 +402,25 @@ abstract final class QuantitativeSignalEngine {
     required String newsMetric,
     required MacroContext macro,
   }) {
+    final emaSpreadPct = ema21 > 0 ? ((ema9 - ema21) / ema21) * 100.0 : 0.0;
+    final inUptrend = emaSpreadPct >= 0.4;
     final rsiScore = _clampScore(
       rsi < 30
           ? 88
           : rsi < 45
-              ? 78 - ((rsi - 30) * 0.6)
+              ? 78 - ((rsi - 30) * 0.5)
               : rsi < 62
-                  ? 62 - ((rsi - 45) * 0.6)
+                  ? (inUptrend ? 68 - ((rsi - 45) * 0.45) : 62 - ((rsi - 45) * 0.6))
                   : rsi < 74
-                      ? 44 - ((rsi - 62) * 1.4)
+                      ? (inUptrend ? 52 - ((rsi - 62) * 1.3) : 44 - ((rsi - 62) * 1.4))
                       : 20,
     );
 
-    final emaSpreadPct = ema21 > 0 ? ((ema9 - ema21) / ema21) * 100.0 : 0.0;
     final trendScore = _clampScore(54 + (emaSpreadPct * 7.5));
-    final bbScore = _clampScore(84 - (bollingerPos * 62));
+    // Soften upper-Bollinger drag during confirmed uptrends so strong leaders
+    // separate cleanly instead of compressing around Hold (55-59).
+    final bbSlope = inUptrend ? 44.0 : 62.0;
+    final bbScore = _clampScore(84 - (bollingerPos * bbSlope));
     final momScore = _clampScore(50 + (mom20Pct * 1.8) - (volPct * 0.25));
     final macroScore = macro.macroScore;
 

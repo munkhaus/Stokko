@@ -140,6 +140,42 @@ abstract final class WealthPlanBuilder {
       );
     }
 
+    final evalUtc = nowUtc ?? DateTime.now().toUtc();
+    // Persisted per-symbol anti-churn timestamps derived directly from trade history.
+    final lastBuyUtcBySymbol = <String, DateTime>{};
+    final lastSellUtcBySymbol = <String, DateTime>{};
+    for (final t in state.trades) {
+      if (t.side == TradeSide.buy) {
+        final prev = lastBuyUtcBySymbol[t.symbol];
+        if (prev == null || t.timestampUtc.isAfter(prev)) {
+          lastBuyUtcBySymbol[t.symbol] = t.timestampUtc;
+        }
+      } else {
+        final prev = lastSellUtcBySymbol[t.symbol];
+        if (prev == null || t.timestampUtc.isAfter(prev)) {
+          lastSellUtcBySymbol[t.symbol] = t.timestampUtc;
+        }
+      }
+    }
+    final minHoldBeforeTrim =
+        isDayTrading ? const Duration(minutes: 60) : const Duration(hours: 6);
+    final reEntryCooldownAfterSell =
+        isDayTrading ? const Duration(minutes: 30) : const Duration(hours: 4);
+
+    bool isWithinHoldCooldown(String symbol) {
+      final lastBuy = lastBuyUtcBySymbol[symbol];
+      if (lastBuy == null) return false;
+      final elapsed = evalUtc.difference(lastBuy);
+      return !elapsed.isNegative && elapsed < minHoldBeforeTrim;
+    }
+
+    bool isWithinReEntryCooldown(String symbol) {
+      final lastSell = lastSellUtcBySymbol[symbol];
+      if (lastSell == null) return false;
+      final elapsed = evalUtc.difference(lastSell);
+      return !elapsed.isNegative && elapsed < reEntryCooldownAfterSell;
+    }
+
     final suggestions = <WealthActionSuggestion>[];
     final scheduledSells = <String>{};
     final minCashFloorMinor =
@@ -147,8 +183,9 @@ abstract final class WealthPlanBuilder {
     var availableTotalCash = state.cashMinor;
     var deployableCash = math.max(0, availableTotalCash - minCashFloorMinor);
 
-    // 1. Check existing holdings for Trim / Sell signals or over-concentration
-    //    against the synchronized effective target weight.
+    // 1. Check existing holdings for Trim / Sell signals or genuine over-concentration.
+    //    Includes hysteresis, hold cooldown, and round-trip fee guards so fluctuating
+    //    `budgetScale` never triggers ping-pong trims on healthy Buy/Hold positions.
     for (final pos in state.positions.values) {
       if (state.tuning.lockedSymbols.contains(pos.symbol)) continue;
       final q = quotes[pos.symbol];
@@ -163,10 +200,28 @@ abstract final class WealthPlanBuilder {
       final currentWeight = (currentVal / totalWealth) * 100.0;
       final targetPct = effectiveTargetPctFor(a);
 
-      if (a.stance == SignalStance.sell ||
-          a.stance == SignalStance.trim ||
-          currentWeight > targetPct + 5.0) {
-        final targetVal = (totalWealth * (targetPct / 100.0)).round();
+      final isSignalSell = a.stance == SignalStance.sell;
+      final isSignalTrim = a.stance == SignalStance.trim;
+      final isBullishStance =
+          a.stance == SignalStance.strongBuy || a.stance == SignalStance.buy;
+      // Never trim a Buy/StrongBuy below maxSinglePositionPct just because
+      // `budgetScale` shifted when other stocks crossed the buy bar.
+      final hardCapBreach = currentWeight > profile.maxSinglePositionPct + 2.0;
+      final holdOverweightBreach = !isBullishStance &&
+          currentWeight > math.max(targetPct + 7.0, profile.maxSinglePositionPct + 1.0);
+      final isRebalanceOnly =
+          !isSignalSell && !isSignalTrim && (hardCapBreach || holdOverweightBreach);
+
+      if (isRebalanceOnly && isWithinHoldCooldown(pos.symbol)) {
+        continue;
+      }
+
+      if (isSignalSell || isSignalTrim || hardCapBreach || holdOverweightBreach) {
+        final effectiveTrimTargetPct = isBullishStance && hardCapBreach
+            ? profile.maxSinglePositionPct
+            : targetPct;
+        final targetVal =
+            (totalWealth * (effectiveTrimTargetPct / 100.0)).round();
         final excessMinor = math.max(0, currentVal - targetVal);
         if (excessMinor >= sellFillBase * 0.25) {
           final sharesToSell = math.min(
@@ -185,10 +240,19 @@ abstract final class WealthPlanBuilder {
             final sellFeePct = grossSellMinor > 0
                 ? (sellFeeMinor / grossSellMinor) * 100.0
                 : 0.0;
-            if (a.stance != SignalStance.sell &&
-                state.feeEnabled &&
-                sellFeePct > 2.0) {
+            if (!isSignalSell && state.feeEnabled && sellFeePct > 2.0) {
               continue;
+            }
+            // Protect high-friction markets (e.g. UK .L 1.40% / FR .PA 1.30% round-trip)
+            // from wasteful rebalance trims unless the hard concentration cap is breached.
+            if (isRebalanceOnly && !hardCapBreach && state.feeEnabled) {
+              final rtDrag = PaperTradingEngine.roundTripFeeDragPct(
+                tradeValueBaseMinor: grossSellMinor,
+                quote: q,
+                baseCurrency: state.baseCurrency,
+                feeEnabled: true,
+              );
+              if (rtDrag > 1.2) continue;
             }
             scheduledSells.add(pos.symbol);
             availableTotalCash += math.max(0, grossSellMinor - sellFeeMinor);
@@ -204,7 +268,8 @@ abstract final class WealthPlanBuilder {
                 stance: a.stance,
                 currentWeightPct:
                     double.parse(currentWeight.toStringAsFixed(1)),
-                targetWeightPct: targetPct,
+                targetWeightPct: effectiveTrimTargetPct,
+                isRebalanceTrim: isRebalanceOnly,
               ),
             );
           }
@@ -225,11 +290,14 @@ abstract final class WealthPlanBuilder {
       return suggestions.take(maxActions).toList(growable: false);
     }
 
-    final evalUtc = nowUtc ?? DateTime.now().toUtc();
     final requireOpenMarkets =
         state.tuning.effectiveOnlyOpenMarkets(state.profileType);
     final buyCandidates = preliminaryBuys
-        .where((a) => !scheduledSells.contains(a.symbol))
+        .where(
+          (a) =>
+              !scheduledSells.contains(a.symbol) &&
+              !isWithinReEntryCooldown(a.symbol),
+        )
         .toList(growable: false);
 
     // 2. Active Opportunity Rotation: when deployable cash is low (< 8% of wealth)
@@ -261,6 +329,7 @@ abstract final class WealthPlanBuilder {
         for (final pos in state.positions.values) {
           if (state.tuning.lockedSymbols.contains(pos.symbol)) continue;
           if (scheduledSells.contains(pos.symbol)) continue;
+          if (isWithinHoldCooldown(pos.symbol)) continue;
           final q = quotes[pos.symbol];
           final a = assessments[pos.symbol];
           if (q == null || a == null) continue;

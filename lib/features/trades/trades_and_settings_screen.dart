@@ -25,6 +25,7 @@ class TradesAndSettingsScreen extends StatefulWidget {
 class _TradesAndSettingsScreenState extends State<TradesAndSettingsScreen> {
   late TextEditingController _finnhubController;
   late TextEditingController _twelveDataController;
+  bool _showAllTrades = false;
 
   @override
   void initState() {
@@ -123,6 +124,15 @@ class _TradesAndSettingsScreenState extends State<TradesAndSettingsScreen> {
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
     final requiredBuyScore =
         widget.controller.aiAssistantStatus.requiredBuyScore;
+    final isDa = widget.controller.locale.languageCode == 'da';
+    final unrealizedMinor = portfolio.totalUnrealizedPnlMinor(
+      widget.controller.quotes,
+      widget.controller.fxRates,
+    );
+    final realizedMinor = portfolio.realizedPnlMinor;
+    final feesMinor = portfolio.totalFeesPaidMinor;
+    final visibleTrades =
+        _showAllTrades ? trades : trades.take(15).toList(growable: false);
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.navTrades)),
@@ -150,8 +160,8 @@ class _TradesAndSettingsScreenState extends State<TradesAndSettingsScreen> {
                 ),
               ),
             )
-          else
-            ...trades.take(15).map((t) {
+          else ...[
+            ...visibleTrades.map((t) {
               final isBuy = t.side == TradeSide.buy;
               final sideColor =
                   isBuy ? StokkoColors.positive(b) : StokkoColors.negative(b);
@@ -264,27 +274,91 @@ class _TradesAndSettingsScreenState extends State<TradesAndSettingsScreen> {
                 ),
               );
             }),
+            if (trades.length > 15)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton(
+                  key: const Key('toggle_all_trades_button'),
+                  onPressed: () =>
+                      setState(() => _showAllTrades = !_showAllTrades),
+                  child: Text(
+                    _showAllTrades
+                        ? (isDa ? 'Vis færre' : 'Show fewer')
+                        : (isDa
+                            ? 'Vis alle ${trades.length} handler'
+                            : 'Show all ${trades.length} trades'),
+                  ),
+                ),
+              ),
+          ],
           AppSectionHeader(title: l10n.adjustWealthTitle),
           Card(
             child: Padding(
               padding: const EdgeInsetsDirectional.all(14),
-              child: Wrap(
-                spacing: 10,
-                runSpacing: 10,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  FilledButton.tonalIcon(
-                    key: const Key('topup_cash_button'),
-                    onPressed: () =>
-                        widget.controller.depositVirtualCash(2500000),
-                    icon: const Icon(Icons.add_circle_outline),
-                    label: Text(l10n.topUpCashCta),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: [
+                      FilledButton.tonalIcon(
+                        key: const Key('topup_cash_button'),
+                        onPressed: () =>
+                            widget.controller.depositVirtualCash(2500000),
+                        icon: const Icon(Icons.add_circle_outline),
+                        label: Text(l10n.topUpCashCta),
+                      ),
+                      OutlinedButton.icon(
+                        key: const Key('reset_wealth_button'),
+                        onPressed: _showResetDialog,
+                        icon: const Icon(Icons.restart_alt_rounded),
+                        label: Text(l10n.resetWealthCta),
+                      ),
+                    ],
                   ),
-                  OutlinedButton.icon(
-                    key: const Key('reset_wealth_button'),
-                    onPressed: _showResetDialog,
-                    icon: const Icon(Icons.restart_alt_rounded),
-                    label: Text(l10n.resetWealthCta),
-                  ),
+                  if (trades.isNotEmpty) ...[
+                    const Divider(height: 20),
+                    Wrap(
+                      key: const Key('trade_ledger_summary_card'),
+                      spacing: 14,
+                      runSpacing: 6,
+                      children: [
+                        _LedgerStatPill(
+                          label: isDa ? 'Handler' : 'Trades',
+                          value: '${trades.length}',
+                          valueColor: scheme.onSurface,
+                        ),
+                        _LedgerStatPill(
+                          label: isDa ? 'Urealiseret' : 'Unrealized',
+                          value: MoneyFormatter.format(
+                            unrealizedMinor,
+                            currency,
+                            showSign: true,
+                          ),
+                          valueColor: unrealizedMinor >= 0
+                              ? StokkoColors.positive(b)
+                              : StokkoColors.negative(b),
+                        ),
+                        _LedgerStatPill(
+                          label: l10n.realizedPnl,
+                          value: MoneyFormatter.format(
+                            realizedMinor,
+                            currency,
+                            showSign: true,
+                          ),
+                          valueColor: realizedMinor >= 0
+                              ? StokkoColors.positive(b)
+                              : StokkoColors.negative(b),
+                        ),
+                        _LedgerStatPill(
+                          label: isDa ? 'Gebyrer' : 'Fees',
+                          value: MoneyFormatter.format(feesMinor, currency),
+                          valueColor: scheme.onSurfaceVariant,
+                        ),
+                      ],
+                    ),
+                  ],
                 ],
               ),
             ),
@@ -383,6 +457,42 @@ class _TradesAndSettingsScreenState extends State<TradesAndSettingsScreen> {
           ),
           const SizedBox(height: 16),
           AppDisclaimerBanner(message: l10n.disclaimerFull),
+        ],
+      ),
+    );
+  }
+}
+
+class _LedgerStatPill extends StatelessWidget {
+  const _LedgerStatPill({
+    required this.label,
+    required this.value,
+    required this.valueColor,
+  });
+
+  final String label;
+  final String value;
+  final Color valueColor;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Text.rich(
+      TextSpan(
+        children: [
+          TextSpan(
+            text: '$label: ',
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+          TextSpan(
+            text: value,
+            style: theme.textTheme.labelMedium?.copyWith(
+              color: valueColor,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
         ],
       ),
     );

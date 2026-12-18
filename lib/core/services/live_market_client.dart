@@ -278,12 +278,19 @@ class LiveMarketClient {
           : (candles.isNotEmpty ? candles.last.closeMajor : null);
       if (marketPrice == null || marketPrice <= 0) return null;
 
-      final rawPrevClose = (meta['chartPreviousClose'] as num?)?.toDouble();
-      final prevClose = rawPrevClose != null
-          ? rawPrevClose * scale
+      // IMPORTANT: On `range=6mo` queries, Yahoo's `meta['chartPreviousClose']`
+      // is the close BEFORE the 6-month window, NOT yesterday's close.
+      // Prefer `meta['previousClose']` when present; otherwise use the prior
+      // trading session's candle (`candles[candles.length - 2]`).
+      final rawMetaPrevClose = (meta['previousClose'] as num?)?.toDouble();
+      final rawChartPrevClose = (meta['chartPreviousClose'] as num?)?.toDouble();
+      final prevClose = (rawMetaPrevClose != null && rawMetaPrevClose > 0)
+          ? rawMetaPrevClose * scale
           : (candles.length >= 2
               ? candles[candles.length - 2].closeMajor
-              : marketPrice);
+              : (rawChartPrevClose != null && rawChartPrevClose > 0
+                  ? rawChartPrevClose * scale
+                  : marketPrice));
       final raw52wHigh = (meta['fiftyTwoWeekHigh'] as num?)?.toDouble();
       final raw52wLow = (meta['fiftyTwoWeekLow'] as num?)?.toDouble();
       final currency = PortfolioCurrency.fromIso(rawCurrency);
