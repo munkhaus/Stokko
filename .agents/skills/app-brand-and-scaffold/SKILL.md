@@ -13,10 +13,10 @@ Generate a cohesive, WCAG-accessible brand system and bootstrap a working, CI-gu
 
 ### 1. Brand & Design System Tokens
 - Verify trademark-clean app name, slug, and reverse-DNS bundle IDs (`bundle_id_ios`, `bundle_id_android`).
-- Define `design` tokens in `app_factory.yaml`:
-  - `primary_hex`, `accent_hex`, `surface_dark_hex`, `surface_light_hex` — verify **WCAG 2.2 AA contrast** (`>= 4.5:1` normal text, `>= 3.0:1` large text/UI icons) in **both Light and Dark modes**.
-  - 6-step typography scale (e.g. `[12, 14, 16, 20, 24, 32]`) mapped to `Theme.of(context).textTheme`.
-  - Minimum touch target `>= 44 dp`.
+- Follow [`docs/ux/02_design_spec_and_guardrails.md`](../../../docs/ux/02_design_spec_and_guardrails.md) and define `design` tokens in `app_factory.yaml`:
+  - `primary_hex`, `accent_hex`, `surface_dark_hex` (Obsidian Graphite `#0E1014`, zero legacy navy-blue), `surface_light_hex` (Alabaster Daylight `#F7F7F5`) — verify **WCAG 2.2 AA contrast** (`>= 4.5:1` normal text, `>= 3.0:1` large text/UI icons) in **both Light and Dark modes**.
+  - Locked 6-step typography scale `[12, 13, 15, 18, 20, 32]` mapped to `Theme.of(context).textTheme` with `tabularFigures()` on metrics/prices.
+  - Minimum touch target `>= 44 dp` (`52 dp` primary CTA) and initialize `docs/ux/app_ux_profile.md` from `docs/ux/app_ux_profile.template.md` (`Editorial` / `Dense Utility` / `Habit`).
 
 ### 2. Run the Deterministic Day-0 Scaffolder
 Execute the scaffolder to materialize the repo structure, active packs, `l10n.yaml` (`gen-l10n` ARB), `lib/core/theme/design_tokens.dart`, CI workflows, guard templates, legal HTML stubs, and initial `docs/HUMAN_LAUNCH_HANDOFF.md`:
