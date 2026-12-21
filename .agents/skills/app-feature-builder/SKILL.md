@@ -9,7 +9,7 @@ Implement scoped vertical slices in `lib/features/<feature>/` with offline tests
 ## Inputs
 - Target User Story (`US-XX`) or GitHub Issue (`#N`).
 - `app_factory.yaml` + active Domain/Compliance Packs (`.agents/packs/*/PACK.md`).
-- Mobile craft reference: [`references/ux-craft-playbook.md`](references/ux-craft-playbook.md).
+- Consolidated UX Framework v2.0: [`docs/ux/01_principles.md`](../../../docs/ux/01_principles.md), [`docs/ux/02_design_spec_and_guardrails.md`](../../../docs/ux/02_design_spec_and_guardrails.md), and [`references/ux-craft-playbook.md`](references/ux-craft-playbook.md).
 
 ## Workflow
 
@@ -24,6 +24,9 @@ Implement scoped vertical slices in `lib/features/<feature>/` with offline tests
 3. Keep screens thin; reuse canonical components in `lib/shared/widgets/` (`AppSectionHeader`, `AppBottomSheetShell`, `AppPrimaryButton`) and apply [`references/ux-craft-playbook.md`](references/ux-craft-playbook.md).
 4. Add every user-facing string to `lib/l10n/app_<default>.arb` and sync all locales in `app_factory.yaml`, respecting `GLOSSARY.md` terms. Run `flutter gen-l10n`.
 5. Write offline widget tests covering `360x800` compact viewport, `2.0x` text scale, and Light/Dark themes.
+6. **3-Second User Test (Anti-Tech-Hype):** Before introducing heavy dependencies or on-device models (e.g. multi-GB LLMs), verify whether it improves the user's first 3 seconds of comprehension or adds download friction/latency. Prefer fast deterministic on-device engines unless generative text is strictly required.
+7. **External Feed Encoding Hygiene:** Always decode external RSS/XML/HTML/CSV HTTP responses using `utf8.decode(resp.bodyBytes, allowMalformed: true)` (never raw `resp.body`, which defaults to Latin-1 when `charset=utf-8` is omitted) and unescape decimal, hex, and named HTML entities.
+8. **Test-Safe Native Bridges:** Every `MethodChannel` / widget / native platform bridge MUST catch `MissingPluginException`, `PlatformException`, and `FlutterError` (uninitialized binding) so pure-Dart unit tests never break.
 
 ### 3. Fast Local Verification
 - Inner loop (`5–15 s`): `bash tool/fast_check.sh --quick`

@@ -1,0 +1,149 @@
+{
+  "$schema": "https://tr.designtokens.org/format/",
+  "meta": {
+    "name": "Tactile Daylight & Obsidian Vault",
+    "version": "2.0.0",
+    "description": "Brand-agnostic consumer app design system synthesizing Airbnb's 2025-2026 tactile daylight architecture with high-density utility & dark-vault craft.",
+    "wcagTarget": "2.2 AA"
+  },
+  "color": {
+    "light": {
+      "surface": {
+        "canvas": { "$value": "#F7F7F5", "$type": "color" },
+        "primary": { "$value": "#FFFFFF", "$type": "color" },
+        "elevated": { "$value": "#FFFFFF", "$type": "color" },
+        "subtle": { "$value": "#F1F1EF", "$type": "color" },
+        "precisionPod": { "$value": "#181A1F", "$type": "color" },
+        "scrim": { "$value": "rgba(14, 16, 20, 0.46)", "$type": "color" }
+      },
+      "border": {
+        "whisper": { "$value": "#EFECE6", "$type": "color" },
+        "hairline": { "$value": "#E5E3DD", "$type": "color" },
+        "strong": { "$value": "#222222", "$type": "color" }
+      },
+      "ink": {
+        "primary": { "$value": "#222222", "$type": "color" },
+        "secondary": { "$value": "#66666E", "$type": "color" },
+        "muted": { "$value": "#8A8A93", "$type": "color" },
+        "inverse": { "$value": "#FFFFFF", "$type": "color" }
+      },
+      "brand": {
+        "primary": { "$value": "#E00B41", "$type": "color", "$description": "Override per app brand (e.g. #0A684F for MintStax Light)" },
+        "onPrimary": { "$value": "#FFFFFF", "$type": "color" },
+        "primaryPressed": { "$value": "#C20838", "$type": "color" },
+        "tint": { "$value": "#FFF0F3", "$type": "color" }
+      },
+      "status": {
+        "success": { "$value": "#008A05", "$type": "color" },
+        "successTint": { "$value": "#EBF9ED", "$type": "color" },
+        "warning": { "$value": "#B45309", "$type": "color" },
+        "warningTint": { "$value": "#FEF3C7", "$type": "color" },
+        "danger": { "$value": "#C13515", "$type": "color" },
+        "dangerTint": { "$value": "#FEF2F2", "$type": "color" }
+      }
+    },
+    "dark": {
+      "surface": {
+        "canvas": { "$value": "#0E1014", "$type": "color" },
+        "primary": { "$value": "#181B22", "$type": "color" },
+        "elevated": { "$value": "#222630", "$type": "color" },
+        "subtle": { "$value": "#2A2F3B", "$type": "color" },
+        "precisionPod": { "$value": "#262B36", "$type": "color" },
+        "scrim": { "$value": "rgba(5, 6, 8, 0.72)", "$type": "color" }
+      },
+      "border": {
+        "whisper": { "$value": "#282D39", "$type": "color" },
+        "hairline": { "$value": "#363C4B", "$type": "color" },
+        "strong": { "$value": "#F4F4F6", "$type": "color" }
+      },
+      "ink": {
+        "primary": { "$value": "#F4F4F6", "$type": "color" },
+        "secondary": { "$value": "#A0A6B4", "$type": "color" },
+        "muted": { "$value": "#7D8494", "$type": "color" },
+        "inverse": { "$value": "#0E1014", "$type": "color" }
+      },
+      "brand": {
+        "primary": { "$value": "#FF385C", "$type": "color", "$description": "Override per app brand (e.g. #4AE3A8 for MintStax Dark)" },
+        "onPrimary": { "$value": "#FFFFFF", "$type": "color", "$description": "Use #090B0E on luminous mint #4AE3A8" },
+        "primaryPressed": { "$value": "#E62E50", "$type": "color" },
+        "tint": { "$value": "#3A151E", "$type": "color" }
+      },
+      "status": {
+        "success": { "$value": "#34D399", "$type": "color" },
+        "successTint": { "$value": "#0E2E1C", "$type": "color" },
+        "warning": { "$value": "#FBBF24", "$type": "color" },
+        "warningTint": { "$value": "#33250A", "$type": "color" },
+        "danger": { "$value": "#FF7A7A", "$type": "color" },
+        "dangerTint": { "$value": "#3A1414", "$type": "color" }
+      }
+    },
+    "presets": {
+      "mintstax": {
+        "light": {
+          "brandPrimary": "#0A684F",
+          "brandOnPrimary": "#FFFFFF",
+          "brandTint": "#E8F7F0"
+        },
+        "dark": {
+          "brandPrimary": "#4AE3A8",
+          "brandOnPrimary": "#090B0E",
+          "brandTint": "#112B23"
+        }
+      }
+    }
+  },
+  "typography": {
+    "casing": "sentence-case-only",
+    "tabularNumerals": true,
+    "fontFamily": {
+      "sans": { "$value": "Plus Jakarta Sans, Inter, -apple-system, BlinkMacSystemFont, Roboto, sans-serif", "$type": "fontFamily" }
+    },
+    "scale": {
+      "hero": { "fontSize": 32, "lineHeight": 38, "fontWeight": 700, "letterSpacing": -0.7 },
+      "screenTitle": { "fontSize": 20, "lineHeight": 26, "fontWeight": 600, "letterSpacing": -0.3 },
+      "sectionTitle": { "fontSize": 18, "lineHeight": 24, "fontWeight": 600, "letterSpacing": -0.2 },
+      "body": { "fontSize": 15, "lineHeight": 22, "fontWeight": 400, "letterSpacing": 0.0 },
+      "bodyStrong": { "fontSize": 15, "lineHeight": 22, "fontWeight": 600, "letterSpacing": 0.0 },
+      "meta": { "fontSize": 13, "lineHeight": 18, "fontWeight": 400, "letterSpacing": 0.0 },
+      "metaStrong": { "fontSize": 13, "lineHeight": 18, "fontWeight": 600, "letterSpacing": 0.0 },
+      "micro": { "fontSize": 12, "lineHeight": 16, "fontWeight": 500, "letterSpacing": 0.1 }
+    }
+  },
+  "spacing": {
+    "2xs": { "$value": "4px", "$type": "dimension" },
+    "xs": { "$value": "8px", "$type": "dimension" },
+    "sm": { "$value": "12px", "$type": "dimension" },
+    "md": { "$value": "16px", "$type": "dimension" },
+    "lg": { "$value": "20px", "$type": "dimension" },
+    "xl": { "$value": "24px", "$type": "dimension" },
+    "2xl": { "$value": "32px", "$type": "dimension" }
+  },
+  "radius": {
+    "sm": { "$value": "12px", "$type": "dimension" },
+    "md": { "$value": "16px", "$type": "dimension" },
+    "lg": { "$value": "20px", "$type": "dimension" },
+    "xl": { "$value": "24px", "$type": "dimension" },
+    "sheet": { "$value": "28px", "$type": "dimension" },
+    "pill": { "$value": "999px", "$type": "dimension" }
+  },
+  "elevation": {
+    "whisper": { "$value": "0 2px 8px rgba(0, 0, 0, 0.04)", "$type": "shadow" },
+    "card": { "$value": "0 6px 18px rgba(0, 0, 0, 0.06), 0 1px 3px rgba(0, 0, 0, 0.03)", "$type": "shadow" },
+    "floating": { "$value": "0 10px 26px rgba(0, 0, 0, 0.10), 0 2px 6px rgba(0, 0, 0, 0.04)", "$type": "shadow" },
+    "sheet": { "$value": "0 -6px 28px rgba(0, 0, 0, 0.14)", "$type": "shadow" }
+  },
+  "motion": {
+    "respectReducedMotion": true,
+    "zeroLayoutShiftCls": true,
+    "pressMs": { "$value": "120ms", "$type": "duration" },
+    "tabMs": { "$value": "200ms", "$type": "duration" },
+    "sheetMs": { "$value": "320ms", "$type": "duration" },
+    "pressScale": { "$value": 0.97, "$type": "number" }
+  },
+  "touchTarget": {
+    "minDp": { "$value": "44px", "$type": "dimension" },
+    "minGapDp": { "$value": "8px", "$type": "dimension" },
+    "primaryCtaHeightDp": { "$value": "52px", "$type": "dimension" },
+    "searchBarHeightDp": { "$value": "56px", "$type": "dimension" }
+  }
+}
