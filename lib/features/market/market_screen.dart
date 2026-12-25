@@ -25,6 +25,8 @@ enum _MarketFilter {
   buySignals,
 }
 
+enum _MarketSort { score, dailyChange, ticker }
+
 /// Tab 2: Editorial Global Market Ledger — clean hairline stock rows,
 /// bespoke ink-pill market switcher, and instant custom live ticker lookup.
 class MarketScreen extends StatefulWidget {
@@ -39,6 +41,7 @@ class MarketScreen extends StatefulWidget {
 class _MarketScreenState extends State<MarketScreen> {
   final TextEditingController _searchController = TextEditingController();
   _MarketFilter _filter = _MarketFilter.all;
+  _MarketSort _sort = _MarketSort.score;
 
   @override
   void dispose() {
@@ -93,7 +96,16 @@ class _MarketScreenState extends State<MarketScreen> {
       if (query.isEmpty) return true;
       return q.symbol.toLowerCase().contains(query) ||
           q.name.toLowerCase().contains(query);
-    }).toList(growable: false);
+    }).toList();
+
+    switch (_sort) {
+      case _MarketSort.score:
+        break;
+      case _MarketSort.dailyChange:
+        quotes.sort((a, z) => z.changePct.compareTo(a.changePct));
+      case _MarketSort.ticker:
+        quotes.sort((a, z) => a.symbol.compareTo(z.symbol));
+    }
 
     return Scaffold(
       appBar: AppBar(
@@ -225,7 +237,63 @@ class _MarketScreenState extends State<MarketScreen> {
               label: Text(l10n.aiPickFavoritesCta),
             ),
           ],
-          const SizedBox(height: 14),
+          const SizedBox(height: 10),
+          // Read-only display sort control (keeps quantitative Buy/Hold/Sell signals intact).
+          Row(
+            children: [
+              Icon(
+                Icons.sort_rounded,
+                size: 16,
+                color: scheme.onSurfaceVariant,
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (final entry in [
+                        (_MarketSort.score, l10n.scoreLabel),
+                        (_MarketSort.dailyChange, '${l10n.todayChangeLabel} %'),
+                        (_MarketSort.ticker, 'A–Z'),
+                      ])
+                        Padding(
+                          padding: const EdgeInsetsDirectional.only(end: 6),
+                          child: TextButton(
+                            key: Key('market_sort_${entry.$1.name}'),
+                            style: TextButton.styleFrom(
+                              minimumSize: const Size(44, 44),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                              ),
+                              foregroundColor: _sort == entry.$1
+                                  ? scheme.primary
+                                  : scheme.onSurfaceVariant,
+                            ),
+                            onPressed: () {
+                              HapticFeedback.selectionClick();
+                              setState(() => _sort = entry.$1);
+                            },
+                            child: Text(
+                              entry.$2,
+                              style: theme.textTheme.labelMedium?.copyWith(
+                                fontWeight: _sort == entry.$1
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
+                                color: _sort == entry.$1
+                                    ? scheme.primary
+                                    : scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
           // Clean single-surface architectural stock ledger (zero boxy clutter).
           Container(
             decoration: BoxDecoration(
