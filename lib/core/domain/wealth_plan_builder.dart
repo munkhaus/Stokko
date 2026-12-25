@@ -74,8 +74,29 @@ abstract final class WealthPlanBuilder {
     final isProactive = isOffensive ||
         state.tuning.riskLevel >= 4 ||
         state.tuning.activityTempo >= 4;
-    final effectiveMinBuyScore =
-        profile.minBuyScoreThreshold + state.learningState.buyThresholdOffset;
+
+    // Cross-market breadth regime check (when evaluating a real multi-stock
+    // universe >= 8 symbols): automatically raise cash cushion & buy selectivity
+    // during broad market downturns so even Offensive / high-risk setups adapt.
+    var aboveSma20 = 0;
+    var validBreadthCount = 0;
+    for (final q in quotes.values) {
+      final closes = q.closeSeries;
+      if (closes.length < 15) continue;
+      validBreadthCount++;
+      final sma20 = QuantitativeSignalEngine.computeSma(closes, 20);
+      if (closes.last >= sma20) aboveSma20++;
+    }
+    final isBearishTape = validBreadthCount >= 8 &&
+        ((aboveSma20 / validBreadthCount) * 100.0) < 42.0;
+
+    final effectiveMinCashReservePct =
+        (isBearishTape && isOffensiveOrHighRisk && state.tuning.customCashBufferPct == null)
+            ? math.max(profile.minCashReservePct, 18.0)
+            : profile.minCashReservePct;
+    final effectiveMinBuyScore = profile.minBuyScoreThreshold +
+        state.learningState.buyThresholdOffset +
+        (isBearishTape ? 4 : 0);
 
     int tasteAdjustedRank(StockSignalAssessment a) {
       final q = quotes[a.symbol];
@@ -120,10 +141,8 @@ abstract final class WealthPlanBuilder {
       for (final c in topSlice) {
         sumTargetPct += c.targetAllocationPct;
       }
-      final desiredInvestedPct = (100.0 - profile.minCashReservePct).clamp(
-        20.0,
-        95.0,
-      );
+      final desiredInvestedPct =
+          (100.0 - effectiveMinCashReservePct).clamp(20.0, 95.0);
       if (sumTargetPct > 0 && sumTargetPct < desiredInvestedPct) {
         budgetScale = (desiredInvestedPct / sumTargetPct).clamp(1.0, 1.45);
       }
@@ -179,7 +198,7 @@ abstract final class WealthPlanBuilder {
     final suggestions = <WealthActionSuggestion>[];
     final scheduledSells = <String>{};
     final minCashFloorMinor =
-        (totalWealth * (profile.minCashReservePct / 100.0)).round();
+        (totalWealth * (effectiveMinCashReservePct / 100.0)).round();
     var availableTotalCash = state.cashMinor;
     var deployableCash = math.max(0, availableTotalCash - minCashFloorMinor);
 
@@ -463,8 +482,14 @@ abstract final class WealthPlanBuilder {
           baseCurrency: state.baseCurrency,
           feeEnabled: true,
         );
+        final frictionAwareBufferPct =
+            (state.horizon == InvestmentHorizon.shortTerm &&
+                    roundTripPct > 1.1)
+                ? 1.50
+                : netEdgeBufferPct;
         if (oneWayFeePct > 1.5 ||
-            a.expectedHorizonReturnPct <= roundTripPct + netEdgeBufferPct) {
+            a.expectedHorizonReturnPct <=
+                roundTripPct + frictionAwareBufferPct) {
           continue;
         }
       }

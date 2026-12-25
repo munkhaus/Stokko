@@ -710,8 +710,11 @@ class StokkoController extends ChangeNotifier {
       fx: _fxRates,
       nowUtc: evalUtc,
     );
-    if (guardResult.triggeredSymbols.isNotEmpty) {
+    if (!identical(guardResult.state, _portfolio)) {
       _portfolio = guardResult.state;
+      stateChanged = true;
+    }
+    if (guardResult.triggeredSymbols.isNotEmpty) {
       _appendReasoning(
         category: 'guardrail',
         messageDa:
@@ -841,8 +844,10 @@ class StokkoController extends ChangeNotifier {
         nowUtc: DateTime.now().toUtc(),
         skipOfflineQuotes: true,
       );
-      if (guardResult.triggeredSymbols.isNotEmpty) {
+      if (!identical(guardResult.state, _portfolio)) {
         _portfolio = guardResult.state;
+      }
+      if (guardResult.triggeredSymbols.isNotEmpty) {
         _appendReasoning(
           category: 'guardrail',
           messageDa:
@@ -898,11 +903,15 @@ class StokkoController extends ChangeNotifier {
     _lastEvaluationUtc = DateTime.now().toUtc();
     _localAiDecision = LocalAiEngine.analyze(quotes: _quotes, macro: _macroContext, userHorizon: _portfolio.horizon);
     final profileCfg = activeProfileConfig;
+    final evalHorizon =
+        _portfolio.profileType == InvestmentProfileType.localAiDynamic
+            ? _localAiDecision.effectiveHorizon
+            : _portfolio.horizon;
     _assessments = <String, StockSignalAssessment>{
       for (final q in _quotes.values)
         q.symbol: QuantitativeSignalEngine.evaluate(
           q,
-          _portfolio.horizon,
+          evalHorizon,
           macro: _macroContext,
           fundamentals: _fundamentals[q.symbol],
           newsSentiment: _newsSentiment[q.symbol],

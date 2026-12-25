@@ -379,6 +379,24 @@ class LiveMarketClient {
                   : marketPrice));
       final raw52wHigh = (meta['fiftyTwoWeekHigh'] as num?)?.toDouble();
       final raw52wLow = (meta['fiftyTwoWeekLow'] as num?)?.toDouble();
+      final regularPeriod =
+          (meta['currentTradingPeriod'] as Map<String, dynamic>?)?['regular']
+              as Map<String, dynamic>?;
+      final regularStartSec = (regularPeriod?['start'] as num?)?.toInt();
+      final regularEndSec = (regularPeriod?['end'] as num?)?.toInt();
+      final regularSessionStartUtc =
+          regularStartSec != null && regularStartSec > 0
+              ? DateTime.fromMillisecondsSinceEpoch(
+                  regularStartSec * 1000,
+                  isUtc: true,
+                )
+              : null;
+      final regularSessionEndUtc = regularEndSec != null && regularEndSec > 0
+          ? DateTime.fromMillisecondsSinceEpoch(
+              regularEndSec * 1000,
+              isUtc: true,
+            )
+          : null;
       final currency = PortfolioCurrency.fromIso(rawCurrency);
       final exchange =
           meta['exchangeName'] as String? ?? existing?.exchange ?? 'MARKET';
@@ -407,6 +425,8 @@ class LiveMarketClient {
         low52wMinor: raw52wLow != null && raw52wLow > 0
             ? (raw52wLow * scale * 100).round()
             : existing?.low52wMinor,
+        regularSessionStartUtc: regularSessionStartUtc,
+        regularSessionEndUtc: regularSessionEndUtc,
       );
     } on Exception {
       return null;

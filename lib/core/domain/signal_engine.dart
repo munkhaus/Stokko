@@ -164,8 +164,10 @@ abstract final class QuantitativeSignalEngine {
         ? (currentPrice / fundamentals.epsTrailing!).clamp(3.0, 120.0)
         : quote.peRatio;
 
-    final newsScore = newsSentiment?.score ?? 52;
-    final newsMetric = newsSentiment != null && newsSentiment.headlines.isNotEmpty
+    final hasNews =
+        newsSentiment != null && newsSentiment.headlines.isNotEmpty;
+    final newsScore = hasNews ? newsSentiment.score : 52;
+    final newsMetric = hasNews
         ? '${newsSentiment.bullishCount}+ / ${newsSentiment.bearishCount}- (${newsSentiment.headlines.length})'
         : 'Neutral (0)';
 
@@ -177,6 +179,9 @@ abstract final class QuantitativeSignalEngine {
           bollingerPos: bollingerPos,
           mom20Pct: mom20Pct,
           volPct: volPct,
+          peRatio: effectivePe,
+          dividendYieldPct: quote.dividendYieldPct,
+          hasNews: hasNews,
           newsScore: newsScore,
           newsMetric: newsMetric,
           macro: activeMacro,
@@ -188,6 +193,11 @@ abstract final class QuantitativeSignalEngine {
           mom60Pct: mom60Pct,
           rsi: rsi,
           maxDrawdownPct: maxDrawdownPct,
+          volPct: volPct,
+          peRatio: effectivePe,
+          dividendYieldPct: quote.dividendYieldPct,
+          revenueGrowthPct: revGrowth,
+          hasNews: hasNews,
           newsScore: newsScore,
           newsMetric: newsMetric,
           macro: activeMacro,
@@ -206,6 +216,7 @@ abstract final class QuantitativeSignalEngine {
           fcfMarginPct: fcfMargin,
           roicProxyPct: roicProxy,
           analystBuyPct: analystBuyPct,
+          hasNews: hasNews,
           newsScore: newsScore,
           newsMetric: newsMetric,
           macro: activeMacro,
@@ -262,17 +273,24 @@ abstract final class QuantitativeSignalEngine {
       weightedSum += f.score * effWeight;
       totalWeight += effWeight;
     }
-    // Apply profile-specific tilts (volatility penalty, asymmetric momentum + oversold quality bounce, valuation bias).
+    // Apply profile-specific tilts (volatility discipline, asymmetric oversold
+    // quality bounce, and valuation bias). Never actively reward extreme >36% vol.
+    final effVolWeight =
+        volPct > 36.0 ? math.max(1.0, profile.volatilityPenaltyWeight) : profile.volatilityPenaltyWeight;
     final volAdj =
-        (24.0 - volPct) * 0.25 * (profile.volatilityPenaltyWeight - 1.0);
+        (24.0 - volPct) * 0.25 * (effVolWeight - 1.0);
     final hasFundamentalOrNewsRisk =
         riskFlags.contains(SignalRiskFlag.valueTrapDivergence) ||
             riskFlags.contains(SignalRiskFlag.marginCompression) ||
             riskFlags.contains(SignalRiskFlag.structuralNewsRisk);
     final double momAdj;
     if (mom60Pct >= 0 || profile.momentumTilt <= 0) {
-      momAdj =
-          (mom60Pct.clamp(-25.0, 25.0) / 25.0) * profile.momentumTilt * 0.45;
+      // Cap momentum chasing bonus when RSI is already overbought (> 65).
+      final overboughtDamp = rsi > 65.0 ? 0.35 : 1.0;
+      momAdj = (mom60Pct.clamp(-25.0, 25.0) / 25.0) *
+          profile.momentumTilt *
+          0.35 *
+          overboughtDamp;
     } else {
       // Avoid inverting higher risk levels during broad pullbacks: soften negative
       // momentum drag and reward oversold quality setups (RSI <= 40 with clean fundamentals).
@@ -280,12 +298,13 @@ abstract final class QuantitativeSignalEngine {
           (mom60Pct.clamp(-25.0, 0.0) / 25.0) * profile.momentumTilt * 0.14;
       final oversoldBounceBonus = (!hasFundamentalOrNewsRisk && rsi <= 40.0)
           ? ((40.0 - rsi) / 14.0).clamp(0.0, 1.0) *
-              (profile.momentumTilt * 0.42)
+              (profile.momentumTilt * 0.45)
           : 0.0;
       momAdj = pullbackDrag + oversoldBounceBonus;
     }
+    final clampedValTilt = math.max(0.0, profile.valuationTilt);
     final valAdj =
-        (quote.peRatio < 22 ? 1.0 : -0.6) * profile.valuationTilt * 0.4;
+        (effectivePe > 0 && effectivePe < 22 ? 1.0 : -0.6) * clampedValTilt * 0.4;
     // Dampen trailing-valuation euphoria when price action strongly disagrees.
     final divergencePenalty = hasValueTrapDivergence ? -7.0 : 0.0;
     final rawScore = totalWeight > 0 ? (weightedSum / totalWeight) : 50.0;
@@ -398,44 +417,71 @@ abstract final class QuantitativeSignalEngine {
     required double bollingerPos,
     required double mom20Pct,
     required double volPct,
+    required double peRatio,
+    required double dividendYieldPct,
+    required bool hasNews,
     required int newsScore,
     required String newsMetric,
     required MacroContext macro,
   }) {
     final emaSpreadPct = ema21 > 0 ? ((ema9 - ema21) / ema21) * 100.0 : 0.0;
-    final inUptrend = emaSpreadPct >= 0.4;
+    final inUptrend = emaSpreadPct >= 0.3;
+    // Short-term (1-4 week) equity returns are empirically mean-reverting in
+    // quality names: favor controlled pullbacks (RSI 30-48, lower Bollinger)
+    // in reasonably valued, lower-volatility stocks, and penalize overextended
+    // spikes (RSI > 68) rather than buying local tops.
     final rsiScore = _clampScore(
       rsi < 30
-          ? 88
-          : rsi < 45
-              ? 78 - ((rsi - 30) * 0.5)
+          ? 86
+          : rsi < 46
+              ? 80 - ((rsi - 30) * 0.5)
               : rsi < 62
-                  ? (inUptrend ? 68 - ((rsi - 45) * 0.45) : 62 - ((rsi - 45) * 0.6))
+                  ? (inUptrend
+                      ? 70 - ((rsi - 46) * 0.5)
+                      : 62 - ((rsi - 46) * 0.7))
                   : rsi < 74
-                      ? (inUptrend ? 52 - ((rsi - 62) * 1.3) : 44 - ((rsi - 62) * 1.4))
-                      : 20,
+                      ? 48 - ((rsi - 62) * 1.8)
+                      : 18,
     );
 
-    final trendScore = _clampScore(54 + (emaSpreadPct * 7.5));
-    // Soften upper-Bollinger drag during confirmed uptrends so strong leaders
-    // separate cleanly instead of compressing around Hold (55-59).
-    final bbSlope = inUptrend ? 44.0 : 62.0;
-    final bbScore = _clampScore(84 - (bollingerPos * bbSlope));
-    final momScore = _clampScore(50 + (mom20Pct * 1.8) - (volPct * 0.25));
+    final trendScore = _clampScore(54 + (emaSpreadPct * 6.5));
+    final bbScore = _clampScore(84 - (bollingerPos * (inUptrend ? 44.0 : 62.0)));
+    // Quality-adjusted momentum: penalizes high annualized volatility and
+    // extreme P/E valuation so short-term signals prefer resilient compounders.
+    final peBonus = peRatio <= 0
+        ? 0.0
+        : peRatio < 20
+            ? 10.0
+            : peRatio < 30
+                ? 4.0
+                : -10.0;
+    final momScore = _clampScore(
+      54 +
+          (mom20Pct.clamp(-12.0, 12.0) * 1.1) -
+          ((volPct - 20.0) * 0.75) +
+          peBonus +
+          (dividendYieldPct * 1.8),
+    );
     final macroScore = macro.macroScore;
+
+    // Redistribute absent news weight to quality/entry factors (sum = 100).
+    final newsWeight = hasNews ? 15 : 0;
+    final rsiWeight = hasNews ? 26 : 31;
+    final bbWeight = hasNews ? 15 : 20;
+    final momWeight = hasNews ? 14 : 19;
 
     return <SignalFactor>[
       SignalFactor(
         id: 'rsi',
         score: rsiScore,
-        weightPct: 28,
+        weightPct: rsiWeight,
         metricValue: 'RSI ${rsi.toStringAsFixed(1)}',
         isBullish: rsiScore >= 58,
       ),
       SignalFactor(
         id: 'trend',
         score: trendScore,
-        weightPct: 22,
+        weightPct: 20,
         metricValue:
             'EMA9/21 ${emaSpreadPct >= 0 ? '+' : ''}${emaSpreadPct.toStringAsFixed(1)}%',
         isBullish: trendScore >= 55,
@@ -443,22 +489,22 @@ abstract final class QuantitativeSignalEngine {
       SignalFactor(
         id: 'bollinger',
         score: bbScore,
-        weightPct: 15,
+        weightPct: bbWeight,
         metricValue: 'Band ${(bollingerPos * 100).round()}%',
         isBullish: bbScore >= 55,
       ),
       SignalFactor(
         id: 'momentum',
         score: momScore,
-        weightPct: 10,
+        weightPct: momWeight,
         metricValue:
-            '1M ${mom20Pct >= 0 ? '+' : ''}${mom20Pct.toStringAsFixed(1)}%',
+            '1M ${mom20Pct >= 0 ? '+' : ''}${mom20Pct.toStringAsFixed(1)}% · Vol ${volPct.toStringAsFixed(0)}%',
         isBullish: momScore >= 55,
       ),
       SignalFactor(
         id: 'news',
         score: newsScore,
-        weightPct: 15,
+        weightPct: newsWeight,
         metricValue: newsMetric,
         isBullish: newsScore >= 55,
       ),
@@ -480,6 +526,11 @@ abstract final class QuantitativeSignalEngine {
     required double mom60Pct,
     required double rsi,
     required double maxDrawdownPct,
+    required double volPct,
+    required double peRatio,
+    required double dividendYieldPct,
+    required double revenueGrowthPct,
+    required bool hasNews,
     required int newsScore,
     required String newsMetric,
     required MacroContext macro,
@@ -488,31 +539,59 @@ abstract final class QuantitativeSignalEngine {
     final priceVsSma50 =
         sma50 > 0 ? ((currentPrice - sma50) / sma50) * 100.0 : 0.0;
     final trendScore =
-        _clampScore(55 + (smaSpreadPct * 4.5) + (priceVsSma50 * 1.5));
-    final momScore = _clampScore(52 + (mom60Pct * 1.4));
-    final rsiScore = _clampScore(
-      rsi >= 38 && rsi <= 65
-          ? 74
-          : rsi < 38
-              ? 68
-              : 34,
+        _clampScore(54 + (smaSpreadPct * 3.8) + (priceVsSma50 * 1.4));
+    // Risk-adjusted 3M momentum + quality valuation anchor so medium-term
+    // selects durable leaders rather than chasing overextended high-beta spikes.
+    final peComponent = peRatio <= 0
+        ? 48.0
+        : peRatio < 18
+            ? 82.0
+            : peRatio < 28
+                ? 70.0
+                : peRatio < 40
+                    ? 52.0
+                    : 32.0;
+    final valuationQualityScore = _clampScore(
+      peComponent + (dividendYieldPct * 3.0) + (revenueGrowthPct * 0.5) - 6.0,
     );
-    final stabilityScore = _clampScore(84 - (maxDrawdownPct * 1.8));
+    final momScore = _clampScore(
+      52 + (mom60Pct.clamp(-20.0, 22.0) * 1.1) - ((volPct - 22.0) * 0.55),
+    );
+    final rsiScore = _clampScore(
+      rsi >= 34 && rsi <= 60
+          ? 76
+          : rsi < 34
+              ? 70
+              : 32,
+    );
+    final stabilityScore =
+        _clampScore(90 - (maxDrawdownPct * 1.35) - (volPct * 0.65));
     final macroScore = macro.macroScore;
+    final newsWeight = hasNews ? 10 : 0;
+    final valWeight = hasNews ? 20 : 25;
+    final stabWeight = hasNews ? 18 : 23;
 
     return <SignalFactor>[
       SignalFactor(
         id: 'trend',
         score: trendScore,
-        weightPct: 30,
+        weightPct: 20,
         metricValue:
             'SMA20/50 ${smaSpreadPct >= 0 ? '+' : ''}${smaSpreadPct.toStringAsFixed(1)}%',
         isBullish: trendScore >= 55,
       ),
       SignalFactor(
+        id: 'valuation',
+        score: valuationQualityScore,
+        weightPct: valWeight,
+        metricValue:
+            'P/E ${peRatio.toStringAsFixed(1)} · Div ${dividendYieldPct.toStringAsFixed(1)}%',
+        isBullish: valuationQualityScore >= 58,
+      ),
+      SignalFactor(
         id: 'momentum',
         score: momScore,
-        weightPct: 20,
+        weightPct: 12,
         metricValue:
             '3M ${mom60Pct >= 0 ? '+' : ''}${mom60Pct.toStringAsFixed(1)}%',
         isBullish: momScore >= 55,
@@ -520,21 +599,21 @@ abstract final class QuantitativeSignalEngine {
       SignalFactor(
         id: 'rsi',
         score: rsiScore,
-        weightPct: 15,
+        weightPct: 10,
         metricValue: 'RSI ${rsi.toStringAsFixed(1)}',
         isBullish: rsiScore >= 55,
       ),
       SignalFactor(
         id: 'volatility',
         score: stabilityScore,
-        weightPct: 15,
-        metricValue: 'DD -${maxDrawdownPct.toStringAsFixed(1)}%',
+        weightPct: stabWeight,
+        metricValue: 'Vol ${volPct.toStringAsFixed(0)}% · DD -${maxDrawdownPct.toStringAsFixed(1)}%',
         isBullish: stabilityScore >= 55,
       ),
       SignalFactor(
         id: 'news',
         score: newsScore,
-        weightPct: 10,
+        weightPct: newsWeight,
         metricValue: newsMetric,
         isBullish: newsScore >= 55,
       ),
@@ -563,6 +642,7 @@ abstract final class QuantitativeSignalEngine {
     required double? fcfMarginPct,
     required double? roicProxyPct,
     required double? analystBuyPct,
+    required bool hasNews,
     required int newsScore,
     required String newsMetric,
     required MacroContext macro,
@@ -627,11 +707,15 @@ abstract final class QuantitativeSignalEngine {
     final roicStr =
         roicProxyPct != null ? ' · ROIC ${roicProxyPct.toStringAsFixed(0)}%' : '';
 
+    final newsWeight = hasNews ? 8 : 0;
+    final valWeight = hasNews ? 32 : 36;
+    final trendWeight = hasNews ? 15 : 19;
+
     return <SignalFactor>[
       SignalFactor(
         id: 'valuation',
         score: valuationScore,
-        weightPct: 32,
+        weightPct: valWeight,
         metricValue:
             'P/E ${peRatio.toStringAsFixed(1)} · +${revenueGrowthPct.toStringAsFixed(0)}% rev$marginStr$roicStr',
         isBullish: valuationScore >= 58,
@@ -653,14 +737,14 @@ abstract final class QuantitativeSignalEngine {
       SignalFactor(
         id: 'trend',
         score: trendAlignment,
-        weightPct: 15,
+        weightPct: trendWeight,
         metricValue: 'SMA50 ${sma50.toStringAsFixed(1)}',
         isBullish: trendAlignment >= 55,
       ),
       SignalFactor(
         id: 'news',
         score: newsScore,
-        weightPct: 8,
+        weightPct: newsWeight,
         metricValue: newsMetric,
         isBullish: newsScore >= 55,
       ),

@@ -653,15 +653,33 @@ abstract final class PaperTradingEngine {
       nextCashMinor -= preview.netBaseMinor;
       final existing = nextPositions[quote.symbol];
       final guardPcts = state.tuning.resolvedGuardrailPcts(state.profileType);
-      final autoSl = guardPcts != null
-          ? (preview.fillPriceBaseMinor *
-                  (1.0 - guardPcts.stopLossPct / 100.0))
-              .round()
+      // Scale non-day-trading guardrails to the asset's 2-week volatility (σ) so
+      // high-volatility equities are not whipsawed out on routine noise while
+      // preserving exact mechanical -2%/+4% stops in Day Trading.
+      final double? effSlPct;
+      final double? effTpPct;
+      if (guardPcts == null) {
+        effSlPct = null;
+        effTpPct = null;
+      } else if (state.profileType == InvestmentProfileType.dayTrading) {
+        effSlPct = guardPcts.stopLossPct;
+        effTpPct = guardPcts.takeProfitPct;
+      } else {
+        final twoWeekSigmaPct =
+            assessment.annualizedVolatilityPct / math.sqrt(26.0);
+        final volFloorSl =
+            (twoWeekSigmaPct * 2.1).clamp(guardPcts.stopLossPct, 14.0);
+        effSlPct = math.max(guardPcts.stopLossPct, volFloorSl);
+        effTpPct = math.max(
+          guardPcts.takeProfitPct,
+          (effSlPct * 2.15).clamp(guardPcts.takeProfitPct, 30.0),
+        );
+      }
+      final autoSl = effSlPct != null
+          ? (preview.fillPriceBaseMinor * (1.0 - effSlPct / 100.0)).round()
           : null;
-      final autoTp = guardPcts != null
-          ? (preview.fillPriceBaseMinor *
-                  (1.0 + guardPcts.takeProfitPct / 100.0))
-              .round()
+      final autoTp = effTpPct != null
+          ? (preview.fillPriceBaseMinor * (1.0 + effTpPct / 100.0)).round()
           : null;
       if (existing == null) {
         nextPositions[quote.symbol] = HoldingPosition(
@@ -819,8 +837,9 @@ abstract final class PaperTradingEngine {
       );
 
   /// Evaluates open holdings with active Stop-Loss or Take-Profit guardrails
-  /// against live quotes, automatically executing full simulated sells when
-  /// live base-currency price breaches either threshold.
+  /// against live quotes, ratcheting trailing Stop-Loss upward on winning
+  /// positions (>= +7% above GAK) and automatically executing simulated sells
+  /// when live base-currency price breaches either threshold.
   static ({PaperPortfolioState state, List<String> triggeredSymbols})
       evaluateGuardrails({
     required PaperPortfolioState state,
@@ -832,6 +851,7 @@ abstract final class PaperTradingEngine {
   }) {
     var nextState = state;
     final triggered = <String>[];
+    final isDayTrading = state.profileType == InvestmentProfileType.dayTrading;
 
     for (final pos in state.positions.values) {
       if (!pos.hasGuardrails || pos.shares <= 0) continue;
@@ -845,10 +865,43 @@ abstract final class PaperTradingEngine {
         quote.currency,
         nextState.baseCurrency,
       );
-      final hitStop =
-          pos.stopLossBaseMinor != null && liveBase <= pos.stopLossBaseMinor!;
-      final hitTake = pos.takeProfitBaseMinor != null &&
-          liveBase >= pos.takeProfitBaseMinor!;
+
+      // Trailing profit lock (upward-only ratchet) for non-day-trading holdings:
+      // once up >= +7% above average cost, protect at least break-even (+0.5%)
+      // and trail behind highs by volatility-aware distance (7%..12%).
+      var effectivePos = nextState.positions[pos.symbol] ?? pos;
+      if (!isDayTrading &&
+          effectivePos.stopLossBaseMinor != null &&
+          effectivePos.averageCostBaseMinor > 0 &&
+          liveBase > effectivePos.averageCostBaseMinor) {
+        final gainPct = ((liveBase - effectivePos.averageCostBaseMinor) /
+                effectivePos.averageCostBaseMinor) *
+            100.0;
+        if (gainPct >= 7.0) {
+          final volPct = assessments[pos.symbol]?.annualizedVolatilityPct ?? 24.0;
+          final twoWeekSigma = volPct / math.sqrt(26.0);
+          final trailDistPct = (twoWeekSigma * 1.8).clamp(7.0, 12.0);
+          final breakEvenSl =
+              (effectivePos.averageCostBaseMinor * 1.005).round();
+          final trailingSl =
+              (liveBase * (1.0 - trailDistPct / 100.0)).round();
+          final candidateSl = math.max(breakEvenSl, trailingSl);
+          if (candidateSl > effectivePos.stopLossBaseMinor! &&
+              candidateSl < liveBase) {
+            final updatedPositions =
+                Map<String, HoldingPosition>.from(nextState.positions);
+            effectivePos =
+                effectivePos.copyWith(stopLossBaseMinor: candidateSl);
+            updatedPositions[pos.symbol] = effectivePos;
+            nextState = nextState.copyWith(positions: updatedPositions);
+          }
+        }
+      }
+
+      final hitStop = effectivePos.stopLossBaseMinor != null &&
+          liveBase <= effectivePos.stopLossBaseMinor!;
+      final hitTake = effectivePos.takeProfitBaseMinor != null &&
+          liveBase >= effectivePos.takeProfitBaseMinor!;
       if (!hitStop && !hitTake) continue;
 
       final assessment = assessments[pos.symbol] ??
@@ -857,14 +910,17 @@ abstract final class PaperTradingEngine {
         state: nextState,
         quote: quote,
         side: TradeSide.sell,
-        shares: pos.shares,
+        shares: effectivePos.shares,
         fx: fx,
         allQuotes: quotes,
         assessment: assessment,
         nowUtc: nowUtc.add(Duration(milliseconds: triggered.length)),
         executedByAi: true,
         decisionRationale: hitStop
-            ? 'Auto Stop-Loss · Score ${assessment.score}/100'
+            ? (effectivePos.stopLossBaseMinor! >=
+                    effectivePos.averageCostBaseMinor
+                ? 'Auto Trailing-Stop · Score ${assessment.score}/100'
+                : 'Auto Stop-Loss · Score ${assessment.score}/100')
             : 'Auto Take-Profit · Score ${assessment.score}/100',
       );
       triggered.add(pos.symbol);
