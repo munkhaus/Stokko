@@ -153,26 +153,49 @@ abstract final class LocalAiEngine {
     required MacroContext macro,
     required InvestmentHorizon userHorizon,
   }) {
-    var aboveSmaCount = 0;
+    var aboveSma20Count = 0;
+    var aboveSma50Count = 0;
     var validCount = 0;
+    var mom20Sum = 0.0;
     for (final q in quotes.values) {
       final closes = q.closeSeries;
       if (closes.length < 5) continue;
       validCount++;
       final sma20 = QuantitativeSignalEngine.computeSma(closes, 20);
-      if (closes.last >= sma20) {
-        aboveSmaCount++;
-      }
+      final sma50 = QuantitativeSignalEngine.computeSma(closes, 50);
+      if (closes.last >= sma20) aboveSma20Count++;
+      if (closes.last >= sma50) aboveSma50Count++;
+      mom20Sum += QuantitativeSignalEngine.computePeriodReturnPct(closes, 20);
     }
-    final breadthPct =
-        validCount > 0 ? ((aboveSmaCount / validCount) * 100.0).round() : 50;
+    final breadthPct = validCount > 0
+        ? ((aboveSma20Count / validCount) * 100.0).round()
+        : 50;
+    final breadth50Pct = validCount > 0
+        ? ((aboveSma50Count / validCount) * 100.0).round()
+        : 50;
+    final avgMom20Pct = validCount > 0 ? (mom20Sum / validCount) : 0.0;
 
-    // Determine adaptive posture from live VIX, yield curve, and global breadth.
+    // Determine adaptive posture from live VIX, dual-SMA breadth (SMA20 + SMA50),
+    // and cross-market 1M momentum:
+    // - Defensive Shield in elevated fear or weak breadth
+    // - Opportunistic Growth in confirmed bull trends OR sharp V-rebounds
+    //   (>= 70% above SMA20 with strong +2.5% 1M breadth thrust, even while SMA50 catches up)
+    // - Balanced Compounder otherwise.
+    final isStrongRebound = macro.regime != MacroRegime.elevatedFear &&
+        breadthPct >= 70 &&
+        avgMom20Pct >= 2.5;
+    final isConfirmedBull = macro.regime == MacroRegime.riskOn &&
+        breadthPct >= 60 &&
+        breadth50Pct >= 55 &&
+        avgMom20Pct >= 1.0;
+
     final LocalAiPosture posture;
-    if (macro.regime == MacroRegime.elevatedFear || breadthPct < 38) {
-      posture = LocalAiPosture.defensiveShield;
-    } else if (macro.regime == MacroRegime.riskOn && breadthPct >= 58) {
+    if (isConfirmedBull || isStrongRebound) {
       posture = LocalAiPosture.opportunisticGrowth;
+    } else if (macro.regime == MacroRegime.elevatedFear ||
+        breadthPct < 42 ||
+        (breadth50Pct < 40 && avgMom20Pct < -1.5)) {
+      posture = LocalAiPosture.defensiveShield;
     } else {
       posture = LocalAiPosture.balancedCompounder;
     }
@@ -182,28 +205,28 @@ abstract final class LocalAiEngine {
           type: InvestmentProfileType.localAiDynamic,
           maxSinglePositionPct: 16.0,
           minCashReservePct: 24.0,
-          volatilityPenaltyWeight: 1.4,
-          momentumTilt: -4.0,
-          valuationTilt: 9.0,
+          volatilityPenaltyWeight: 1.48,
+          momentumTilt: -2.0,
+          valuationTilt: 9.5,
           minBuyScoreThreshold: 66,
         ),
       LocalAiPosture.balancedCompounder => const InvestmentProfileConfig(
           type: InvestmentProfileType.localAiDynamic,
-          maxSinglePositionPct: 21.0,
+          maxSinglePositionPct: 20.0,
           minCashReservePct: 12.0,
-          volatilityPenaltyWeight: 1.05,
-          momentumTilt: 3.0,
-          valuationTilt: 5.0,
+          volatilityPenaltyWeight: 1.15,
+          momentumTilt: 4.5,
+          valuationTilt: 5.5,
           minBuyScoreThreshold: 60,
         ),
       LocalAiPosture.opportunisticGrowth => const InvestmentProfileConfig(
           type: InvestmentProfileType.localAiDynamic,
-          maxSinglePositionPct: 25.0,
-          minCashReservePct: 6.0,
-          volatilityPenaltyWeight: 0.82,
-          momentumTilt: 9.0,
-          valuationTilt: 2.0,
-          minBuyScoreThreshold: 58,
+          maxSinglePositionPct: 24.0,
+          minCashReservePct: 5.0,
+          volatilityPenaltyWeight: 0.80,
+          momentumTilt: 11.0,
+          valuationTilt: 1.0,
+          minBuyScoreThreshold: 56,
         ),
     };
 
@@ -214,10 +237,16 @@ abstract final class LocalAiEngine {
         .round()
         .clamp(65, 94);
 
+    // In Defensive Shield (bearish/fearful tape), automatically anchor
+    // Local AI Dynamic to long-term quality/low-vol valuation factors.
+    final effectiveHorizon = posture == LocalAiPosture.defensiveShield
+        ? InvestmentHorizon.longTerm
+        : userHorizon;
+
     return LocalAiDecision(
       posture: posture,
       effectiveConfig: effectiveConfig,
-      effectiveHorizon: userHorizon,
+      effectiveHorizon: effectiveHorizon,
       marketBreadthPct: breadthPct,
       vixLevel: macro.vixLevel,
       confidencePct: confidence,

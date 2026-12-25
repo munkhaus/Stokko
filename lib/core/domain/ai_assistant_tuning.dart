@@ -266,11 +266,11 @@ class AiAssistantTuning {
     final tempoDelta = clampedTempo - 3; // -2 .. +2
 
     final volWeight =
-        (base.volatilityPenaltyWeight - (riskDelta * 0.18)).clamp(0.65, 1.60);
+        (base.volatilityPenaltyWeight - (riskDelta * 0.14)).clamp(0.85, 1.60);
     final momTilt =
-        (base.momentumTilt + (riskDelta * 3.5)).clamp(-12.0, 12.0);
+        (base.momentumTilt + (riskDelta * 2.5)).clamp(-10.0, 10.0);
     final valTilt =
-        (base.valuationTilt - (riskDelta * 1.5)).clamp(-6.0, 12.0);
+        (base.valuationTilt - (riskDelta * 1.0)).clamp(0.0, 12.0);
 
     final nudgedCash =
         (base.minCashReservePct - (riskDelta * 4.0)).clamp(0.0, 50.0);
@@ -289,7 +289,7 @@ class AiAssistantTuning {
       profileHardMax,
     );
     final resolvedMinScore =
-        (base.minBuyScoreThreshold - (tempoDelta * 4)).clamp(50, 78);
+        (base.minBuyScoreThreshold - (tempoDelta * 4)).clamp(55, 78);
 
     return InvestmentProfileConfig(
       type: base.type,
