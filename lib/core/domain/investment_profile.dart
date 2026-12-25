@@ -176,18 +176,26 @@ abstract final class LocalAiEngine {
     final avgMom20Pct = validCount > 0 ? (mom20Sum / validCount) : 0.0;
 
     // Determine adaptive posture from live VIX, dual-SMA breadth (SMA20 + SMA50),
-    // and cross-market 1M momentum so the dynamic AI shifts defensively in choppy
-    // or bearish tape and presses advantage in confirmed broad uptrends.
+    // and cross-market 1M momentum:
+    // - Defensive Shield in elevated fear or weak breadth
+    // - Opportunistic Growth in confirmed bull trends OR sharp V-rebounds
+    //   (>= 70% above SMA20 with strong +2.5% 1M breadth thrust, even while SMA50 catches up)
+    // - Balanced Compounder otherwise.
+    final isStrongRebound = macro.regime != MacroRegime.elevatedFear &&
+        breadthPct >= 70 &&
+        avgMom20Pct >= 2.5;
+    final isConfirmedBull = macro.regime == MacroRegime.riskOn &&
+        breadthPct >= 60 &&
+        breadth50Pct >= 55 &&
+        avgMom20Pct >= 1.0;
+
     final LocalAiPosture posture;
-    if (macro.regime == MacroRegime.elevatedFear ||
+    if (isConfirmedBull || isStrongRebound) {
+      posture = LocalAiPosture.opportunisticGrowth;
+    } else if (macro.regime == MacroRegime.elevatedFear ||
         breadthPct < 42 ||
         (breadth50Pct < 40 && avgMom20Pct < -1.5)) {
       posture = LocalAiPosture.defensiveShield;
-    } else if (macro.regime == MacroRegime.riskOn &&
-        breadthPct >= 60 &&
-        breadth50Pct >= 55 &&
-        avgMom20Pct >= 1.0) {
-      posture = LocalAiPosture.opportunisticGrowth;
     } else {
       posture = LocalAiPosture.balancedCompounder;
     }
@@ -208,17 +216,17 @@ abstract final class LocalAiEngine {
           minCashReservePct: 12.0,
           volatilityPenaltyWeight: 1.15,
           momentumTilt: 4.5,
-          valuationTilt: 6.0,
+          valuationTilt: 5.5,
           minBuyScoreThreshold: 60,
         ),
       LocalAiPosture.opportunisticGrowth => const InvestmentProfileConfig(
           type: InvestmentProfileType.localAiDynamic,
           maxSinglePositionPct: 24.0,
-          minCashReservePct: 6.0,
-          volatilityPenaltyWeight: 0.85,
-          momentumTilt: 9.0,
-          valuationTilt: 2.5,
-          minBuyScoreThreshold: 58,
+          minCashReservePct: 5.0,
+          volatilityPenaltyWeight: 0.80,
+          momentumTilt: 11.0,
+          valuationTilt: 1.0,
+          minBuyScoreThreshold: 56,
         ),
     };
 

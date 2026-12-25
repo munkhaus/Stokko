@@ -265,8 +265,8 @@ void main() {
       expect(slDropPct, greaterThan(9.0));
       expect(slDropPct, lessThanOrEqualTo(14.5));
 
-      // Now price rallies +10% above average cost -> trailing SL must ratchet above break-even!
-      final ralliedPrice = (entryPrice * 1.10).round();
+      // Now price rallies +13% above average cost -> trailing SL must ratchet above break-even!
+      final ralliedPrice = (entryPrice * 1.13).round();
       quotes['DSV.CO'] = dsv.copyWith(
         priceMinor: ralliedPrice,
         freshness: DataFreshness.delayed15m,
@@ -282,6 +282,88 @@ void main() {
       final updatedPos = guardRes.state.positions['DSV.CO']!;
       expect(updatedPos.stopLossBaseMinor!, greaterThan(pos.stopLossBaseMinor!));
       expect(updatedPos.stopLossBaseMinor!, greaterThanOrEqualTo(entryPrice));
+    });
+
+    test('extends Take-Profit headroom and tightens trailing Stop-Loss during broad Autopilot bull run', () {
+      // Build 10 uptrending quotes (100% above SMA20 -> broad bull breadth).
+      final base = SeedMarketCatalog.buildDefaultQuotes();
+      final bullQuotes = <String, StockQuote>{};
+      final start = DateTime.utc(2026, 9, 1);
+      for (final entry in base.entries.take(10)) {
+        final q = entry.value;
+        final candles = List<PriceCandle>.generate(30, (i) {
+          final px = (10000 + (i * 150));
+          return PriceCandle(
+            dateUtc: start.add(Duration(days: i)),
+            openMinor: px - 50,
+            highMinor: px + 80,
+            lowMinor: px - 80,
+            closeMinor: px,
+            volume: 1000000,
+          );
+        });
+        bullQuotes[q.symbol] = q.copyWith(
+          priceMinor: candles.last.closeMinor,
+          previousCloseMinor: candles[candles.length - 2].closeMinor,
+          history: candles,
+          freshness: DataFreshness.delayed15m,
+        );
+      }
+
+      final sym = bullQuotes.keys.first;
+      final q = bullQuotes[sym]!;
+      final fx = FxRates.fallback;
+      final liveBase = fx.convertMinor(q.priceMinor, q.currency, PortfolioCurrency.dkk);
+      final initialTp = (liveBase * 1.01).round(); // Within 4% of TP
+      final initialSl = (liveBase * 0.85).round();
+
+      final state = PaperPortfolioState.initial(
+        startingCapitalMinor: 20000000,
+        profileType: InvestmentProfileType.localAiDynamic,
+        aiAutoTradeEnabled: true,
+        onboardingCompleted: true,
+      ).copyWith(
+        positions: <String, HoldingPosition>{
+          sym: HoldingPosition(
+            symbol: sym,
+            shares: 10,
+            totalCostBaseMinor: (liveBase * 8.5).round(),
+            stopLossBaseMinor: initialSl,
+            takeProfitBaseMinor: initialTp,
+          ),
+        },
+      );
+
+      final bullAssess = StockSignalAssessment(
+        symbol: sym,
+        horizon: InvestmentHorizon.mediumTerm,
+        score: 70,
+        stance: SignalStance.buy,
+        confidencePct: 82,
+        riskLevel: RiskLevel.medium,
+        targetAllocationPct: 16.0,
+        expectedHorizonReturnPct: 8.0,
+        rsi14: 58.0,
+        sma20: 120.0,
+        sma50: 110.0,
+        annualizedVolatilityPct: 22.0,
+        factors: const <SignalFactor>[],
+        dataSourcesUsed: const <String>['Test'],
+      );
+
+      final res = PaperTradingEngine.evaluateGuardrails(
+        state: state,
+        quotes: bullQuotes,
+        assessments: <String, StockSignalAssessment>{sym: bullAssess},
+        fx: fx,
+        nowUtc: DateTime.utc(2026, 12, 18, 12, 0),
+      );
+
+      // Should NOT clip the bull winner — instead extend TP ceiling and raise trailing SL!
+      expect(res.triggeredSymbols, isEmpty);
+      final updated = res.state.positions[sym]!;
+      expect(updated.takeProfitBaseMinor!, greaterThan(initialTp));
+      expect(updated.stopLossBaseMinor!, greaterThan(initialSl));
     });
 
     test('redistributes absent news weight cleanly while preserving sum(weightPct) == 100', () {

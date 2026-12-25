@@ -837,9 +837,12 @@ abstract final class PaperTradingEngine {
       );
 
   /// Evaluates open holdings with active Stop-Loss or Take-Profit guardrails
-  /// against live quotes, ratcheting trailing Stop-Loss upward on winning
-  /// positions (>= +7% above GAK) and automatically executing simulated sells
-  /// when live base-currency price breaches either threshold.
+  /// against live quotes:
+  /// - Ratchets trailing Stop-Loss upward on winning positions (>= +11% above GAK)
+  /// - In broad bull trends under Autopilot, extends Take-Profit headroom while
+  ///   tightening the trailing Stop-Loss so big winners compound instead of
+  ///   getting clipped prematurely
+  /// - Automatically executes simulated sells when Stop-Loss or Take-Profit hits.
   static ({PaperPortfolioState state, List<String> triggeredSymbols})
       evaluateGuardrails({
     required PaperPortfolioState state,
@@ -852,6 +855,20 @@ abstract final class PaperTradingEngine {
     var nextState = state;
     final triggered = <String>[];
     final isDayTrading = state.profileType == InvestmentProfileType.dayTrading;
+
+    // Cross-market breadth check for bull-trend Take-Profit extension.
+    var aboveSma20 = 0;
+    var validBreadth = 0;
+    for (final q in quotes.values) {
+      final closes = q.closeSeries;
+      if (closes.length < 15) continue;
+      validBreadth++;
+      if (closes.last >= QuantitativeSignalEngine.computeSma(closes, 20)) {
+        aboveSma20++;
+      }
+    }
+    final isBroadBull =
+        validBreadth >= 8 && ((aboveSma20 / validBreadth) * 100.0) >= 60.0;
 
     for (final pos in state.positions.values) {
       if (!pos.hasGuardrails || pos.shares <= 0) continue;
@@ -867,8 +884,8 @@ abstract final class PaperTradingEngine {
       );
 
       // Trailing profit lock (upward-only ratchet) for non-day-trading holdings:
-      // once up >= +7% above average cost, protect at least break-even (+0.5%)
-      // and trail behind highs by volatility-aware distance (7%..12%).
+      // activates at >= +11% above GAK (avoiding premature break-even exits in
+      // choppy +-10% sideways markets) and trails 8.5%..13% behind new highs.
       var effectivePos = nextState.positions[pos.symbol] ?? pos;
       if (!isDayTrading &&
           effectivePos.stopLossBaseMinor != null &&
@@ -877,15 +894,15 @@ abstract final class PaperTradingEngine {
         final gainPct = ((liveBase - effectivePos.averageCostBaseMinor) /
                 effectivePos.averageCostBaseMinor) *
             100.0;
-        if (gainPct >= 7.0) {
+        if (gainPct >= 11.0) {
           final volPct = assessments[pos.symbol]?.annualizedVolatilityPct ?? 24.0;
           final twoWeekSigma = volPct / math.sqrt(26.0);
-          final trailDistPct = (twoWeekSigma * 1.8).clamp(7.0, 12.0);
-          final breakEvenSl =
-              (effectivePos.averageCostBaseMinor * 1.005).round();
+          final trailDistPct = (twoWeekSigma * 2.0).clamp(8.5, 13.0);
+          final minProfitSl =
+              (effectivePos.averageCostBaseMinor * 1.015).round();
           final trailingSl =
               (liveBase * (1.0 - trailDistPct / 100.0)).round();
-          final candidateSl = math.max(breakEvenSl, trailingSl);
+          final candidateSl = math.max(minProfitSl, trailingSl);
           if (candidateSl > effectivePos.stopLossBaseMinor! &&
               candidateSl < liveBase) {
             final updatedPositions =
@@ -898,13 +915,44 @@ abstract final class PaperTradingEngine {
         }
       }
 
+      // Bull-trend Take-Profit extension (Autopilot only, non-day-trading):
+      // when a healthy leader approaches or crosses TP during a broad bull run,
+      // lift TP ceiling +22% and lock trailing Stop-Loss at -9.5% behind price
+      // so winners run +40-60% instead of being clipped early.
+      final assess = assessments[pos.symbol];
+      if (!isDayTrading &&
+          nextState.aiAutoTradeEnabled &&
+          isBroadBull &&
+          effectivePos.takeProfitBaseMinor != null &&
+          assess != null &&
+          assess.score >= 56 &&
+          assess.stance != SignalStance.trim &&
+          assess.stance != SignalStance.sell &&
+          liveBase >= (effectivePos.takeProfitBaseMinor! * 0.96).round()) {
+        final extendedTp = (liveBase * 1.22).round();
+        final tightenedSl = (liveBase * 0.905).round();
+        final nextSl = effectivePos.stopLossBaseMinor != null
+            ? math.max(effectivePos.stopLossBaseMinor!, tightenedSl)
+            : tightenedSl;
+        if (extendedTp > effectivePos.takeProfitBaseMinor!) {
+          final updatedPositions =
+              Map<String, HoldingPosition>.from(nextState.positions);
+          effectivePos = effectivePos.copyWith(
+            stopLossBaseMinor: nextSl < liveBase ? nextSl : effectivePos.stopLossBaseMinor,
+            takeProfitBaseMinor: extendedTp,
+          );
+          updatedPositions[pos.symbol] = effectivePos;
+          nextState = nextState.copyWith(positions: updatedPositions);
+        }
+      }
+
       final hitStop = effectivePos.stopLossBaseMinor != null &&
           liveBase <= effectivePos.stopLossBaseMinor!;
       final hitTake = effectivePos.takeProfitBaseMinor != null &&
           liveBase >= effectivePos.takeProfitBaseMinor!;
       if (!hitStop && !hitTake) continue;
 
-      final assessment = assessments[pos.symbol] ??
+      final assessment = assess ??
           QuantitativeSignalEngine.evaluate(quote, nextState.horizon);
       nextState = executeOrder(
         state: nextState,

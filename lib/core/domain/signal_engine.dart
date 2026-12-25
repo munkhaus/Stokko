@@ -285,11 +285,15 @@ abstract final class QuantitativeSignalEngine {
             riskFlags.contains(SignalRiskFlag.structuralNewsRisk);
     final double momAdj;
     if (mom60Pct >= 0 || profile.momentumTilt <= 0) {
-      // Cap momentum chasing bonus when RSI is already overbought (> 65).
-      final overboughtDamp = rsi > 65.0 ? 0.35 : 1.0;
-      momAdj = (mom60Pct.clamp(-25.0, 25.0) / 25.0) *
+      // In confirmed growth/bull posture (momentumTilt >= 8.0), let strong
+      // leaders keep momentum tailwinds even when RSI runs hot (up to 72).
+      final overboughtDamp = (profile.momentumTilt >= 8.0 && activeMacro.vixLevel < 20.0)
+          ? (rsi > 74.0 ? 0.45 : 1.0)
+          : (rsi > 65.0 ? 0.35 : 1.0);
+      final momScale = profile.momentumTilt >= 8.0 ? 0.55 : 0.35;
+      momAdj = (mom60Pct.clamp(-25.0, 35.0) / 25.0) *
           profile.momentumTilt *
-          0.35 *
+          momScale *
           overboughtDamp;
     } else {
       // Avoid inverting higher risk levels during broad pullbacks: soften negative

@@ -87,15 +87,23 @@ abstract final class WealthPlanBuilder {
       final sma20 = QuantitativeSignalEngine.computeSma(closes, 20);
       if (closes.last >= sma20) aboveSma20++;
     }
-    final isBearishTape = validBreadthCount >= 8 &&
-        ((aboveSma20 / validBreadthCount) * 100.0) < 42.0;
+    final breadthPct = validBreadthCount > 0
+        ? (aboveSma20 / validBreadthCount) * 100.0
+        : 50.0;
+    final isBearishTape = validBreadthCount >= 8 && breadthPct < 42.0;
+    final isReboundOrBullTape = validBreadthCount >= 8 && breadthPct >= 58.0;
 
     final effectiveMinCashReservePct =
         (isBearishTape && isOffensiveOrHighRisk && state.tuning.customCashBufferPct == null)
             ? math.max(profile.minCashReservePct, 18.0)
             : profile.minCashReservePct;
+    // Prevent post-crash loss-streak offsets (+6..+8) from paralyzing re-entry
+    // once broad market breadth confirms a recovery (>= 58% above SMA20).
+    final effectiveLearningOffset = isReboundOrBullTape
+        ? math.min(state.learningState.buyThresholdOffset, 1)
+        : state.learningState.buyThresholdOffset;
     final effectiveMinBuyScore = profile.minBuyScoreThreshold +
-        state.learningState.buyThresholdOffset +
+        effectiveLearningOffset +
         (isBearishTape ? 4 : 0);
 
     int tasteAdjustedRank(StockSignalAssessment a) {
